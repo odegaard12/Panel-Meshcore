@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.41.0] - 2026-12-02
+
+### Añadido
+- **Ruta de cada mensaje**: en el chat, cada mensaje recibido tiene un botón «Ruta» que abre «Por dónde llegó»: saltos, SNR, RSSI, el camino por los repetidores (nombres de los vecinos escaneados, o el hash de 1 byte si no se conoce) y las demás copias del mismo mensaje que llegaron por otras rutas.
+- El registro de paquetes de la Raspberry guarda ahora tipo, ruta y huella de cada paquete (`pt`, `rt`, `path`, `hs`, `ph`); `GET /api/ble/rxlog` acepta `desde`. Los mensajes guardan hora de llegada, saltos y SNR; el servidor los admite en la copia del chat.
+
+### Cambiado
+- Etiqueta «Dejar de buscarlo» / «Volver a buscarlo» en los WIO; gráfica de batería más alta y con los rótulos separados; animación de cierre de los diálogos; el mapa de calor sale solo en Resumen y el ruido de fondo solo en Repetidor.
+- El relé corre con prioridad normal: con el PC cargado, la baja lo dejaba sin CPU y el WIO «no contestaba».
+
 ## [1.40.0] - 2026-11-25
 
 ### Añadido

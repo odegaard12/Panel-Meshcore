@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.40.0';
+const PANEL_VERSION='1.41.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -1323,7 +1323,7 @@ function cuerpoHtml(t){
   });
   return h;
 }
-function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null){
+function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null,extra=null){
   const box=$('#chatBox');
   const first=box.querySelector('.msg.sys');
   if(first && first.textContent.startsWith('Conecta un WIO')) first.remove();
@@ -1363,7 +1363,8 @@ function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null
   if(meta){
     const corta=String(meta).replace(/^\d{1,2}\/\d{1,2}\/\d{4},?\s*/,'').replace(/(\d{1,2}:\d{2}):\d{2}/,'$1');
     html+='<div class="meta">'+esc(corta)+(cls==='out'&&CANAL_NOMBRE[kind]&&!corta.includes(CANAL_NOMBRE[kind])?' · '+esc(CANAL_NOMBRE[kind]):'')+
-      (cls==='in'?'<button type="button" class="resp" title="Responder a '+esc(quien||'')+'">Responder</button>':'')+'</div>';
+      (cls==='in'?'<button type="button" class="resp" title="Responder a '+esc(quien||'')+'">Responder</button>':'')+
+      (cls==='in'&&extra&&extra.rxat?'<button type="button" class="resp ruta" title="Por dónde llegó este mensaje">Ruta</button>':'')+'</div>';
   }
   d.innerHTML=html;
   // Mensajes seguidos del mismo remitente (menos de 5 min): sin repetir avatar ni nombre.
@@ -1371,6 +1372,7 @@ function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null
   if(cls==='in' && prev && prev.classList.contains('in') && prev.dataset.quien===String(quien) &&
      prev.dataset.kind===String(kind) && at && prev.dataset.at && at-prev.dataset.at<300000) d.classList.add('cont');
   d.dataset.quien=String(quien); if(at) d.dataset.at=at;
+  if(extra&&extra.rxat){ d.dataset.rxat=extra.rxat; if(extra.hops!=null) d.dataset.hops=extra.hops; if(extra.snr!=null) d.dataset.snr=extra.snr; }
   applyChatFilterTo(d);
   box.appendChild(d);
   // Con dias de chat abierto el DOM crecia sin limite y el scroll se arrastraba.
@@ -1378,7 +1380,7 @@ function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null
   if(pegado||cls==='out') box.scrollTop=box.scrollHeight;
   if(persist){
     const log=loadChatLog();
-    log.push({cls,who,text,meta,dedupKey,kind,at});
+    log.push({cls,who,text,meta,dedupKey,kind,at,...(extra||{})});
     saveChatLog(log);
     srv('/chat','POST',{entries:[log[log.length-1]]});
   }
@@ -1465,7 +1467,7 @@ function rehacerChat(){
   const box=$('#chatBox'); box.innerHTML=''; delete box.dataset.lastDay; seenMsgs.clear();
   const log=loadChatLog();
   if(!log.length) box.innerHTML='<div class="msg sys">Conecta un WIO (pestaña Panel) para leer y enviar mensajes.</div>';
-  for(const e of log){ chatAdd(e.cls,e.who,e.text,e.meta,false,null,e.kind||'out',e.at||null); if(e.dedupKey) seenMsgs.add(e.dedupKey); }
+  for(const e of log){ chatAdd(e.cls,e.who,e.text,e.meta,false,null,e.kind||'out',e.at||null,e); if(e.dedupKey) seenMsgs.add(e.dedupKey); }
   if(typeof pintarContactos==='function') pintarContactos();
   posicionarChat();
 }
@@ -1481,7 +1483,7 @@ function abrirBorrado(todo){
     dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
   }
   dlg.querySelector('h3').textContent=n?('¿Borrar '+a.titulo+'?'):'No hay nada que borrar';
-  dlg.querySelector('p').textContent=n?(n+(n===1?' mensaje guardado':' mensajes guardados')+' en este navegador. No se borra nada de los nodos: si llegan de nuevo, volverán a aparecer.'):'En esta vista no hay mensajes guardados.';
+  dlg.querySelector('p').textContent=n?(n+(n===1?' mensaje guardado':' mensajes guardados')+' (en este navegador y en la Raspberry). No se borra nada de los nodos: si llegan de nuevo, volverán a aparecer.'):'En esta vista no hay mensajes guardados.';
   const si=dlg.querySelector('#dlgSi'); si.textContent=n?'Borrar mensajes':'Cerrar';
   si.onclick=()=>{
     dlg.close();
@@ -2465,10 +2467,58 @@ $('#chatInput').addEventListener('input',()=>{
 (function restoreChatLog(){
   const log=loadChatLog();
   for(const e of log){
-    chatAdd(e.cls,e.who,e.text,e.meta,false,null,e.kind||'out',e.at||null);
+    chatAdd(e.cls,e.who,e.text,e.meta,false,null,e.kind||'out',e.at||null,e);
     if(e.dedupKey) seenMsgs.add(e.dedupKey);
   }
 })();
+// «Ruta»: por qué repetidores pasó un mensaje. El nodo solo da nº de saltos y SNR; los
+// repetidores salen del registro de paquetes de la Pi (hash de 1 byte por salto),
+// casando el paquete por hora, SNR y nº de saltos, y buscando sus copias por otras rutas.
+const TIPO_PAQ={0:'petición',1:'respuesta',2:'mensaje privado',3:'anuncio',4:'confirmación',5:'mensaje de canal',6:'dato de canal',7:'dato anónimo',8:'ruta',9:'traza'};
+function nombresDeHash(h){
+  const n=new Set();
+  for(const i of WIOS){ const d=loadNeighbors(i); for(const c of ((d&&d.contacts)||[])) if(c.pubkey&&c.pubkey.startsWith(h)&&c.name) n.add(c.name); }
+  return [...n];
+}
+function saltosDe(m){ return (m.path||'').length/2/(m.hs||1); }
+function textoCamino(m){
+  const tam=(m.hs||1)*2, hs=[];
+  for(let i=0;i<(m.path||'').length;i+=tam) hs.push(m.path.slice(i,i+tam));
+  if(!hs.length) return '<b>directo</b> (sin repetidores)';
+  return hs.map(h=>{ const nom=nombresDeHash(h); return '<b>'+esc(nom.length===1?nom[0]:nom.length?nom.slice(0,3).join(' o '):'¿'+h+'?')+'</b>'; }).join(' → ');
+}
+async function rutaMensaje(d){
+  let dlg=document.getElementById('dlgRuta');
+  if(!dlg){
+    dlg=document.createElement('dialog'); dlg.id='dlgRuta'; dlg.className='dlgBorrar dlgRuta';
+    dlg.innerHTML='<h3>Por dónde llegó</h3><div class="rutaCuerpo"></div><div class="dlgBt"><button type="button" autofocus>Cerrar</button></div>';
+    document.body.appendChild(dlg);
+    dlg.querySelector('button').onclick=()=>dlg.close();
+    dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
+  }
+  const cuerpo=dlg.querySelector('.rutaCuerpo'), rx=+d.dataset.rxat/1000;
+  const hops=d.dataset.hops===undefined?null:+d.dataset.hops, snr=d.dataset.snr===undefined?null:+d.dataset.snr;
+  cuerpo.innerHTML='<p class="dim">Buscando en el registro de la Raspberry…</p>';
+  if(!dlg.open) dlg.showModal();
+  const r=await srv('/rxlog?limit=8000&desde='+Math.floor(rx-300),'GET');
+  const ms=((r&&r.samples)||[]).filter(m=>m.ph!==undefined);
+  const cand=ms.filter(m=>Math.abs(m.at-rx)<=45&&(m.pt===5||m.pt===2)&&(snr==null||m.snr===snr)&&(hops==null||saltosDe(m)===hops))
+               .sort((a,b)=>Math.abs(a.at-rx)-Math.abs(b.at-rx));
+  let h='<p class="dim">'+(hops==null?'Saltos: sin dato':'Saltos: <b>'+(hops||'directo')+'</b>')+(snr==null?'':' · SNR <b>'+snr+' dB</b>')+'</p>';
+  if(!cand.length){
+    h+='<p>No tengo el detalle de los repetidores de este mensaje: el registro de paquetes guarda la ruta solo desde la 1.40.1 y de lo que oyó el repetidor.</p>';
+  }else{
+    const ancla=cand[0];
+    const copias=ms.filter(m=>m.ph===ancla.ph&&m.pt===ancla.pt&&Math.abs(m.at-ancla.at)<=240).sort((a,b)=>a.at-b.at);
+    h+='<p class="rutaT">Ruta del paquete que oyó tu nodo</p><p class="rutaCam">Origen → '+textoCamino(ancla)+' → <b>'+esc(window.wioApodo?window.wioApodo(ancla.idx):'WIO'+ancla.idx)+'</b></p>';
+    h+='<p class="dim">Tipo: '+esc(TIPO_PAQ[ancla.pt]||ancla.pt)+' · '+(ancla.rt===1||ancla.rt===0?'por inundación':'ruta fija')+' · RSSI '+ancla.rssi+' dBm</p>';
+    if(copias.length>1){
+      h+='<p class="rutaT">Se oyó '+copias.length+' veces, por rutas distintas</p><ul class="rutaLista">'+copias.map(m=>'<li>'+new Date(m.at*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+textoCamino(m)+' <span class="dim">· SNR '+m.snr+' dB</span></li>').join('')+'</ul>';
+    }
+    h+='<p class="dim">Cada salto es un hash de 1 byte: si dos repetidores lo comparten salen los dos nombres (o ¿hash?). Los nombres salen de los vecinos escaneados.</p>';
+  }
+  cuerpo.innerHTML=h;
+}
 // Al abrir: traer de la Pi lo que este navegador no tenga (union, sin borrar nada local).
 (async function sincronizarServidor(){
   const c=await srv('/chat','GET');
@@ -2538,9 +2588,9 @@ async function pullMessages(node){
     const snr=(m.snr!=null)?(' · SNR '+m.snr+' dB'):'';
     const who = m.kind==='CHAN' ? 'Canal '+m.channel : nombreContacto(m.from);
     if(m.kind==='CHAN')
-      chatAdd('in',who,m.text,when+snr+' · vía '+via,true,key,'chan'+m.channel,m.ts*1000);
+      chatAdd('in',who,m.text,when+snr+' · vía '+via,true,key,'chan'+m.channel,m.ts*1000,{rxat:Date.now(),hops:m.hops??null,snr:m.snr??null});
     else
-      { chatAdd('in',who,m.text,when+snr+' · vía '+via,true,key,'priv',m.ts*1000); pintarContactos(); }
+      { chatAdd('in',who,m.text,when+snr+' · vía '+via,true,key,'priv',m.ts*1000,{rxat:Date.now(),hops:m.hops??null,snr:m.snr??null}); pintarContactos(); }
     if(m.kind!=='CHAN') respuestaRepetidor(m);
     if(!$('#tab-chat').classList.contains('on')){ unreadChat++; updateChatBadge(); }
     notifyNewMessage(who,m.text);
@@ -2587,6 +2637,7 @@ $('#chatChan').addEventListener('focus',rellenarDestinos);
 $('#chatChan').addEventListener('pointerdown',rellenarDestinos);
 // Pulsar un mensaje privado recibido = contestarle en privado.
 $('#chatBox').addEventListener('click',e=>{
+  if(e.target.closest('.ruta')) return;
   const b=e.target.closest('.msg.in.priv'); if(!b) return;
   const nombre=b.querySelector('.who b')?.textContent||'';
   const c=contactosChat().find(x=>x.name===nombre||x.pubkey.startsWith(nombre));
@@ -2882,6 +2933,8 @@ setInterval(pintarEqMap,60000);
 $('#chatBox').addEventListener('scroll',actualizarAlFinal,{passive:true});
 // Captura: se adelanta a los otros clics de la burbuja (mapa, elegir privado).
 $('#chatBox').addEventListener('click',e=>{
+  const rt=e.target.closest('.ruta');
+  if(rt){ e.stopPropagation(); rutaMensaje(rt.closest('.msg')); return; }
   const bt=e.target.closest('.resp'); if(!bt) return;
   e.stopPropagation();
   const m=bt.closest('.msg'); const quien=m.dataset.quien||m.querySelector('.who b')?.textContent||'';

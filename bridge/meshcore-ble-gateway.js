@@ -151,10 +151,11 @@
   }
   function parseMessage(b){
     const d=dv(b);
-    if(b[0]===17) return {kind:'CHAN',snr:new Int8Array([b[1]])[0]/4,channel:b[4],txtType:b[6],ts:d.getUint32(7,true),text:new TextDecoder().decode(b.slice(11))};
-    if(b[0]===8) return {kind:'CHAN',snr:null,channel:b[1],txtType:b[3],ts:d.getUint32(4,true),text:new TextDecoder().decode(b.slice(8)).replace(/\0+$/,'')};
-    if(b[0]===16) {const txtType=b[11],off=txtType===2?20:16;return {kind:'PRIV',snr:new Int8Array([b[1]])[0]/4,from:Array.from(b.slice(4,10)).map(x=>x.toString(16).padStart(2,'0')).join(''),txtType,ts:d.getUint32(12,true),text:new TextDecoder().decode(b.slice(off))};}
-    if(b[0]===7) {const txtType=b[8],off=txtType===2?17:13;return {kind:'PRIV',snr:null,from:Array.from(b.slice(1,7)).map(x=>x.toString(16).padStart(2,'0')).join(''),txtType,ts:d.getUint32(9,true),text:new TextDecoder().decode(b.slice(off)).replace(/\0+$/,'')};}
+    const sal=n=>n===255?null:(n&63);   // 255 = sin ruta conocida (directo o flood sin contar)
+    if(b[0]===17) return {hops:sal(b[5]),kind:'CHAN',snr:new Int8Array([b[1]])[0]/4,channel:b[4],txtType:b[6],ts:d.getUint32(7,true),text:new TextDecoder().decode(b.slice(11))};
+    if(b[0]===8) return {hops:sal(b[2]),kind:'CHAN',snr:null,channel:b[1],txtType:b[3],ts:d.getUint32(4,true),text:new TextDecoder().decode(b.slice(8)).replace(/\0+$/,'')};
+    if(b[0]===16) {const txtType=b[11],off=txtType===2?20:16;return {hops:sal(b[10]),kind:'PRIV',snr:new Int8Array([b[1]])[0]/4,from:Array.from(b.slice(4,10)).map(x=>x.toString(16).padStart(2,'0')).join(''),txtType,ts:d.getUint32(12,true),text:new TextDecoder().decode(b.slice(off))};}
+    if(b[0]===7) {const txtType=b[8],off=txtType===2?17:13;return {hops:sal(b[7]),kind:'PRIV',snr:null,from:Array.from(b.slice(1,7)).map(x=>x.toString(16).padStart(2,'0')).join(''),txtType,ts:d.getUint32(9,true),text:new TextDecoder().decode(b.slice(off)).replace(/\0+$/,'')};}
     return null;
   }
   function hexOf(b){return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');}

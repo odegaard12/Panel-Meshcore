@@ -100,7 +100,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.40.0'
+PANEL_VERSION = '1.41.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -212,6 +212,22 @@ RX_LOG_MAX = 30000
 # El registro RF vivia solo en memoria: cada reinicio del gateway lo vaciaba.
 RX_LOG_FILE = Path(os.getenv('MESHCORE_RXLOG_FILE', str(Path.home() / '.meshcore-rxlog.jsonl')))
 PUSH_LOG_RX_DATA = 0x88
+
+
+def paquete_ruta(p: bytes) -> dict:
+    """Cabecera de un paquete de radio MeshCore: tipo, ruta (saltos) y huella del contenido.
+    {} si no se entiende; el resto del panel no depende de ello."""
+    try:
+        ruta, tipo = p[0] & 3, (p[0] >> 2) & 15
+        i = 5 if ruta in (0, 3) else 1          # los de transporte llevan 4 bytes de codigos
+        n, tam = p[i] & 63, (p[i] >> 6) + 1
+        camino = p[i + 1:i + 1 + n * tam]
+        if len(camino) != n * tam:
+            return {}
+        return {'pt': tipo, 'rt': ruta, 'path': camino.hex(), 'hs': tam,
+                'ph': p[i + 1 + n * tam:][:4].hex()}
+    except IndexError:
+        return {}
 PUSH_LOGIN_SUCCESS = 0x85
 PUSH_LOGIN_FAILED = 0x86
 
@@ -399,7 +415,8 @@ class RelayGateway:
                 snr = int.from_bytes(raw[1:2], 'little', signed=True) / 4
                 rssi = int.from_bytes(raw[2:3], 'little', signed=True)
                 self._guardar_rx({'at': round(time.time(), 1), 'idx': idx,
-                                  'snr': snr, 'rssi': rssi, 'len': len(raw) - 3})
+                                  'snr': snr, 'rssi': rssi, 'len': len(raw) - 3,
+                                  **paquete_ruta(raw[3:])})
             if raw and raw[0] == PUSH_MESSAGES_WAITING:
                 self.messages_waiting[idx] = True
             return
@@ -895,7 +912,8 @@ def _msg_limpio(e):
     if not isinstance(at, (int, float)) or isinstance(at, bool):
         return None
     txt = lambda k, n: (str(e[k])[:n] if e.get(k) is not None else None)
-    return {'cls': e['cls'], 'who': txt('who', 80), 'text': str(e.get('text', ''))[:2000],
+    num = lambda k: (e[k] if isinstance(e.get(k), (int, float)) and not isinstance(e.get(k), bool) else None)
+    return {'rxat': num('rxat'), 'hops': num('hops'), 'snr': num('snr'), 'cls': e['cls'], 'who': txt('who', 80), 'text': str(e.get('text', ''))[:2000],
             'meta': txt('meta', 300), 'dedupKey': txt('dedupKey', 300),
             'kind': str(e.get('kind') or 'out')[:12], 'at': int(at)}
 
@@ -1396,7 +1414,11 @@ async def rxlog(req):
     except ValueError:
         limit = 2000
     limit = max(1, min(limit, RX_LOG_MAX))
-    samples = list(g.rx_log)[-limit:]
+    try:
+        desde = float(req.query.get('desde', 0))
+    except ValueError:
+        desde = 0
+    samples = [m for m in list(g.rx_log)[-limit:] if m.get('at', 0) >= desde]
     return web.json_response({'ok': True, 'total': len(g.rx_log),
                               'max': RX_LOG_MAX, 'samples': samples})
 

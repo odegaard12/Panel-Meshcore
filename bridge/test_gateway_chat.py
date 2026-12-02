@@ -21,6 +21,9 @@ m = lambda at, t: {'cls': 'in', 'who': 'Ana', 'text': t, 'kind': 'in', 'at': at}
 
 async def main():
     async with TestClient(TestServer(gw.app)) as c:
+        # ruta del paquete: flood, tipo 5, 2 saltos (ab, cd)
+        assert gw.paquete_ruta(bytes([0x15, 2, 0xab, 0xcd, 0x11, 0x22, 0x33, 0x44, 0x55])) == {'pt': 5, 'rt': 1, 'path': 'abcd', 'hs': 1, 'ph': '11223344'}
+        assert gw.paquete_ruta(b'') == {} and gw.paquete_ruta(bytes([0x15, 5, 1])) == {}
         assert (await c.get('/api/ble/chat')).status in (401, 403)
         r = await c.post('/api/ble/chat', headers=H, json={'entries': [m(2, 'b'), m(1, 'a'), {'cls': 'x'}, 5]})
         assert (await r.json())['n'] == 2
@@ -28,6 +31,9 @@ async def main():
         assert (await r.json())['n'] == 3
         log = (await (await c.get('/api/ble/chat', headers=H)).json())['log']
         assert [e['text'] for e in log] == ['a', 'b', 'c']
+        r = await c.put('/api/ble/chat', headers=H, json={'log': [dict(m(4, 'd'), rxat=1700000000000, hops=2, snr=-3.5)]})
+        e = (await (await c.get('/api/ble/chat', headers=H)).json())['log'][0]
+        assert e['rxat'] == 1700000000000 and e['hops'] == 2 and e['snr'] == -3.5
         r = await c.put('/api/ble/chat', headers=H, json={'log': [m(3, 'c')]})
         assert (await r.json())['n'] == 1
         r = await c.put('/api/ble/vecinos/2', headers=H, json={'ts': 5, 'contacts': [{'name': 'N', 'x': {'a': 1}}, 7]})
