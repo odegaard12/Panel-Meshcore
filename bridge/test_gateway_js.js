@@ -4,6 +4,8 @@ const path = require('path');
 const assert = require('assert');
 
 globalThis.window = globalThis;
+globalThis.WIOS = [1, 2, 3, 4];           // los define panel-principal.js
+globalThis.activo = (i) => i <= 2;
 globalThis.document = { getElementById: () => null, querySelector: () => null };
 globalThis.$ = () => null;
 globalThis.localStorage = { setItem() {} };

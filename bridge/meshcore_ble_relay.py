@@ -535,8 +535,48 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
                 await ws.send_json(resp)
 
         en_vuelo: set[asyncio.Task] = set()
-        tasks = [asyncio.create_task(keep(w, stop)) for w in wios.values()]
-        tasks += [asyncio.create_task(pump_pushes(w, ws, stop)) for w in wios.values()]
+        por_wio: dict[int, list[asyncio.Task]] = {}
+
+        def arrancar(w: Wio) -> None:
+            w.on_change = announce
+            por_wio[w.idx] = [asyncio.create_task(keep(w, stop)),
+                              asyncio.create_task(pump_pushes(w, ws, stop))]
+            tasks.extend(por_wio[w.idx])
+
+        def aplicar_config(devices: dict) -> None:
+            # Lista de dispositivos del panel (hasta 4 huecos). Los huecos 1 y 2
+            # siguen viniendo del entorno si el panel no dice nada de ellos.
+            vistos = set()
+            for k, d in list(devices.items())[:4]:
+                try:
+                    idx = int(k)
+                except ValueError:
+                    continue
+                if idx not in (1, 2, 3, 4) or not isinstance(d, dict) or not str(d.get('name', '')).strip():
+                    continue
+                vistos.add(idx)
+                nombre = str(d['name']).strip()[:40]
+                nombres = (nombre, nombre.replace('MeshCore-', ''))
+                if d.get('address'):
+                    _remember_address(idx, str(d['address'])[:17])
+                if idx in wios:
+                    wios[idx].names = nombres
+                else:
+                    wios[idx] = Wio(idx, nombres)
+                    arrancar(wios[idx])
+                    log.info('%s: añadido desde el panel (%s)', wios[idx].label, nombre)
+                    announce(idx)
+            for idx in [i for i in wios if i > 2 and i not in vistos]:
+                w = wios.pop(idx)
+                w.on_change = None
+                for t in por_wio.pop(idx, []):
+                    t.cancel()
+                asyncio.create_task(w.disconnect())
+                log.info('%s: quitado desde el panel', w.label)
+
+        tasks = []
+        for w in wios.values():
+            arrancar(w)
         tasks.append(asyncio.create_task(vigia_bucle()))
         await ws.send_json({'op': 'hello', 'wios': [w.status() for w in wios.values()]})
         try:
@@ -544,6 +584,9 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
                 if msg.type is not aiohttp.WSMsgType.TEXT:
                     continue
                 req = json.loads(msg.data)
+                if req.get('op') == 'config':
+                    aplicar_config(req.get('devices') or {})
+                    continue
                 if req.get('op') == 'pausa':
                     w = wios.get(int(req.get('idx', 0)))
                     if w:

@@ -59,9 +59,7 @@ nav.tabs button:hover{color:var(--fg);background:#151f2b}
 nav.tabs button.on{color:var(--fg);background:#1c2836;box-shadow:var(--sh1)}
 nav.tabs button .badge2{display:inline-block;min-width:17px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--acc);color:#04180c;font-size:10px;font-weight:800}
 .tabview{display:none}
-.tabview.on{display:block;animation:tabIn .2s cubic-bezier(.4,0,.2,1)}
-@keyframes tabIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.tabview.on{animation:none}}
+.tabview.on{display:block}
 
 /* --- Analitica --- */
 #tab-stats{width:100vw;margin:-28px calc(50% - 50vw) -28px;padding:26px 24px 34px}
@@ -267,6 +265,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .leaflet-control-layers label{font-size:12.5px;margin:3px 0}
 .leaflet-control-attribution{background:rgba(11,16,23,.75)!important;color:#7a8799!important}
 .leaflet-control-attribution a{color:#9fb3c8!important}
+body[data-tab]:not([data-tab="equipos"]) .mapLegend{display:none}
 .mapLegend{background:rgba(20,27,38,.92);border:1px solid #232e3d;border-radius:10px;padding:8px 12px;color:#c8d2e0;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,.4);min-width:150px}
 .mapLegend summary{cursor:pointer;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);list-style:none}
 .mapLegend details[open] summary{margin-bottom:6px}
@@ -287,7 +286,7 @@ footer{text-align:center;color:var(--dim2);font-size:11px;padding:24px}
 .chatcard{grid-column:1/-1;padding:16px 24px 16px;margin:-28px calc(50% - 50vw) 0;width:100vw;max-width:100vw;border-radius:0;border-left:none;border-right:none;background:var(--card);display:flex;flex-direction:column}
 #chatBox{flex:1;min-height:300px;overflow:auto;background:#080b0f;border:1px solid var(--brd);border-radius:10px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:min(640px,68%);padding:9px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;word-break:break-word;animation:msgIn .18s ease-out}
-@keyframes msgIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
 .msg.in{margin-left:44px;position:relative}
 .msg.in::before{content:attr(data-ini);position:absolute;left:-44px;bottom:0;width:34px;height:34px;border-radius:50%;background:var(--avc,#2a3748);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--bg)}
 .msg.in.priv{background:#1d1a2c;border-color:#3b3161}
@@ -618,6 +617,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .devWrap,button.p,.card,.kpi{box-shadow:none!important}
 header{border-bottom:none;background:var(--bg2);backdrop-filter:none}
 pre.loglet{margin:10px 0 0;font-size:12.5px}
+pre.loglet:empty{display:none}
 .cardsub,.devPanelSub,.metric .v,.kpi .kpiV,.alcanceReg .n,.coord,.chatCount,.msg .meta,.posrow input{font-family:var(--sans)!important}
 .cardsub,.devTabSub,.devPanelSub,.metric .k,.kpi .kpiS,.kpi .kpiK,.statHint,.msg .meta,.ccItem span,.ccSec,.chatnote,#statusBar .k,.rakSparkHead,.fieldlabel,.sidebarLabel,.statsNote,.layer-toggle,.mapGroup>summary{font-size:13px!important}
 .msg .chip{font-size:11px}
@@ -743,6 +743,10 @@ input[type=text],input[type=password],input[type=number],select{min-height:38px}
 button:active:not(:disabled){transform:translateY(1px)}
 .msg.nuevo{animation:msgIn .24s cubic-bezier(.2,.8,.2,1) both}
 @keyframes msgIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+dialog{transition:opacity .14s ease,transform .14s ease,display .14s allow-discrete,overlay .14s allow-discrete}
+dialog:not([open]){opacity:0;transform:scale(.96)}
+dialog::backdrop{transition:opacity .14s ease,display .14s allow-discrete,overlay .14s allow-discrete}
+dialog:not([open])::backdrop{opacity:0}
 dialog[open]{animation:dlgIn .18s ease both}
 dialog[open]::backdrop{animation:fundido .18s ease both}
 @keyframes dlgIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
@@ -750,7 +754,7 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 @media (min-width:861px){.redSidebar .sidebarLabel:first-child{display:none}}
 #tab-equipos .devTab{border-radius:var(--r1)}
 @media (max-width:360px){.statsTabs button{padding:0 10px;font-size:12.5px}}
-@media (prefers-reduced-motion:reduce){.msg.nuevo,dialog[open],dialog[open]::backdrop{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.msg.nuevo,dialog[open],dialog[open]::backdrop{animation:none!important}dialog,dialog::backdrop{transition:none!important}}
 /* Analítica por secciones (1.31): misma píldora que la barra de pestañas de arriba */
 .statsTabs{display:flex;gap:2px;background:var(--raise);border-radius:999px;padding:4px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 16px}
 .statsTabs::-webkit-scrollbar{display:none}
@@ -793,11 +797,13 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .kpiD{font-size:12px;font-weight:600;margin-top:5px;color:var(--dim)}
 .kpiD.up{color:#3fd67a}.kpiD.dn{color:#f26b6b}.kpiD span{font-weight:400;color:var(--dim2)}
 .statFoot{color:var(--dim2);font-size:12px;margin-top:6px;line-height:1.4}
+.canalUnico .msg .who .chip{display:none}
+@media (hover:hover){.msg .meta .resp{opacity:0}.msg:hover .meta .resp,.msg .meta .resp:focus-visible{opacity:.85}}
 .msg .meta .resp{margin-left:10px;padding:2px 10px;border-radius:999px;border:0;background:rgba(255,255,255,.07);color:var(--fg,#e6ebf1);font:600 11.5px var(--sans,system-ui);cursor:pointer;opacity:.75}
 .msg .meta .resp:hover,.msg .meta .resp:focus-visible{opacity:1;background:rgba(63,214,122,.18);color:#3fd67a}
 /* WIO en pausa: se ve apagado y dice por qué, no como un error */
 .devPanel.pausado .metrics,.devPanel.pausado .devPhoto{opacity:.4;filter:grayscale(1)}
-.devPanel.pausado .devPanelBody::before{content:'En pausa: lo marcaste como apagado y el relay no lo busca. Cuando lo enciendas, pulsa «Lo he encendido: búscalo».';display:block;background:rgba(95,107,122,.14);color:var(--dim,#9aa6b3);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.45}
+.devPanel.pausado .devPanelBody::before{content:'En pausa: lo marcaste como apagado y el relay no lo busca. Cuando lo enciendas, pulsa «Volver a buscarlo».';display:block;background:rgba(95,107,122,.14);color:var(--dim,#9aa6b3);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.45}
 .devTab .statusdot.pausa{background:transparent!important;box-shadow:inset 0 0 0 2px #5f6b7a!important}
 #chatAlFinal{position:absolute;right:28px;bottom:112px;z-index:5;background:var(--fg,#e6ebf1);color:#0a0d12;border:0;border-radius:999px;padding:8px 14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #chatAlFinal[hidden]{display:none}
@@ -886,8 +892,10 @@ body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
   .redSidebar .sidebarLabel{display:none}
   .redSidebar .red-nav{flex:0 0 auto;width:auto!important;border-radius:999px!important;padding:8px 14px!important;background:var(--raise)!important}
 }
-#btn-w1-export,#btn-w2-export{display:none!important}  /* exportar la clave está desactivado por defecto (1.4.1) */
+#btn-w1-export,#btn-w2-export,#btn-w3-export,#btn-w4-export{display:none!important}  /* exportar la clave está desactivado por defecto (1.4.1) */
 body.sin-w2 .devTab[data-dev="w2"],body.sin-w2 #devpanel-w2,body.sin-w2 .fila-w2,body.sin-w2 #chatNode option[value="2"],body.sin-w2 #chatViaFilter option[value="2"]{display:none!important}
+body.sin-w3 .devTab[data-dev="w3"],body.sin-w3 #devpanel-w3,body.sin-w3 .fila-w3{display:none!important}
+body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4{display:none!important}
 #rak-live .metric:last-child:nth-child(3n+1){grid-column:1/-1}
 #devpanel-mapa .mapQuick{display:flex;gap:8px}
 @media (max-width:860px){
@@ -1012,6 +1020,8 @@ footer{color:var(--dim2)}
       <div><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">Puente</div><b id="status-relay">—</b></div>
       <div><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO1</div><b id="status-w1">—</b></div>
       <div class="fila-w2"><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO2</div><b id="status-w2">—</b></div>
+      <div class="fila-w3"><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO3</div><b id="status-w3">—</b></div>
+      <div class="fila-w4"><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO4</div><b id="status-w4">—</b></div>
       <div><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">RAK</div><b id="status-rak">—</b></div>
       <div id="keyReminder" style="margin-left:auto;color:var(--warn);font-size:12px;display:none"></div>
     </div>
@@ -1034,6 +1044,16 @@ footer{color:var(--dim2)}
           <span class="devTabIcon">📶</span>
           <span class="devTabInfo"><span class="devTabName">WIO2</span><span class="devTabSub" id="devtabsub-w2">Terminal casa 2 · BLE</span></span>
           <span class="statusdot" id="devtabdot-w2"></span>
+        </button>
+        <button class="devTab" data-dev="w3">
+          <span class="devTabIcon">📶</span>
+          <span class="devTabInfo"><span class="devTabName">WIO3</span><span class="devTabSub" id="devtabsub-w3">Dispositivo añadido · BLE</span></span>
+          <span class="statusdot" id="devtabdot-w3"></span>
+        </button>
+        <button class="devTab" data-dev="w4">
+          <span class="devTabIcon">📶</span>
+          <span class="devTabInfo"><span class="devTabName">WIO4</span><span class="devTabSub" id="devtabsub-w4">Dispositivo añadido · BLE</span></span>
+          <span class="statusdot" id="devtabdot-w4"></span>
         </button>
       </div>
 
@@ -1082,7 +1102,7 @@ footer{color:var(--dim2)}
                   <details class="rakBox">
                     <summary>Leer el repetidor (estado, telemetría, histórico)</summary>
                     <div class="maprow" style="align-items:center">
-                      <select id="rak-status-via" style="margin-left:auto" aria-label="WIO por el que preguntar al repetidor"><option value="2">vía WIO2</option><option value="1">vía WIO1</option></select>
+                      <select id="rak-status-via" style="margin-left:auto" aria-label="WIO por el que preguntar al repetidor"><option value="2">vía WIO2</option><option value="1">vía WIO1</option><option value="3" hidden>vía WIO3</option><option value="4" hidden>vía WIO4</option></select>
                       <button class="p" id="btn-rak-status">Estado</button>
                       <button id="btn-rak-telemetry">Telemetría</button>
                       <button id="btn-rak-history">Histórico</button>
@@ -1140,7 +1160,7 @@ footer{color:var(--dim2)}
                     <button class="p" id="btn-w1-connect">Conectar</button> <span id="w1-device-status" class="device-status" style="margin-left:8px">No detectado</span>
                     <a class="linklike gmas" href="#gestion" data-ir="gestion">Más acciones en Gestión →</a>
                   </div>
-                  <pre class="loglet" id="w1-log">Sin conectar aún.</pre>
+                  <pre class="loglet" id="w1-log"></pre>
     
           </div>
         </div>
@@ -1169,7 +1189,63 @@ footer{color:var(--dim2)}
                     <button class="p" id="btn-w2-connect">Conectar</button> <span id="w2-device-status" class="device-status" style="margin-left:8px">No detectado</span>
                     <a class="linklike gmas" href="#gestion" data-ir="gestion">Más acciones en Gestión →</a>
                   </div>
-                  <pre class="loglet" id="w2-log">Sin conectar aún.</pre>
+                  <pre class="loglet" id="w2-log"></pre>
+    
+          </div>
+        </div>
+        <div class="devPanel" id="devpanel-w3">
+          <div class="devPanelHead">
+            <div class="devPanelInfo">
+              <div class="devPanelTitle cfg-wio3">WIO3</div>
+              <div class="devPanelSub">Dispositivo añadido · BLE</div>
+            </div>
+            <div class="statusdot" id="dot-w3"></div>
+          </div>
+          <div class="devPanelBody">
+                  <div class="metrics">
+                    <div class="metric">
+                      <div class="k">Batería</div>
+                      <div class="battwrap"><div class="battshell"><div class="battfill" id="w3-battfill" style="width:0%"></div></div><span class="v" id="w3-batt" style="font-size:12px">—</span></div>
+                    </div>
+                    <div class="metric"><div class="k">Último visto</div><div class="v" id="w3-seen" style="font-size:11px">—</div></div>
+                    <div class="metric"><div class="k">Frecuencia</div><div class="v" id="w3-freq" style="font-size:12px">—</div></div>
+                    <div class="metric"><div class="k">BW / SF / CR</div><div class="v" id="w3-radio" style="font-size:11px">—</div></div>
+                    <div class="metric"><div class="k">Nombre nodo</div><div class="v" id="w3-name" style="font-size:11px">—</div></div>
+                    <div class="metric"><div class="k">Potencia TX</div><div class="v" id="w3-tx" style="font-size:11px">—</div></div>
+                  </div>
+                  <div class="cardactions">
+                    <button class="p" id="btn-w3-connect">Conectar</button> <span id="w3-device-status" class="device-status" style="margin-left:8px">No detectado</span>
+                    <a class="linklike gmas" href="#gestion" data-ir="gestion">Más acciones en Gestión →</a>
+                  </div>
+                  <pre class="loglet" id="w3-log"></pre>
+    
+          </div>
+        </div>
+        <div class="devPanel" id="devpanel-w4">
+          <div class="devPanelHead">
+            <div class="devPanelInfo">
+              <div class="devPanelTitle cfg-wio4">WIO4</div>
+              <div class="devPanelSub">Dispositivo añadido · BLE</div>
+            </div>
+            <div class="statusdot" id="dot-w4"></div>
+          </div>
+          <div class="devPanelBody">
+                  <div class="metrics">
+                    <div class="metric">
+                      <div class="k">Batería</div>
+                      <div class="battwrap"><div class="battshell"><div class="battfill" id="w4-battfill" style="width:0%"></div></div><span class="v" id="w4-batt" style="font-size:12px">—</span></div>
+                    </div>
+                    <div class="metric"><div class="k">Último visto</div><div class="v" id="w4-seen" style="font-size:11px">—</div></div>
+                    <div class="metric"><div class="k">Frecuencia</div><div class="v" id="w4-freq" style="font-size:12px">—</div></div>
+                    <div class="metric"><div class="k">BW / SF / CR</div><div class="v" id="w4-radio" style="font-size:11px">—</div></div>
+                    <div class="metric"><div class="k">Nombre nodo</div><div class="v" id="w4-name" style="font-size:11px">—</div></div>
+                    <div class="metric"><div class="k">Potencia TX</div><div class="v" id="w4-tx" style="font-size:11px">—</div></div>
+                  </div>
+                  <div class="cardactions">
+                    <button class="p" id="btn-w4-connect">Conectar</button> <span id="w4-device-status" class="device-status" style="margin-left:8px">No detectado</span>
+                    <a class="linklike gmas" href="#gestion" data-ir="gestion">Más acciones en Gestión →</a>
+                  </div>
+                  <pre class="loglet" id="w4-log"></pre>
     
           </div>
         </div>
@@ -1201,9 +1277,11 @@ footer{color:var(--dim2)}
             <option value="all">Cualquier WIO</option>
             <option value="1">Solo WIO1</option>
             <option value="2">Solo WIO2</option>
+            <option value="3" hidden>Solo WIO3</option>
+            <option value="4" hidden>Solo WIO4</option>
           </select>
           <button id="chatDownload" title="Descargar historial">Descargar</button>
-          <button id="chatClear" title="Borrar historial de este navegador">Borrar</button>
+          <button id="chatClear" title="Borrar historial (navegador y Raspberry)">Borrar</button>
           <button id="btn-chat-full" title="Pantalla completa (Esc para salir)">Ampliar</button>
         </div>
         <div class="statusdot" id="dot-chat"></div>
@@ -1222,6 +1300,8 @@ footer{color:var(--dim2)}
         <select id="chatNode" hidden aria-label="WIO por el que se envía" title="El chat siempre muestra los mensajes de ambos WIO; esto solo elige por cuál se envía">
           <option value="1">WIO1</option>
           <option value="2" selected>WIO2</option>
+          <option value="3" hidden>WIO3</option>
+          <option value="4" hidden>WIO4</option>
         </select>
         <select id="chatChan" title="Canal por el que se envía" aria-label="Canal por el que se envía">
           <option value="0">Public</option>
@@ -1382,7 +1462,7 @@ footer{color:var(--dim2)}
             <summary>Capas visibles</summary>
             <div class="mapGroupBody">
               <button class="layer-toggle on" data-layer="rak" title="Tu repetidor">Repetidor propio</button>
-              <button class="layer-toggle on" data-layer="wio" title="Tus dos WIO">Terminales WIO</button>
+              <button class="layer-toggle on" data-layer="wio" title="Tus WIO">Terminales WIO</button>
               <button class="layer-toggle on" data-layer="infra" title="Infraestructura de referencia (config.js)">Infraestructura ajena</button>
               <button class="layer-toggle on" data-layer="neighbors" title="Nodos leídos al pulsar Actualizar, abajo">Vecinos detectados</button>
               <button class="layer-toggle on" data-layer="fresnel" title="Lineas de Analizar enlace: verde despejado, roja obstruida">Líneas de enlace (Fresnel)</button>
@@ -1398,9 +1478,13 @@ footer{color:var(--dim2)}
               <option value="both">Ver: WIO1 + WIO2</option>
               <option value="1">Ver: solo WIO1</option>
               <option value="2">Ver: solo WIO2</option>
+              <option value="3" hidden>Ver: solo WIO3</option>
+              <option value="4" hidden>Ver: solo WIO4</option>
               </select>
               <button id="btn-scan-w1-map">Actualizar vía WIO1</button>
               <button id="btn-scan-w2-map">Actualizar vía WIO2</button>
+              <button id="btn-scan-w3-map" hidden>Actualizar vía WIO3</button>
+              <button id="btn-scan-w4-map" hidden>Actualizar vía WIO4</button>
               <div class="cardsub" id="neighborsMapStatus"></div>
               <div class="groupSep">Con esos datos</div>
               <button id="btn-neighbors-list" title="Tabla ordenable: nombre, tipo, saltos, distancia">Ver tabla (saltos y distancia)</button>
@@ -1416,9 +1500,9 @@ footer{color:var(--dim2)}
               <select id="link-target" aria-label="Nodo con el que comprobar el enlace"></select>
               <div class="maprow" style="gap:6px">
               <div class="fieldgroup" style="flex:1;min-width:0"><span class="fieldlabel">Antena aquí (m)</span>
-              <input type="text" id="link-h1" value="6" style="width:100%"></div>
+              <input type="text" id="link-h1" aria-label="Altura de la antena aquí (m)" value="6" style="width:100%"></div>
               <div class="fieldgroup" style="flex:1;min-width:0"><span class="fieldlabel">Antena allí (m)</span>
-              <input type="text" id="link-h2" value="6" style="width:100%"></div>
+              <input type="text" id="link-h2" aria-label="Altura de la antena allí (m)" value="6" style="width:100%"></div>
               </div>
               <button id="btn-link-analyze">Analizar enlace</button>
               <button id="btn-trace">Traceroute al destino elegido arriba</button>
@@ -1506,6 +1590,8 @@ footer{color:var(--dim2)}
       <div class="cardactions" style="display:none">
         <button id="btn-scan-w1">Analizar vía WIO1</button>
         <button id="btn-scan-w2">Analizar vía WIO2</button>
+        <button id="btn-scan-w3">Analizar vía WIO3</button>
+        <button id="btn-scan-w4">Analizar vía WIO4</button>
       </div>
       <pre class="loglet" id="neighborsResult" style="display:none">Conecta un WIO (pestaña Panel) y pulsa "Analizar" para ver qué nodos y repetidores ve tu radio, y a cuántos saltos está cada uno.</pre>
     </div>
@@ -1566,7 +1652,7 @@ footer{color:var(--dim2)}
         <div class="statFoot">Si la línea baja de 0 dB a cierta hora, algo la tapa: ruido, tormenta o un vecino que se apaga.</div>
       </div>
 
-      <div class="card statcard" data-g="resumen trafico">
+      <div class="card statcard" data-g="resumen">
         <div class="statHead"><span class="statIcon">🗓️</span>
           <div><div class="statName">Cuándo hay más tráfico</div>
           <div class="statHint">Paquetes oídos por hora y día (últimos 7 días). Más verde = más tráfico.</div></div>
@@ -1612,7 +1698,7 @@ footer{color:var(--dim2)}
         <div class="statFoot">Útil para saber si el canal se satura antes de poner otro repetidor cerca.</div>
       </div>
 
-      <div class="card statcard" data-g="resumen repetidor" data-ancho="2" data-o="2" style="grid-column:1/-1">
+      <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="2" style="grid-column:1/-1">
         <div class="statHead"><span class="statIcon">🔇</span>
           <div><div class="statName">Ruido de fondo del repetidor</div>
           <div class="statHint">Lo que oye el repetidor cuando nadie habla (últimos 7 días). Un pico sostenido suele ser una interferencia.</div></div>
@@ -1662,7 +1748,7 @@ footer{color:var(--dim2)}
         <p class="gsub">Para cambiar algo en el repetidor hay que abrir una sesión con su contraseña. Mientras no la abras, el panel solo lee. El aviso llega por radio: puede tardar unos segundos.</p>
         <div class="gfila">
           <div class="gcampo"><label for="rak-remote-via">Hablar con el repetidor a través de</label>
-            <select id="rak-remote-via"><option value="1">WIO1</option><option value="2">WIO2</option></select></div>
+            <select id="rak-remote-via"><option value="1">WIO1</option><option value="2">WIO2</option><option value="3" hidden>WIO3</option><option value="4" hidden>WIO4</option></select></div>
           <div class="gcampo"><label for="rak-remote-pass">Contraseña de admin del repetidor</label>
             <input type="password" id="rak-remote-pass" placeholder="••••••••" autocomplete="off"></div>
           <button class="p" id="btn-rak-remote-login">Abrir sesión</button>
@@ -1705,11 +1791,28 @@ footer{color:var(--dim2)}
       </div>
 
       <!-- ===== Equipos ===== -->
+      <div class="card statcard" data-g="equipos" aria-labelledby="g-t-disp">
+        <div class="gtit"><span class="n" id="g-t-disp">Dispositivos</span><span class="gchip off" id="g-disp-chip">hasta 4</span></div>
+        <p class="gsub">Los equipos MeshCore que el PC busca por Bluetooth. Cada uno tiene su pestaña, su sitio en el mapa y su color. Se guardan en la Raspberry y valen para todos tus navegadores.</p>
+        <div id="disp-lista"></div>
+        <div class="gfilak" id="disp-form" hidden><div style="flex:1 1 100%">
+          <div class="t">Añadir dispositivo</div>
+          <div class="gform">
+            <label>Hueco<select id="disp-hueco" aria-label="Hueco libre"></select></label>
+            <label>Nombre Bluetooth<input type="text" id="disp-nombre" maxlength="40" autocomplete="off" placeholder="MeshCore-Amigo"></label>
+            <label>Dirección (opcional)<input type="text" id="disp-dir" maxlength="17" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF"></label>
+          </div>
+          <div class="gacc"><button class="p" id="disp-anadir">Añadir dispositivo</button></div>
+          <div class="d" id="disp-estado" role="status">El nombre es el que anuncia por Bluetooth (míralo en la app del móvil). Con la dirección conecta antes.</div>
+        </div></div>
+        <div class="d" id="disp-lleno" hidden>Los 4 huecos están ocupados. Quita uno para añadir otro.</div>
+      </div>
+
       <div class="card statcard" data-g="equipos" aria-labelledby="g-t-w1">
         <div class="gtit"><span class="n cfg-wio1" id="g-t-w1">WIO1</span><span class="gchip warn" id="g-w1-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Seeed L1 Pro · terminal casa 1 · Bluetooth</p>
         <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w1-estado">Sin datos todavía.</div></div><button class="p" id="g-w1-conectar">Conectar</button></div>
-        <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w1-pausa" hidden>Lo he apagado: deja de buscarlo</button></div>
+        <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w1-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w1-place">Colocar en mapa</button></div>
         <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w1-export" data-wio-clave="1">Exportar clave</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w1-aj"><summary class="t" id="g-w1-aj-t">Ajustes del dispositivo</summary>
@@ -1735,7 +1838,7 @@ footer{color:var(--dim2)}
         <div class="gtit"><span class="n cfg-wio2" id="g-t-w2">WIO2</span><span class="gchip warn" id="g-w2-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Seeed L1 Pro · terminal casa 2 · Bluetooth</p>
         <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w2-estado">Sin datos todavía.</div></div><button class="p" id="g-w2-conectar">Conectar</button></div>
-        <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w2-pausa" hidden>Lo he apagado: deja de buscarlo</button></div>
+        <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w2-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w2-place">Colocar en mapa</button></div>
         <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w2-export" data-wio-clave="2">Exportar clave</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w2-aj"><summary class="t" id="g-w2-aj-t">Ajustes del dispositivo</summary>
@@ -1754,6 +1857,56 @@ footer{color:var(--dim2)}
           <div class="d" id="aj2-erp" hidden></div>
           <div class="d" id="aj2-estado" role="status">Conecta el WIO para ver y cambiar sus ajustes.</div>
           <div class="gacc"><button class="p" id="aj2-aplicar" disabled>Aplicar cambios</button><button id="aj2-volver" hidden>Volver al valor anterior</button><button id="aj2-hora" disabled>Poner en hora</button></div>
+        </details></div></div>
+      </div>
+      <div class="card statcard fila-w3" data-g="equipos" aria-labelledby="g-t-w3">
+        <div class="gtit"><span class="n cfg-wio3" id="g-t-w3">WIO3</span><span class="gchip warn" id="g-w3-chip" role="status">● Sin conectar</span></div>
+        <p class="gsub">Dispositivo añadido · Bluetooth</p>
+        <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w3-estado">Sin datos todavía.</div></div><button class="p" id="g-w3-conectar">Conectar</button></div>
+        <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w3-pausa" hidden>Dejar de buscarlo</button></div>
+        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w3-place">Colocar en mapa</button></div>
+        <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w3-export" data-wio-clave="3">Exportar clave</button></div>
+        <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w3-aj"><summary class="t" id="g-w3-aj-t">Ajustes del dispositivo</summary>
+          <div class="d" id="aj3-modelo"></div>
+          <div class="gform">
+            <label>Nombre en el panel<input type="text" id="aj3-apodo" maxlength="40" autocomplete="off" placeholder="WIO3"></label>
+            <label>Nombre en la red<input type="text" id="aj3-nombre" maxlength="31" autocomplete="off"></label>
+            <label>Potencia (dBm)<input type="number" id="aj3-tx" min="1" max="22" step="1"></label>
+            <label>Frecuencia (MHz)<input type="number" id="aj3-freq" min="863" max="870" step="0.001"></label>
+            <label>Ancho (kHz)<select id="aj3-bw" aria-label="Ancho de banda en kHz"><option value="62.5">62,5</option><option value="125">125</option><option value="250">250</option><option value="500">500</option></select></label>
+            <label>SF<input type="number" id="aj3-sf" min="5" max="12" step="1"></label>
+            <label>CR<input type="number" id="aj3-cr" min="5" max="8" step="1"></label>
+            <label>Antena (dBi)<input type="number" id="aj3-dbi" min="-5" max="20" step="0.5"></label>
+            <label>Cable y pérdidas (dB)<input type="number" id="aj3-perd" min="0" max="20" step="0.1"></label>
+          </div>
+          <div class="d" id="aj3-erp" hidden></div>
+          <div class="d" id="aj3-estado" role="status">Conecta el WIO para ver y cambiar sus ajustes.</div>
+          <div class="gacc"><button class="p" id="aj3-aplicar" disabled>Aplicar cambios</button><button id="aj3-volver" hidden>Volver al valor anterior</button><button id="aj3-hora" disabled>Poner en hora</button></div>
+        </details></div></div>
+      </div>
+      <div class="card statcard fila-w4" data-g="equipos" aria-labelledby="g-t-w4">
+        <div class="gtit"><span class="n cfg-wio4" id="g-t-w4">WIO4</span><span class="gchip warn" id="g-w4-chip" role="status">● Sin conectar</span></div>
+        <p class="gsub">Dispositivo añadido · Bluetooth</p>
+        <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w4-estado">Sin datos todavía.</div></div><button class="p" id="g-w4-conectar">Conectar</button></div>
+        <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w4-pausa" hidden>Dejar de buscarlo</button></div>
+        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w4-place">Colocar en mapa</button></div>
+        <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w4-export" data-wio-clave="4">Exportar clave</button></div>
+        <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w4-aj"><summary class="t" id="g-w4-aj-t">Ajustes del dispositivo</summary>
+          <div class="d" id="aj4-modelo"></div>
+          <div class="gform">
+            <label>Nombre en el panel<input type="text" id="aj4-apodo" maxlength="40" autocomplete="off" placeholder="WIO4"></label>
+            <label>Nombre en la red<input type="text" id="aj4-nombre" maxlength="31" autocomplete="off"></label>
+            <label>Potencia (dBm)<input type="number" id="aj4-tx" min="1" max="22" step="1"></label>
+            <label>Frecuencia (MHz)<input type="number" id="aj4-freq" min="863" max="870" step="0.001"></label>
+            <label>Ancho (kHz)<select id="aj4-bw" aria-label="Ancho de banda en kHz"><option value="62.5">62,5</option><option value="125">125</option><option value="250">250</option><option value="500">500</option></select></label>
+            <label>SF<input type="number" id="aj4-sf" min="5" max="12" step="1"></label>
+            <label>CR<input type="number" id="aj4-cr" min="5" max="8" step="1"></label>
+            <label>Antena (dBi)<input type="number" id="aj4-dbi" min="-5" max="20" step="0.5"></label>
+            <label>Cable y pérdidas (dB)<input type="number" id="aj4-perd" min="0" max="20" step="0.1"></label>
+          </div>
+          <div class="d" id="aj4-erp" hidden></div>
+          <div class="d" id="aj4-estado" role="status">Conecta el WIO para ver y cambiar sus ajustes.</div>
+          <div class="gacc"><button class="p" id="aj4-aplicar" disabled>Aplicar cambios</button><button id="aj4-volver" hidden>Volver al valor anterior</button><button id="aj4-hora" disabled>Poner en hora</button></div>
         </details></div></div>
       </div>
 
@@ -1791,7 +1944,7 @@ footer{color:var(--dim2)}
       <!-- ===== Datos ===== -->
       <div class="card statcard" data-g="datos" aria-labelledby="g-t-chat">
         <div class="gtit"><span class="n" id="g-t-chat">Tu chat</span></div>
-        <p class="gsub">Se guarda solo en este navegador, no en la Raspberry. Borrarlo no toca los mensajes de los nodos: si llegan de nuevo, volverán a aparecer.</p>
+        <p class="gsub">Se guarda en este navegador y una copia en la Raspberry (la ven todos tus navegadores). Borrarlo quita las dos copias, pero no toca los mensajes de los nodos: si llegan de nuevo, volverán a aparecer.</p>
         <div class="gfilak"><div><div class="t" id="g-chat-n">—</div><div class="d" id="g-chat-viejo"></div></div>
           <span class="gbotones"><button id="g-chat-descargar">Descargar</button><button class="peligro" id="g-chat-borrar">Borrar el chat…</button></span></div>
       </div>
@@ -1812,7 +1965,7 @@ footer{color:var(--dim2)}
   </section>
 </div>
 
-<footer>Panel MeshCore <span id="panelVersion"></span> · <span class="linklike" data-recargar>recargar</span></footer>
+<footer>Panel MeshCore <span id="panelVersion"></span></footer>
 
 <script src="/vendor/leaflet/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script src="/meshcore-ble-guard.js"></script>

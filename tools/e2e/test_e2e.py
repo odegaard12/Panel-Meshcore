@@ -48,7 +48,7 @@ URL = 'http://127.0.0.1:%d/' % puerto
 TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'red': 'tab-red'}
 ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart', 'ruidoChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart'},
              'trafico': {'mapaCalorChart', 'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
-GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-w1', 'g-t-w2', 'g-t-relay'},
+GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-disp', 'g-t-w1', 'g-t-w2', 'g-t-relay'},
            'acceso': {'g-t-ses', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-panel'}}
 SALTAR = {'g-logout', 'g-recargar'}   # navegan fuera o recargan
 
@@ -180,7 +180,7 @@ with sync_playwright() as p:
     pg.evaluate("rakRemotePubkey = 'ab'.repeat(32); setRakRemoteReady(true); rlog('Sesión remota iniciada con MI-REPETIDOR.'); rlog('Comando enviado: get freq')")
     ok(pg.evaluate("document.getElementById('g-sesion-chip').textContent").strip().endswith('Sesión abierta'), 'Gestión: la sesión abierta se ve')
     ok(pg.evaluate("document.querySelectorAll('#g-resp .l:not(.vacio)').length") == 2, 'Gestión: las respuestas salen con su hora')
-    pg.evaluate("document.getElementById('devpanel-w1').classList.add('pausado'); document.getElementById('btn-w1-pausa').hidden = false; document.getElementById('btn-w1-pausa').textContent = 'Lo he encendido: búscalo'; gestionSync()")
+    pg.evaluate("document.getElementById('devpanel-w1').classList.add('pausado'); document.getElementById('btn-w1-pausa').hidden = false; document.getElementById('btn-w1-pausa').textContent = 'Volver a buscarlo'; gestionSync()")
     ok('En pausa' in pg.evaluate("document.getElementById('g-w1-chip').textContent"), 'Gestión: un WIO en pausa se ve')
     pg.evaluate("document.getElementById('g-w1-aj').open = true")
     pg.wait_for_timeout(200)

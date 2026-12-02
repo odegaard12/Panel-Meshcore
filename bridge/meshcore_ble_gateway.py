@@ -100,7 +100,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.39.1'
+PANEL_VERSION = '1.40.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -183,7 +183,24 @@ def unb64(text: str) -> bytes:
 
 # Canales relay: los dos WIO. El repetidor no anuncia Bluetooth: se gestiona
 # por LoRa a traves de un WIO (login + CLI remoto, peticiones binarias).
-CHANNELS = (1, 2)
+CHANNELS = (1, 2, 3, 4)
+
+# Lista de dispositivos del panel (hasta 4 huecos): {"1": {"name": ..., "address": ...}}.
+# El gateway la guarda y se la manda al relay del PC, que la sigue.
+DEVICES_FILE = Path(os.getenv('MESHCORE_DEVICES_FILE', str(Path.home() / '.meshcore-devices.json')))
+_MAC = re.compile(r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+
+
+def cargar_dispositivos() -> dict:
+    with contextlib.suppress(Exception):
+        d = json.loads(DEVICES_FILE.read_text(encoding='utf-8'))
+        return {k: v for k, v in d.items() if k in {str(c) for c in CHANNELS} and isinstance(v, dict)}
+    return {}
+
+
+def guardar_dispositivos(d: dict) -> None:
+    DEVICES_FILE.write_text(json.dumps(d, indent=1), encoding='utf-8')
+    _privado(DEVICES_FILE)
 
 
 # Push notifications relevantes para el login/CLI remotos (PacketType de
@@ -308,6 +325,8 @@ class RelayGateway:
         async with self.lock:
             old, self.ws = self.ws, ws
             self.relay_since = time.time()
+            with contextlib.suppress(Exception):
+                await ws.send_json({'op': 'config', 'devices': cargar_dispositivos()})
             if old and old is not ws:
                 try:
                     await old.close(code=1012, message=b'new relay')
@@ -420,8 +439,11 @@ class RelayGateway:
                 'last_push_type': self.last_push_type[idx]}
 
     def snapshot(self) -> dict:
+        devs = cargar_dispositivos()
+        # Los huecos 3 y 4 solo existen cuando el panel los ha añadido.
         return {'ok': True, 'relay': bool(self.ws), 'relay_since': self.relay_since,
-                'wios': [self.wio(1), self.wio(2)]}
+                'wios': [self.wio(k) for k in CHANNELS if k <= 2 or str(k) in devs],
+                'devices': devs}
 
 
 g = RelayGateway()
@@ -506,7 +528,7 @@ class Monitor:
         # aprendido esta caido se usa el otro, en vez de dejar el historico
         # parado sin avisar (paso del 21 al 24/09 con WIO2 fuera).
         preferido = self.target['idx']
-        candidatos = [preferido] + [i for i in (1, 2) if i != preferido]
+        candidatos = [preferido] + [i for i in CHANNELS if i != preferido]
         idx = next((i for i in candidatos if g.status.get(i, {}).get('connected')), None)
         if idx is None:
             self.last_error = 'ningun WIO conectado para preguntar al repetidor'
@@ -635,7 +657,7 @@ async def status(req):
 async def connect(req):
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     # APP_START hace de handshake y de sonda: si contesta, el enlace sirve.
     frame = bytes([1, 3, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20]) + b'mccli'
@@ -651,7 +673,7 @@ async def connect(req):
 async def command(req):
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     body = await cuerpo(req)
     frame = trama(body.get('frame', ''))
@@ -682,7 +704,7 @@ async def command(req):
 async def contacts(req):
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     # GET_CONTACTS (0x04) contesta con START, N x CONTACT, END: se para en END (tipo 4).
     try:
@@ -700,7 +722,7 @@ async def wio_login(req):
     """
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     body = await cuerpo(req)
     try:
@@ -731,7 +753,7 @@ async def wio_binary_req(req):
     """
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     body = await cuerpo(req)
     try:
@@ -841,6 +863,146 @@ async def wio_pausa(req):
     except Exception:
         raise web.HTTPServiceUnavailable(text='el relay se desconectó a mitad')
     return web.json_response({'ok': True})
+
+
+# ---- Copia del chat y de los vecinos en la Pi (1.40) -------------------------
+# Antes vivian solo en el localStorage de cada navegador: otro navegador o cerrar
+# sesion los dejaba vacios aunque el WIO estuviera recibiendo.
+CHAT_FILE = Path(os.getenv('MESHCORE_CHAT_FILE', str(Path.home() / '.meshcore-chat.json')))
+VEC_FILE = Path(os.getenv('MESHCORE_VECINOS_FILE', str(Path.home() / '.meshcore-vecinos.json')))
+CHAT_MAX = 2000
+VEC_MAX = 500
+
+
+def _leer_json(path: Path, defecto):
+    with contextlib.suppress(Exception):
+        return json.loads(path.read_text(encoding='utf-8'))
+    return defecto
+
+
+def _escribir_json(path: Path, datos) -> None:
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(datos, separators=(',', ':')), encoding='utf-8')
+    _privado(tmp)
+    tmp.replace(path)
+
+
+def _msg_limpio(e):
+    """Un mensaje del chat con sus campos acotados; None si no vale."""
+    if not isinstance(e, dict) or e.get('cls') not in ('in', 'out'):
+        return None
+    at = e.get('at')
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        return None
+    txt = lambda k, n: (str(e[k])[:n] if e.get(k) is not None else None)
+    return {'cls': e['cls'], 'who': txt('who', 80), 'text': str(e.get('text', ''))[:2000],
+            'meta': txt('meta', 300), 'dedupKey': txt('dedupKey', 300),
+            'kind': str(e.get('kind') or 'out')[:12], 'at': int(at)}
+
+
+def _clave_msg(m):
+    return (m['at'], m['kind'], m['who'], m['text'])
+
+
+async def chat_get(req):
+    await guard(req)
+    return web.json_response({'ok': True, 'log': _leer_json(CHAT_FILE, [])})
+
+
+async def chat_post(req):
+    """Anade mensajes nuevos sin duplicar los que ya estan."""
+    await guard(req)
+    body = await cuerpo(req)
+    nuevos = [m for m in (_msg_limpio(e) for e in (body.get('entries') or [])[:CHAT_MAX]) if m]
+    log = _leer_json(CHAT_FILE, [])
+    vistos = {_clave_msg(m) for m in log}
+    for m in nuevos:
+        if _clave_msg(m) not in vistos:
+            vistos.add(_clave_msg(m))
+            log.append(m)
+    log.sort(key=lambda m: m['at'])
+    _escribir_json(CHAT_FILE, log[-CHAT_MAX:])
+    return web.json_response({'ok': True, 'n': len(log[-CHAT_MAX:])})
+
+
+async def chat_put(req):
+    """Sustituye el chat entero (cuando el usuario borra mensajes)."""
+    await guard(req)
+    body = await cuerpo(req)
+    log = [m for m in (_msg_limpio(e) for e in (body.get('log') or [])[:CHAT_MAX]) if m]
+    log.sort(key=lambda m: m['at'])
+    _escribir_json(CHAT_FILE, log)
+    return web.json_response({'ok': True, 'n': len(log)})
+
+
+def _contacto_limpio(c):
+    if not isinstance(c, dict):
+        return None
+    out = {}
+    for k, v in list(c.items())[:20]:
+        if isinstance(v, str):
+            v = v[:100]
+        elif v is not None and not isinstance(v, (bool, int, float)):
+            continue
+        out[str(k)[:30]] = v
+    return out
+
+
+async def vecinos_get(req):
+    await guard(req)
+    return web.json_response({'ok': True, 'vecinos': _leer_json(VEC_FILE, {})})
+
+
+async def vecinos_put(req):
+    await guard(req)
+    idx = int(req.match_info['idx'])
+    body = await cuerpo(req)
+    contactos = [c for c in (_contacto_limpio(c) for c in (body.get('contacts') or [])[:VEC_MAX]) if c]
+    ts = body.get('ts')
+    datos = _leer_json(VEC_FILE, {})
+    datos[str(idx)] = {'ts': int(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) else int(time.time() * 1000),
+                       'contacts': contactos}
+    _escribir_json(VEC_FILE, datos)
+    return web.json_response({'ok': True, 'n': len(contactos)})
+
+
+async def dispositivos(req):
+    await guard(req)
+    return web.json_response({'ok': True, 'devices': cargar_dispositivos(), 'max': len(CHANNELS)})
+
+
+async def dispositivo_set(req):
+    """Añade o cambia el dispositivo de un hueco: nombre BLE y, opcional, dirección."""
+    await guard(req)
+    idx = int(req.match_info['idx'])
+    body = await cuerpo(req)
+    name = str(body.get('name', '')).strip()[:40]
+    addr = str(body.get('address', '')).strip().upper()
+    if not name or not re.fullmatch(r'[\w .\-]+', name):
+        raise web.HTTPBadRequest(text='nombre no válido')
+    if addr and not _MAC.match(addr):
+        raise web.HTTPBadRequest(text='dirección BLE no válida (AA:BB:CC:DD:EE:FF)')
+    d = cargar_dispositivos()
+    d[str(idx)] = {'name': name, **({'address': addr} if addr else {})}
+    guardar_dispositivos(d)
+    await _enviar_config()
+    return web.json_response({'ok': True, 'devices': d})
+
+
+async def dispositivo_del(req):
+    await guard(req)
+    idx = int(req.match_info['idx'])
+    d = cargar_dispositivos()
+    d.pop(str(idx), None)
+    guardar_dispositivos(d)
+    await _enviar_config()
+    return web.json_response({'ok': True, 'devices': d})
+
+
+async def _enviar_config():
+    if g.ws:
+        with contextlib.suppress(Exception):
+            await g.ws.send_json({'op': 'config', 'devices': cargar_dispositivos()})
 
 
 # ---- Ajustes del dispositivo (1.37) ----------------------------------------
@@ -1007,7 +1169,7 @@ async def wio_pushes(req):
     """Ultimas tramas push recibidas por tipo, para leer respuestas asincronas."""
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     return web.json_response({'ok': True, 'pushes': {str(k): v for k, v in g.last_push_by_type[idx].items()}})
 
@@ -1024,7 +1186,7 @@ async def wio_trace(req):
     """
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     body = await cuerpo(req)
     try:
@@ -1059,7 +1221,7 @@ async def wio_remote_cmd(req):
     """
     await guard(req)
     idx = int(req.match_info['idx'])
-    if idx not in (1, 2):
+    if idx not in CHANNELS:
         raise web.HTTPNotFound()
     body = await cuerpo(req)
     try:
@@ -1279,18 +1441,26 @@ async def _volcar_al_parar(_app):
 
 app.on_shutdown.append(_volcar_al_parar)
 app.router.add_get('/api/ble/status', status)
-app.router.add_post('/api/ble/wio/{idx:[12]}/connect', connect)
-app.router.add_post('/api/ble/wio/{idx:[12]}/command', command)
-app.router.add_post('/api/ble/wio/{idx:[12]}/contacts', contacts)
-app.router.add_post('/api/ble/wio/{idx:[12]}/login', wio_login)
-app.router.add_post('/api/ble/wio/{idx:[12]}/remote_cmd', wio_remote_cmd)
-app.router.add_post('/api/ble/wio/{idx:[12]}/pausa', wio_pausa)
-app.router.add_post('/api/ble/wio/{idx:[12]}/hora', wio_hora)
-app.router.add_post('/api/ble/wio/{idx:[12]}/ajuste', wio_ajuste)
-app.router.add_post('/api/ble/wio/{idx:[12]}/modelo', wio_modelo)
-app.router.add_post('/api/ble/wio/{idx:[12]}/binary_req', wio_binary_req)
-app.router.add_post('/api/ble/wio/{idx:[12]}/trace', wio_trace)
-app.router.add_get('/api/ble/wio/{idx:[12]}/pushes', wio_pushes)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/connect', connect)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/command', command)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/contacts', contacts)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/login', wio_login)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/remote_cmd', wio_remote_cmd)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/pausa', wio_pausa)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/hora', wio_hora)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/ajuste', wio_ajuste)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/modelo', wio_modelo)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/binary_req', wio_binary_req)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/trace', wio_trace)
+app.router.add_get('/api/ble/wio/{idx:[1-4]}/pushes', wio_pushes)
+app.router.add_get('/api/ble/chat', chat_get)
+app.router.add_post('/api/ble/chat', chat_post)
+app.router.add_put('/api/ble/chat', chat_put)
+app.router.add_get('/api/ble/vecinos', vecinos_get)
+app.router.add_put('/api/ble/vecinos/{idx:[1-4]}', vecinos_put)
+app.router.add_get('/api/ble/dispositivos', dispositivos)
+app.router.add_put('/api/ble/dispositivo/{idx:[1-4]}', dispositivo_set)
+app.router.add_delete('/api/ble/dispositivo/{idx:[1-4]}', dispositivo_del)
 app.router.add_get('/api/ble/rxlog', rxlog)
 app.router.add_get('/api/ble/rxlog/horas', rxlog_horas)
 app.router.add_get('/api/ble/history', history)
