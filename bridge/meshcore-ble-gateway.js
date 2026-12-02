@@ -195,7 +195,7 @@
     try{
       const s=await api('/status');
       gatewayOnline=true;
-      for(const idx of [1,2]){
+      for(const idx of WIOS.filter(activo)){
         const st=(s.wios||[]).find(w=>w&&w.idx===idx);  // con un solo companion ya no van en orden
         const n=putNode(idx,st);
         // El badge #w{idx}-device-status es del selector Bluetooth del navegador
@@ -207,7 +207,7 @@
           if(st&&st.pausado) setWDeviceStatus(idx,'En pausa: no se busca (lo marcaste como apagado)');
           else setWDeviceStatus(idx, st&&st.connected ? 'Conectado por el PC' : (!st ? 'No configurado en el relay' : 'Sin conectar'+(motivo?': '+motivo:'')), !!(st&&st.connected));
           const bp=document.querySelector('#btn-w'+idx+'-pausa');
-          if(bp&&st){ bp.hidden=false; bp.textContent=st.pausado?'Lo he encendido: búscalo':'Lo he apagado: deja de buscarlo'; bp.dataset.on=st.pausado?'0':'1'; }
+          if(bp&&st){ bp.hidden=false; bp.textContent=st.pausado?'Volver a buscarlo':'Dejar de buscarlo'; bp.dataset.on=st.pausado?'0':'1'; }
         }
         if(st && st.connected && !n._manualOff && (!n.info || !n.info.name || !nodes[idx]._hydrated)){
           try{
@@ -239,6 +239,7 @@
             // quedaba mudo en cuanto el enlace pasaba a depender del puente.
             n.onMessagesWaiting=()=>pullMessages(n);
             if(typeof pullMessages==='function') await pullMessages(n);
+            if(typeof autoVecinos==='function') autoVecinos(idx);
           }catch(e){
             // Enlazado por Bluetooth no es lo mismo que contestar: sin esto se
             // veía «Conectado por el PC» en verde con los datos de hace semanas.
@@ -279,7 +280,7 @@
       if(typeof refreshChatUI==='function') refreshChatUI();
     }catch(e){
       gatewayOnline=false;
-      for(const idx of [1,2]){
+      for(const idx of WIOS){
         setWConnectedUI(idx,false);
         if(typeof setWDeviceStatus==='function') setWDeviceStatus(idx,'Puente no disponible');
         const el=$('#w'+idx+'-log'); if(el) el.textContent='Puente BLE no disponible: '+e.message;
@@ -533,6 +534,8 @@
   // Historico que recoge la Pi cada 15 min (el movil no puede hacer esto).
   window.rakHistory = (limit=500)=>api(`/history?limit=${limit}`);
   window.cajaTemp = ()=>api('/caja');
+  window.dispositivoAnadir = (idx,name,address)=>api(`/dispositivo/${idx}`,{method:'PUT',body:JSON.stringify({name,address})});
+  window.dispositivoQuitar = idx=>api(`/dispositivo/${idx}`,{method:'DELETE'});
   window.wioPausa = (idx,on)=>api(`/wio/${idx}/pausa`,{method:'POST',body:JSON.stringify({on})});
   window.rakRxLog = (limit=2000)=>api(`/rxlog?limit=${limit}`);
   window.rakRxHoras = (dias=7)=>api(`/rxlog/horas?dias=${dias}`);
@@ -565,7 +568,7 @@
   };
 
   window.connectedNodes = function(){
-    return [1,2].map(i=>nodes[i]).filter(n=>n&&n.device&&n.device.gatt.connected);
+    return WIOS.map(i=>nodes[i]).filter(n=>n&&n.device&&n.device.gatt.connected);
   };
 
   const aviso=(t,ok)=>window.avisoMapa?avisoMapa(t,ok?undefined:'var(--warn)'):console.warn(t);
@@ -655,7 +658,7 @@
     const dif=window.wioDiferencias(n.info,esperado(idx));
     if(dif.length) aviso('WIO'+idx+' no coincide con lo esperado: '+dif.join('; ')+'. Se cambia en Gestión → WIO'+idx+' → Ajustes del dispositivo.');
   };
-  setInterval(()=>{ for(const i of [1,2]){ const n=nodes[i]; if(!n) continue; if(n.device&&n.device.gatt.connected) window.wioRevisar(i); else { revisados[i]=false; delete modelos[i]; } } },4000);
+  setInterval(()=>{ for(const i of WIOS){ const n=nodes[i]; if(!n) continue; if(n.device&&n.device.gatt.connected) window.wioRevisar(i); else { revisados[i]=false; delete modelos[i]; } } },4000);
 
   function ajustesUI(idx){
     const $i=(id)=>document.getElementById('aj'+idx+'-'+id);
@@ -729,7 +732,7 @@
       }catch(e){ $i('estado').textContent='No se pudo: '+e.message; }
     });
   }
-  [1,2].forEach(ajustesUI);
+  WIOS.forEach(ajustesUI);
   window.getGatewaySnapshot = ()=>api('/status');
 
   setTimeout(refreshGateway, 50);

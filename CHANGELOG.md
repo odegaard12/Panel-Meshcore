@@ -3,6 +3,27 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.40.0] - 2026-11-25
+
+### Añadido
+- **Añadir dispositivo**: el panel admite hasta 4 dispositivos MeshCore (antes solo WIO1 y WIO2). En Gestión > Equipos hay una tarjeta «Dispositivos» con la lista, «Añadir dispositivo» (hueco, nombre Bluetooth y dirección opcional) y «Quitar» con confirmación. Los huecos 3 y 4 salen ocultos hasta que se añaden.
+- La lista vive en la Raspberry (`~/.meshcore-devices.json`, solo el dueño) y vale para todos los navegadores. El gateway la manda al relay por el wss (`op: config`) y el relay del PC añade o quita el dispositivo sin reiniciarse; la dirección se guarda en `~/.meshcore-ble-addresses.json`.
+- Cada dispositivo tiene su pestaña, su tarjeta de Gestión, su chincheta en el mapa (cada uno con su color), su estado en la barra y su opción en los selectores (chat, vecinos, repetidor).
+- API: `GET /api/ble/dispositivos`, `PUT` y `DELETE /api/ble/dispositivo/{1-4}`; el estado (`/api/ble/status`) incluye `devices`.
+- **Chat y vecinos guardados también en la Raspberry** (`~/.meshcore-chat.json`, `~/.meshcore-vecinos.json`, solo el dueño): otro navegador o una sesión nueva recuperan lo ya recibido. Al abrir, el panel une lo local con lo del servidor sin borrar nada; borrar mensajes quita las dos copias. API: `GET/POST/PUT /api/ble/chat`, `GET /api/ble/vecinos`, `PUT /api/ble/vecinos/{1-4}`.
+- Al enlazar un WIO se leen sus vecinos solos si faltan o son viejos (antes solo con el botón de escanear).
+
+### Corregido
+- **El chat quedaba vacío** aunque el WIO recibiera mensajes: desde la 1.34.5 `pullMessages` fallaba (`wNodes.indexOf` sobre un objeto) y cada mensaje entrante se perdía. Test de regresión `test_panel_pull.js`.
+- Limpieza de diseño: textos duplicados, animaciones de ventanas, leyenda del mapa solo en su pestaña, indicador de canal único, botón Responder al pasar el ratón, pie sin «recargar».
+
+### Cambiado
+- El gateway acepta los canales 1 a 4 (antes 1 y 2) y el panel recorre los huecos con una sola lista en vez de 2 fijos.
+- «los dos WIO» pasa a «varios WIO» en la lista de vecinos.
+
+### Pruebas
+- Nuevas: `test_gateway_dispositivos.py` (alta, validación, baja y envío al relay) y `test_relay_config.py` (el relay sigue la lista).
+
 ## [1.39.1] - 2026-11-25
 
 ### Arreglado

@@ -11,23 +11,27 @@ const CFG=Object.assign({
   wios:{1:{nombre:'MeshCore-WIO1', sitio:'Casa 1', lat:40.42, lon:-3.70}, 2:{nombre:'MeshCore-WIO2', sitio:'Casa 2', lat:40.41, lon:-3.71}},
   infra:[], mapaZoom:10, comunidadHtml:'', notasHtml:''
 }, window.PANEL_CONFIG||{});
+// Hasta 4 dispositivos. 1 y 2 vienen de config.js; 3 y 4 se añaden desde el panel
+// (Gestión > Dispositivos) y su nombre y dirección los guarda la Raspberry.
+const WIOS=[1,2,3,4];
+for(const i of [3,4]) if(!CFG.wios[i]) CFG.wios[i]={nombre:'MeshCore-WIO'+i, sitio:'Casa '+i, lat:CFG.repetidor.lat+0.004*(i-2), lon:CFG.repetidor.lon+0.004};
+const DEVS={};   // dispositivos que la Raspberry tiene guardados (por hueco)
+const activo=i=>i<=2||!!DEVS[i];
+const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.39.1';
+const PANEL_VERSION='1.40.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
 if(!window.PANEL_CONFIG || REP_NOMBRE==='MI-REPETIDOR') $('#cfgAviso').hidden=false;
 // Puntos de partida de los WIO (arrastra la chincheta al sitio exacto: queda en
 // este navegador y NO se emite por radio).
-const NODE_SITES={
-  1:{label:CFG.wios[1].sitio, lat:CFG.wios[1].lat, lon:CFG.wios[1].lon},
-  2:{label:CFG.wios[2].sitio, lat:CFG.wios[2].lat, lon:CFG.wios[2].lon}
-};
+const NODE_SITES=Object.fromEntries(WIOS.map(i=>[i,{label:CFG.wios[i].sitio, lat:CFG.wios[i].lat, lon:CFG.wios[i].lon}]));
 // Infraestructura ajena de referencia; la primera es el objetivo de enlace.
 const INFRA=CFG.infra;
 // Nombres propios (los WIO y el repetidor) para marcarlos como "tuyos".
-const MIOS=[REP_NOMBRE, CFG.wios[1].nombre, CFG.wios[2].nombre].map(x=>String(x).toLowerCase());
+const MIOS=[REP_NOMBRE, ...WIOS.map(i=>CFG.wios[i].nombre)].map(x=>String(x).toLowerCase());
 const esMio=n=>{ n=String(n||'').toLowerCase(); return MIOS.some(m=>m && (n===m || n.endsWith(m.replace(/^meshcore-/,'')))); };
 (function aplicarConfig(){
   $('#cfg-titulo').innerHTML=CFG.titulo;
@@ -35,8 +39,7 @@ const esMio=n=>{ n=String(n||'').toLowerCase(); return MIOS.some(m=>m && (n===m 
   document.title=CFG.titulo.replace(/<[^>]+>/g,'');
   if(CFG.terminalUrl){ const t=$('#cfg-terminal'); t.href=CFG.terminalUrl; t.hidden=false; }
   $$('.cfg-rep').forEach(e=>e.textContent=REP_NOMBRE);
-  $$('.cfg-wio1').forEach(e=>e.textContent=CFG.wios[1].nombre);
-  $$('.cfg-wio2').forEach(e=>e.textContent=CFG.wios[2].nombre);
+  WIOS.forEach(i=>$$('.cfg-wio'+i).forEach(e=>e.textContent=CFG.wios[i].nombre));
   $$('.cfg-lugar').forEach(e=>e.textContent=CFG.lugar);
   $('#cfg-coords').textContent=REPEATER_POS[0].toFixed(5)+', '+REPEATER_POS[1].toFixed(5);
   if(CFG.repetidor.antena) $('#mapAnt').textContent=CFG.repetidor.antena;
@@ -65,7 +68,7 @@ function distKm(a,b){
 // Declarados aqui arriba a proposito: el mapa (refreshMarkers/placeMarker) los
 // consulta al arrancar, y al ser const daban ReferenceError por zona muerta
 // temporal, lo que mataba el resto del script y dejaba los botones sin listener.
-const wNodes={1:null,2:null};
+const wNodes={1:null,2:null,3:null,4:null};
 
 // ============ Pestañas ============
 let unreadChat=0;
@@ -74,6 +77,7 @@ function showTab(name){
   if(name==='mapa'){ name='equipos'; setTimeout(()=>document.querySelector('.devTab[data-dev="mapa"]')?.click(),0); }
   document.querySelectorAll('nav.tabs button').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('on',on); b.setAttribute('aria-current',on?'page':'false'); });
   document.querySelectorAll('.tabview').forEach(v=>v.classList.toggle('on',v.id==='tab-'+name));
+  document.body.dataset.tab=name;
   if(venia==='tab-chat' && name!=='chat') marcarChatVisto();
   if(name==='chat'){ unreadChat=0; updateChatBadge(); fitChatCardToViewport(); requestAnimationFrame(()=>posicionarChat()); }
   if(name==='mapa') fitMapWrapToViewport();
@@ -240,7 +244,8 @@ L.marker(REPEATER_POS,{icon:rakIcon}).addTo(layerRak).bindPopup('<b>'+esc(REP_NO
 L.circle(REPEATER_POS,{radius:4000,color:'#3fd67a',weight:1,opacity:.4,fillOpacity:.04,dashArray:'4,6'})
   .addTo(layerRak).bindTooltip('Alcance orientativo ~4 km (terreno llano, SF7)',{permanent:false});
 
-let w1Marker=null, w2Marker=null, placingIdx=null;
+const wMarkers={};
+let placingIdx=null;
 // Aviso flotante sobre el mapa (colocar y medir). Se crea al hacer falta y se esconde solo.
 function avisoMapa(texto,color){
   let h=document.getElementById('mapHint');
@@ -268,7 +273,7 @@ function markerPopup(idx,aprox){
   if(st.freq)      h+='Radio: '+st.freq.toFixed(3)+' MHz · SF'+st.sf+'<br>';
   if(st.tx!=null)  h+='TX: '+st.tx+' dBm';
   h+='<br><span style="color:#8b98a8">'+esc(NODE_SITES[idx].label)+'</span>';
-  const pos=(idx===1?w1Marker:w2Marker);
+  const pos=wMarkers[idx];
   if(pos){
     const d=distKm([pos.getLatLng().lat,pos.getLatLng().lng],REPEATER_POS);
     h+='<br>A '+d.toFixed(2)+' km del repetidor';
@@ -279,10 +284,10 @@ function markerPopup(idx,aprox){
 function placeMarker(idx,lat,lon,aprox){
   const pos=[parseFloat(lat),parseFloat(lon)];
   if(isNaN(pos[0])||isNaN(pos[1])) return;
-  const existing = idx===1?w1Marker:w2Marker;
+  const existing = wMarkers[idx];
   if(existing) map.removeLayer(existing);
   const online = wNodes[idx] && wNodes[idx].device && wNodes[idx].device.gatt.connected;
-  const ic=mapPin('📶',30,online?'#0d3a24':'#141b26',online?'#3fd67a':'#4a5666');
+  const ic=mapPin('📶',30,online?'#0d3a24':'#141b26',online?COL_WIO[idx]:'#4a5666');
   const m=L.marker(pos,{icon:ic,draggable:true}).addTo(layerWio).bindPopup(markerPopup(idx,aprox));
   m.on('dragend',()=>{
     const p=m.getLatLng();
@@ -292,11 +297,11 @@ function placeMarker(idx,lat,lon,aprox){
     // repetidor se quedaba donde estaba antes de mover el pin.
     drawLink(idx,[p.lat,p.lng],online);
   });
-  if(idx===1) w1Marker=m; else w2Marker=m;
+  wMarkers[idx]=m;
   drawLink(idx,pos,online);
 }
 
-const links={1:null,2:null};
+const links={};
 function drawLink(idx,pos,online){
   if(links[idx]) map.removeLayer(links[idx]);
   const d=distKm(pos,REPEATER_POS);
@@ -304,7 +309,7 @@ function drawLink(idx,pos,online){
     color: online?'#3fd67a':'#4a5666', weight:2, dashArray:'6,6', opacity:.8, className: online?'enlace-flujo':''
   }).addTo(layerWio).bindTooltip(d.toFixed(2)+' km al repetidor',{permanent:false});
 }
-[1,2].forEach(idx=>{
+WIOS.forEach(idx=>{
   const b=document.getElementById('btn-w'+idx+'-place');
   if(!b) return;
   b.onclick=()=>{
@@ -313,13 +318,13 @@ function drawLink(idx,pos,online){
     // Sin posicion guardada se deja al lado del repetidor para arrastrarlo.
     const pos=s? [s.lat,s.lon] : [REPEATER_POS[0]+0.002*idx, REPEATER_POS[1]+0.002];
     placeMarker(idx,pos[0],pos[1],!s);
-    const m=idx===1?w1Marker:w2Marker;
+    const m=wMarkers[idx];
     setTimeout(()=>{ map.setView(pos,16); if(m) m.openPopup(); },120);
   };
 });
 // Redibuja marcadores usando la última posición conocida (anunciada o fijada a mano)
 function refreshMarkers(){
-  for(const idx of [1,2]){
+  for(const idx of WIOS.filter(activo)){
     const st=loadNodeState(idx);
     const manual=loadSavedPos(idx);
     // Prioridad: posicion fijada a mano > posicion anunciada por el nodo
@@ -334,7 +339,7 @@ function refreshMarkers(){
     if(lat&&lon) placeMarker(idx,lat,lon,aprox);
   }
 }
-[1,2].forEach(idx=>{
+WIOS.forEach(idx=>{
   // Rellenar tarjeta con lo último que supimos, sin necesidad de conectar
   const st=loadNodeState(idx);
   if(st){
@@ -396,8 +401,7 @@ $$('.mapSidebar .layer-toggle').forEach(btn=>{
 
 function fitMapToEverything(){
   const pts=[REPEATER_POS,...INFRA.map(n=>[n.lat,n.lon])];
-  if(w1Marker) pts.push(w1Marker.getLatLng());
-  if(w2Marker) pts.push(w2Marker.getLatLng());
+  for(const m of Object.values(wMarkers)) if(m) pts.push(m.getLatLng());
   // Los vecinos leidos por los WIO pueden estar a cientos de km (red iberica):
   // sin esto, "Ver todo" se queda solo con tu zona y no los incluye.
   layerNeighbors.eachLayer(m=>{ if(m.getLatLng) pts.push(m.getLatLng()); });
@@ -429,9 +433,16 @@ const neighborIcon=(c)=>mapPin(
 // Lo leido por cada WIO se guarda aparte (sobrevive a recargas, como el
 // chat) y el mapa siempre pinta la union de ambos, no solo el ultimo escaneo.
 const NEIGHBORS_KEY_PREFIX='meshcore-neighbors-';
-function saveNeighbors(idx,contacts){
-  try{ localStorage.setItem(NEIGHBORS_KEY_PREFIX+idx, JSON.stringify({ts:Date.now(),contacts})); }
+function saveNeighbors(idx,contacts,ts){
+  ts=ts||Date.now();
+  try{ localStorage.setItem(NEIGHBORS_KEY_PREFIX+idx, JSON.stringify({ts,contacts})); }
   catch(e){}
+  return ts;
+}
+// Copia en la Pi (1.40): otro navegador o una sesion nueva recuperan chat y vecinos.
+function srv(path,metodo,cuerpo){
+  return fetch('/api/ble'+path,{method:metodo,cache:'no-store',headers:{'Content-Type':'application/json'},
+    body:cuerpo?JSON.stringify(cuerpo):undefined}).then(r=>r.ok?r.json():null).catch(()=>null);
 }
 function loadNeighbors(idx){
   try{ return JSON.parse(localStorage.getItem(NEIGHBORS_KEY_PREFIX+idx)); }
@@ -475,7 +486,7 @@ function renderAllNeighbors(){
   marcadorVecino.clear();
   const via=$('#neighbors-via-select')?.value||'both';
   const near=$('.layer-toggle[data-layer=near]')?.classList.contains('on');
-  const idxs = via==='both' ? [1,2] : [+via];
+  const idxs = via==='both' ? WIOS : [+via];
   for(const idx of idxs){
     const saved=loadNeighbors(idx);
     if(saved && saved.contacts) plotNeighborsInto(idx,saved.contacts,near?150:null);
@@ -484,6 +495,15 @@ function renderAllNeighbors(){
 $('#neighbors-via-select').onchange=renderAllNeighbors;
 renderAllNeighbors();
 rellenarDestinosEnlace();
+// Al enlazar un WIO se leen sus vecinos solos si no hay datos o son viejos:
+// un navegador limpio (o tras cerrar sesión) ya no se queda con el mapa vacío.
+function autoVecinos(idx){
+  const d=loadNeighbors(idx);
+  if(d && d.ts && Date.now()-d.ts<15*60000) return;
+  if(autoVecinos._en && autoVecinos._en[idx]) return;
+  (autoVecinos._en=autoVecinos._en||{})[idx]=true;
+  scanNeighbors(idx).finally(()=>{ autoVecinos._en[idx]=false; });
+}
 async function scanNeighbors(idx){
   const out=$('#neighborsResult');
   const mapStatus=$('#neighborsMapStatus');
@@ -502,7 +522,8 @@ async function scanNeighbors(idx){
       if(mapStatus) mapStatus.textContent='WIO'+idx+': sin contactos aún';
       return;
     }
-    saveNeighbors(idx,contacts);
+    const tsV=saveNeighbors(idx,contacts);
+    srv('/vecinos/'+idx,'PUT',{ts:tsV,contacts});
     renderAllNeighbors();
     rellenarDestinosEnlace();
     const withPos=contacts.filter(c=>c.lat||c.lon).length;
@@ -525,10 +546,7 @@ async function scanNeighbors(idx){
     out.textContent=header+'\n\n'+lines.join('\n');
   }catch(e){ out.textContent='Error consultando contactos: '+e.message; }
 }
-$('#btn-scan-w1').onclick=()=>scanNeighbors(1);
-$('#btn-scan-w2').onclick=()=>scanNeighbors(2);
-$('#btn-scan-w1-map').onclick=()=>scanNeighbors(1);
-$('#btn-scan-w2-map').onclick=()=>scanNeighbors(2);
+WIOS.forEach(i=>{ $('#btn-scan-w'+i).onclick=()=>scanNeighbors(i); $('#btn-scan-w'+i+'-map').onclick=()=>scanNeighbors(i); });
 
 // ===== Lista de vecinos con saltos (el informe que antes quedaba oculto) =====
 // Poligonos aproximados [lon,lat]: suficiente para contar nodos por region.
@@ -552,10 +570,10 @@ function regionDe(lat,lon){
   return 'Fuera de la península';
 }
 function renderAlcance(){
-  // Un nodo que ven los dos WIO cuenta una vez; sin posicion o con una
+  // Un nodo que ven varios WIO cuenta una vez; sin posicion o con una
   // imposible (>1200 km) no se puede situar.
   const porNodo=new Map();
-  for(const idx of [1,2]){
+  for(const idx of WIOS){
     const saved=loadNeighbors(idx);
     for(const c of ((saved&&saved.contacts)||[])){
       if(!c.lat && !c.lon) continue;
@@ -596,9 +614,9 @@ $('#btn-alcance').onclick=()=>{
 $('#alcanceClose').onclick=()=>{ $('#alcancePanel').style.display='none'; };
 
 function renderNeighborsList(){
-  // Un nodo que ven los dos WIO es UN nodo, no dos: se agrupa por pubkey.
+  // Un nodo que ven varios WIO es UN nodo, no dos: se agrupa por pubkey.
   const porNodo=new Map();
-  for(const idx of [1,2]){
+  for(const idx of WIOS){
     const saved=loadNeighbors(idx);
     if(!saved||!saved.contacts) continue;
     for(const c of saved.contacts){
@@ -637,10 +655,10 @@ function renderNeighborsList(){
   const DIST_INCREIBLE=1200;
   const reps=filas.filter(f=>f.advType===2).length;
   const directos=filas.filter(f=>f.hops===0).length;
-  const ambos=filas.filter(f=>f.via.size===2).length;
+  const ambos=filas.filter(f=>f.via.size>1).length;
   $('#nlSummary').textContent =
     (busca? filas.length+' de '+total+' nodos' : total+' nodos distintos')+
-    ' · '+reps+' repetidores · '+directos+' directos · '+ambos+' vistos por los dos WIO';
+    ' · '+reps+' repetidores · '+directos+' directos · '+ambos+' vistos por varios WIO';
 
   const th='<tr style="text-align:left;color:var(--dim2);font-size:10px;text-transform:uppercase">'+
     '<th style="padding:4px">Nodo</th><th>Tipo</th><th>Saltos</th><th>Distancia</th><th>Visto</th><th>Vía</th></tr>';
@@ -652,7 +670,7 @@ function renderNeighborsList(){
     if(f.dist==null) d='—';
     else if(f.dist>DIST_INCREIBLE) d='<span style="color:var(--warn)" title="Posición anunciada poco creíble para esta malla">'+f.dist.toFixed(0)+' km (poco creíble)</span>';
     else d=f.dist.toFixed(1)+' km';
-    const via = f.via.size===2 ? '<span style="color:var(--info)">los dos</span>' : 'WIO'+[...f.via][0];
+    const via = f.via.size>1 ? '<span style="color:var(--info)">'+(f.via.size===2?'los dos':'varios')+'</span>' : 'WIO'+[...f.via][0];
     const mio = esMio(f.name) ? ' <span class="nlMine">tuyo</span>' : '';
     const enMapa=f.pubkey && marcadorVecino.has(f.pubkey);
     return '<tr class="nlRow'+(enMapa?' enMapa':'')+'" data-pk="'+esc(f.pubkey)+'" title="'+(enMapa?'Ver en el mapa':'Sin posición anunciada')+'">'+
@@ -669,7 +687,7 @@ function renderNeighborsList(){
 
 $('#btn-neighbors-list').onclick=()=>{
   const p=$('#neighborsListPanel');
-  const hay=[1,2].some(i=>{ const s=loadNeighbors(i); return s&&s.contacts&&s.contacts.length; });
+  const hay=WIOS.some(i=>{ const s=loadNeighbors(i); return s&&s.contacts&&s.contacts.length; });
   if(!hay){ $('#neighborsMapStatus').textContent='Sin datos: pulsa "Actualizar vía WIO1/2" primero'; return; }
   p.style.display='';
   renderNeighborsList();
@@ -704,7 +722,7 @@ function rellenarDestinosEnlace(){
   pintarObjetivo();
   const opts=INFRA.length?['<option value="__infra0">→ '+esc(INFRA[0].name)+' (objetivo)</option>']:[];
   const vistos={};
-  for(const idx of [1,2]){
+  for(const idx of WIOS){
     const saved=loadNeighbors(idx);
     if(!saved||!saved.contacts) continue;
     for(const c of saved.contacts){
@@ -722,7 +740,7 @@ function rellenarDestinosEnlace(){
 function puntoDestinoEnlace(){
   const v=$('#link-target').value;
   if(v==='__infra0' && INFRA.length) return {name:INFRA[0].name, lat:INFRA[0].lat, lon:INFRA[0].lon};
-  for(const idx of [1,2]){
+  for(const idx of WIOS){
     const saved=loadNeighbors(idx);
     if(!saved||!saved.contacts) continue;
     const c=saved.contacts.find(x=>x.pubkey===v);
@@ -846,13 +864,13 @@ $('#btn-mesh-graph').onclick=async()=>{
   // Antes, con "WIO1 + WIO2" siempre iba por WIO2 aunque estuviera apagado.
   const conectado=i=>!!(wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
   const pedido=$('#neighbors-via-select').value;
-  const via = pedido!=='both' ? (conectado(+pedido)?+pedido:null) : (conectado(2)?2:conectado(1)?1:null);
+  const via = pedido!=='both' ? (conectado(+pedido)?+pedido:null) : ([...WIOS].reverse().find(conectado)||null);
   if(!via){ status.textContent='Ningún WIO conectado'+(pedido!=='both'?' (el elegido está desconectado)':''); return; }
   btn.disabled=true;
   try{
     // Repetidores con posicion conocida, de lo ya escaneado.
     const porPubkey={};
-    for(const idx of [1,2]){
+    for(const idx of WIOS){
       const saved=loadNeighbors(idx);
       if(!saved||!saved.contacts) continue;
       for(const c of saved.contacts){
@@ -900,7 +918,7 @@ $('#btn-mesh-graph').onclick=async()=>{
 $('#btn-export-contacts').onclick=()=>{
   const rows=[['wio','nombre','tipo','saltos','lat','lon','pubkey']];
   const TIPOS={0:'nodo',1:'chat',2:'repetidor',3:'sala',4:'sensor'};
-  for(const idx of [1,2]){
+  for(const idx of WIOS){
     const saved=loadNeighbors(idx);
     if(!saved || !saved.contacts) continue;
     for(const c of saved.contacts){
@@ -1008,8 +1026,7 @@ function setWDeviceStatus(idx,text,ok){
 
 
 // Conectar/desconectar lo hace connectWisblock de meshcore-ble-gateway.js (puente).
-$('#btn-w1-connect').onclick=()=>connectWisblock(1);
-$('#btn-w2-connect').onclick=()=>connectWisblock(2);
+WIOS.forEach(i=>{ $('#btn-w'+i+'-connect').onclick=()=>connectWisblock(i); });
 
 // ============ Gestión remota del RAK por LoRa (LOGIN + CLI, sin BLE) ============
 // Mismo mecanismo que usa la app oficial: manda la contraseña de admin a
@@ -1328,7 +1345,7 @@ function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null
   d.className='msg '+cls+(kind==='priv'&&cls!=='sys'?' priv':'')+(persist&&cls!=='sys'?' nuevo':'');
   d.dataset.kind=kind;
   const m=String(meta||'');
-  d.dataset.via=[1,2].find(i=>m.includes(CFG.wios[i].nombre.replace(/^MeshCore-/,'')))||'';
+  d.dataset.via=WIOS.find(i=>m.includes(CFG.wios[i].nombre.replace(/^MeshCore-/,'')))||'';
   // En un canal MeshCore el texto llega como "Nombre: mensaje"; el nombre va
   // arriba en la burbuja y a su inicial en el circulo, no mezclado en el texto.
   let quien=who, cuerpo=text;
@@ -1363,6 +1380,7 @@ function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null
     const log=loadChatLog();
     log.push({cls,who,text,meta,dedupKey,kind,at});
     saveChatLog(log);
+    srv('/chat','POST',{entries:[log[log.length-1]]});
   }
 }
 // «Última vez que vi el chat»: al abrirlo se coloca en lo primero que no habías visto
@@ -1441,7 +1459,7 @@ function alcanceBorrado(){
 }
 function etiquetaBorrar(){
   const b=$('#chatClear'); if(!b) return;
-  const a=convSel?'Borrar chat':(canalSel!=='all'?'Borrar canal':'Borrar todo'); b.textContent=a; b.title=a+' (de este navegador)';
+  const a=convSel?'Borrar chat':(canalSel!=='all'?'Borrar canal':'Borrar todo'); b.textContent=a; b.title=a+' (navegador y Raspberry)';
 }
 function rehacerChat(){
   const box=$('#chatBox'); box.innerHTML=''; delete box.dataset.lastDay; seenMsgs.clear();
@@ -1469,6 +1487,7 @@ function abrirBorrado(todo){
     dlg.close();
     if(!n) return;
     saveChatLog(loadChatLog().filter(a.resto));
+    srv('/chat','PUT',{log:loadChatLog()});
     if(a.conv) convSel=null;
     rehacerChat();
     if(a.conv&&typeof elegirCanal==='function') elegirCanal('0');
@@ -1610,7 +1629,7 @@ async function renderStats(forzar,silencioso){
   const snr=muestras.map(m=>m.snr).filter(v=>v!=null);
   const rssi=muestras.map(m=>m.rssi).filter(v=>v!=null);
   // Sin paquetes, decir por que: con los dos WIO apagados no llega nada.
-  const algunWio=[1,2].some(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
+  const algunWio=WIOS.some(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
   const vacio = algunWio ? 'Sin paquetes en este periodo' : 'Ningún WIO encendido: no llega nada por radio';
 
   // KPIs
@@ -1684,7 +1703,7 @@ async function renderStats(forzar,silencioso){
   statBars('#snrChart',snrB,{vacio,color:(b,i)=>i<2?'#f26b6b':i<3?'#f2b23a':'#3fd67a',unidad:'dB',eje:'SNR (dB) · rojo = al límite, verde = holgado',
     marcas:(()=>{
       // Límite de demodulación según el factor de dispersión (SF) del companion; SF7 si no se sabe.
-      const sf=(()=>{ for(const i of [1,2]){ try{ const st=loadNodeState(i); if(st&&st.sf) return +st.sf; }catch(e){} } return 7; })();
+      const sf=(()=>{ for(const i of WIOS){ try{ const st=loadNodeState(i); if(st&&st.sf) return +st.sf; }catch(e){} } return 7; })();
       const lim={7:-7.5,8:-10,9:-12.5,10:-15,11:-17.5,12:-20}[sf];
       const e=[-10,-5,0,5,10,15];
       return [{k:posBarra(lim,e),texto:'límite SF'+sf+' · '+String(lim).replace('.',',')+' dB',color:'#f26b6b',anchor:'end'},
@@ -1722,7 +1741,7 @@ async function renderStats(forzar,silencioso){
   const hopsB=[{label:'directo',n:0},{label:'1 salto',n:0},{label:'2',n:0},{label:'3',n:0},
                {label:'4',n:0},{label:'5+',n:0}];
   let flood=0, conocidos=0;
-  for(const idx of [1,2]){
+  for(const idx of WIOS){
     const data=loadNeighbors(idx);
     for(const c of ((data&&data.contacts)||[])){
       conocidos++;
@@ -1757,7 +1776,7 @@ function percentil(a,p){
 // Límite de demodulación según el SF del companion (SF7 si no se sabe).
 function limiteSf(){
   let sf=7;
-  for(const i of [1,2]){ try{ const st=loadNodeState(i); if(st&&st.sf){ sf=+st.sf; break; } }catch(e){} }
+  for(const i of WIOS){ try{ const st=loadNodeState(i); if(st&&st.sf){ sf=+st.sf; break; } }catch(e){} }
   return {sf,lim:{7:-7.5,8:-10,9:-12.5,10:-15,11:-17.5,12:-20}[sf]};
 }
 // Etiqueta redondeada sobre el gráfico (se queda dentro del ancho).
@@ -2182,7 +2201,7 @@ new MutationObserver(()=>{
 
 // Estado de los WIO y del relay, copiado de lo que ya calcula el Panel (una sola fuente).
 function gestionSync(){
-  [1,2].forEach(i=>{
+  WIOS.forEach(i=>{
     const p=$('#devpanel-w'+i), cb=$('#btn-w'+i+'-connect'), txt=(($('#w'+i+'-device-status')||{}).textContent||'').trim();
     const pausa=p.classList.contains('pausado'), online=p.classList.contains('online');
     let cls='warn', t='● Sin conectar';
@@ -2213,7 +2232,7 @@ function gestionDatos(){
   $('#g-chat-viejo').textContent=ats.length?'El más antiguo: '+humanAgo(Math.min(...ats))+'.':'Cuando lleguen mensajes, se guardan aquí.';
   $('#g-chat-borrar').disabled=!log.length; $('#g-chat-descargar').disabled=!log.length;
   const todos=new Set(), conPos=new Set();
-  [1,2].forEach(i=>{ const dt=loadNeighbors(i); ((dt&&dt.contacts)||[]).forEach(c=>{ const k=c.pubkey||c.name; todos.add(k); if(c.lat||c.lon) conPos.add(k); }); });
+  WIOS.forEach(i=>{ const dt=loadNeighbors(i); ((dt&&dt.contacts)||[]).forEach(c=>{ const k=c.pubkey||c.name; todos.add(k); if(c.lat||c.lon) conPos.add(k); }); });
   $('#g-contactos-n').textContent=todos.size?todos.size+(todos.size===1?' contacto guardado':' contactos guardados')+' ('+conPos.size+' con posición)':'Aún no hay contactos guardados';
   $('#g-csv').disabled=!todos.size;
   const v=$('#g-version'); v.textContent='Versión '+PANEL_VERSION; v.className='gchip ok';
@@ -2249,7 +2268,7 @@ async function gestionAcceso(){
 }
 function gestionAlAbrir(){ gestionSync(); gestionDatos(); gestionAcceso(); }
 
-[1,2].forEach(i=>{ $('#g-w'+i+'-conectar').onclick=()=>$('#btn-w'+i+'-connect').click(); });
+WIOS.forEach(i=>{ $('#g-w'+i+'-conectar').onclick=()=>$('#btn-w'+i+'-connect').click(); });
 $('#g-chat-descargar').onclick=()=>$('#chatDownload').click();
 $('#g-chat-borrar').onclick=()=>abrirBorrado(true);
 $('#g-csv').onclick=()=>$('#btn-export-contacts').click();
@@ -2294,9 +2313,9 @@ async function pintarHistoricoRak(){
 function dibujarHistoricoRak(){
   const el=$('#repHistChart'); if(!el || !repHist || oculto(el)) return;
   const s=repHist.s;
-  const H=300, W=svgTam(el,H);
+  const H=330, W=svgTam(el,H);
   if(s.length<2){ svgVacio(el,W,H,'Aún no hay suficientes medidas'); return; }
-  const L=52,R=14,T=24,B=30,SEP=30;
+  const L=52,R=14,T=30,B=30,SEP=44;
   const util=H-T-B-SEP, hB=Math.round(util*0.55), hD=util-hB;
   const yB0=T, yD0=T+hB+SEP;
   // El eje llega hasta ahora: si no, con los WIO apagados la grafica acababa
@@ -2387,7 +2406,7 @@ function dibujarHistoricoRak(){
   // Rotulos al final: si no, el rayado de un hueco los tapaba.
   const rotulo=(y,t,col)=>'<rect x="'+(L-2)+'" y="'+(y-12)+'" width="'+(t.length*6.6+10)+'" height="17" rx="4" fill="#0f151f" opacity=".85"/>'+
     txt(L+3,y,t,'start',col,' font-weight="700"');
-  svg+=rotulo(T-7,'🔋 Batería','#3fd67a')+rotulo(yD0-8,'📡 Emisión (duty cycle)','#f0b429');
+  svg+=rotulo(T-10,'🔋 Batería','#3fd67a')+rotulo(yD0-14,'📡 Emisión (duty cycle)','#f0b429');
   svg+='<g id="repHover" style="pointer-events:none"></g>'+
        '<rect id="repHoverZona" x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(H-T-B)+'" fill="transparent"/>';
   el.innerHTML=svg;
@@ -2450,11 +2469,32 @@ $('#chatInput').addEventListener('input',()=>{
     if(e.dedupKey) seenMsgs.add(e.dedupKey);
   }
 })();
+// Al abrir: traer de la Pi lo que este navegador no tenga (union, sin borrar nada local).
+(async function sincronizarServidor(){
+  const c=await srv('/chat','GET');
+  if(c&&Array.isArray(c.log)){
+    const loc=loadChatLog(), k=e=>[e.at,e.kind,e.who,e.text].join('|'), v=new Set(loc.map(k));
+    const nuevos=c.log.filter(e=>!v.has(k(e))), sv=new Set(c.log.map(k));
+    const faltan=loc.filter(e=>!sv.has(k(e)));
+    if(nuevos.length){ saveChatLog(loc.concat(nuevos).sort((x,y)=>(x.at||0)-(y.at||0))); rehacerChat(); }
+    if(faltan.length) srv('/chat','POST',{entries:faltan});
+  }
+  const vv=await srv('/vecinos','GET');
+  if(vv&&vv.vecinos){
+    let cambio=false;
+    for(const i of WIOS){
+      const sd=vv.vecinos[i], ld=loadNeighbors(i);
+      if(sd&&sd.contacts&&sd.contacts.length&&(!ld||(ld.ts||0)<sd.ts)){ saveNeighbors(i,sd.contacts,sd.ts); cambio=true; }
+      else if(ld&&ld.contacts&&ld.contacts.length&&(!sd||(sd.ts||0)<ld.ts)) srv('/vecinos/'+i,'PUT',{ts:ld.ts,contacts:ld.contacts});
+    }
+    if(cambio) renderAllNeighbors();
+  }
+})();
 function activeChatNode(){
   // Automático: por el WIO que oyó el último mensaje; si no, por el que esté listo.
   const ok=i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected&&wNodes[i]._hydrated;
   const ult=window._chatUltimoWio;
-  const idx=ok(ult)?ult:ok(2)?2:ok(1)?1:0;
+  const idx=ok(ult)?ult:([...WIOS].reverse().find(ok)||0);
   return idx?wNodes[idx]:null;
 }
 function refreshChatUI(){
@@ -2462,8 +2502,8 @@ function refreshChatUI(){
   const inp=$('#chatInput');
   inp.disabled=!n;
   $('#chatSend').disabled=!n;
-  if(!n) inp.placeholder='Sin WIO: solo lectura';
-  else if(inp.placeholder.startsWith('Sin WIO')) inp.placeholder=convSel?'Privado a '+convSel+'…':'Escribe un mensaje...';
+  if(!n) inp.placeholder='Solo lectura';
+  else if(inp.placeholder==='Solo lectura') inp.placeholder=convSel?'Privado a '+convSel+'…':'Escribe un mensaje...';
   const punto=$('#dot-chat');
   punto.classList.toggle('on',!!n);
   punto.setAttribute('role','img');
@@ -2492,7 +2532,7 @@ async function pullMessages(node){
     }
     if(seenMsgs.has(key)) continue;
     seenMsgs.add(key);
-    const wi=wNodes.indexOf(node); if(wi>0) window._chatUltimoWio=wi;
+    const wi=WIOS.find(i=>wNodes[i]===node)||0; if(wi>0) window._chatUltimoWio=wi;   // wNodes es un objeto: indexOf lanzaba y se perdía cada mensaje (desde 1.34.5)
     const when=new Date(m.ts*1000).toLocaleString();
     const via=node.info?node.info.name:'nodo';
     const snr=(m.snr!=null)?(' · SNR '+m.snr+' dB'):'';
@@ -2523,7 +2563,7 @@ function notifyNewMessage(who,text){
 // Contactos que conocen los WIO (los guarda el escaneo de vecinos del Mapa).
 function contactosChat(){
   const vistos=new Map();
-  for(const i of [1,2]){
+  for(const i of WIOS){
     const d=loadNeighbors(i);
     for(const c of ((d&&d.contacts)||[])) if(c.pubkey&&c.name&&c.advType!==2&&!vistos.has(c.pubkey)) vistos.set(c.pubkey,c);
   }
@@ -2590,7 +2630,7 @@ function pintarContactos(){
   }
   $('#ccLista').innerHTML=h;
 }
-function filtrarChat(){ $('#chatBox').querySelectorAll('.msg').forEach(applyChatFilterTo); ocultarDiasVacios(); const b=$('#chatBox'); b.scrollTop=b.scrollHeight; }
+function filtrarChat(){ $('#chatBox').classList.toggle('canalUnico',($('#chatFilter')?.value||'all')!=='all'&&!convSel); $('#chatBox').querySelectorAll('.msg').forEach(applyChatFilterTo); ocultarDiasVacios(); const b=$('#chatBox'); b.scrollTop=b.scrollHeight; }
 function elegirCanal(v){
   convSel=null; canalSel=v;
   $('#chatFilter').value=v==='all'?'all':'chan'+v;
@@ -2622,7 +2662,7 @@ $('#ccBuscar').addEventListener('input',pintarContactos);
 // pestaña Mapa de arriba. Se mueven los mismos nodos: sus manejadores siguen.
 (function unirMapaAlPanel(){
   const panel=document.createElement('div'); panel.className='devPanel'; panel.id='devpanel-mapa';
-  $('#devpanel-w2').after(panel);
+  $('#devpanel-w'+WIOS[WIOS.length-1]).after(panel);
   const sb=$('.mapSidebar');
   if(sb){ while(sb.firstChild) panel.appendChild(sb.firstChild); sb.remove(); }
   $('#mapHint')?.remove();
@@ -2651,7 +2691,7 @@ $('#ccBuscar').addEventListener('input',pintarContactos);
     if(w1){
       // Un solo botón: escanea por el WIO que esté conectado (antes «vía WIO1» y «vía WIO2»).
       const uno=document.createElement('button'); uno.className='p'; uno.textContent='Actualizar vecinos'; uno.style.width='100%';
-      uno.onclick=()=>{ const n=[1,2].find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected)||1; $('#btn-scan-w'+n+'-map')?.click(); };
+      uno.onclick=()=>{ const n=WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected)||1; $('#btn-scan-w'+n+'-map')?.click(); };
       w1.before(uno); w1.hidden=true; if(w2) w2.hidden=true;
       const est=document.createElement('div'); est.id='vecEstado'; est.className='k'; est.style.margin='6px 0 2px';
       uno.after(est);
@@ -2695,7 +2735,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
 }
 
 // «Lo he apagado» / «lo he encendido»: el relay deja de buscar o vuelve a buscar ese WIO.
-[1,2].forEach(i=>{
+WIOS.forEach(i=>{
   const b=$('#btn-w'+i+'-pausa'); if(!b) return;
   b.onclick=async()=>{
     b.disabled=true;
@@ -2781,7 +2821,7 @@ let avisoRak=null;
 function pintarVecEstado(){
   const el=$('#vecEstado'); if(!el) return;
   let ts=0; const vistos=new Set();
-  for(const i of [1,2]){ const d=loadNeighbors(i); if(d&&d.ts>ts) ts=d.ts; for(const c of ((d&&d.contacts)||[])) vistos.add(c.pubkey); }
+  for(const i of WIOS){ const d=loadNeighbors(i); if(d&&d.ts>ts) ts=d.ts; for(const c of ((d&&d.contacts)||[])) vistos.add(c.pubkey); }
   if(!ts){ el.textContent='Aún no se han escaneado los vecinos.'; el.style.color='var(--warn)'; return; }
   el.textContent='Actualizado '+humanAgo(ts)+' · '+vistos.size+' contactos';
   el.style.color=(Date.now()-ts>86400000)?'var(--warn)':'';
@@ -2806,8 +2846,7 @@ function pintarEqMap(){
   if(!map._centradoPanel){
     // Encuadre inicial: tu zona (repetidor, WIO, vecinos a menos de 30 km).
     const pts=[REPEATER_POS];
-    if(w1Marker) pts.push(w1Marker.getLatLng());
-    if(w2Marker) pts.push(w2Marker.getLatLng());
+    for(const m of Object.values(wMarkers)) if(m) pts.push(m.getLatLng());
     layerNeighbors.eachLayer(m=>{ if(m.getLatLng && distKm(REPEATER_POS,[m.getLatLng().lat,m.getLatLng().lng])<=30) pts.push(m.getLatLng()); });
     const ancho=window.innerWidth>860;
     map.fitBounds(L.latLngBounds(pts).pad(.2),ancho?{paddingTopLeft:[Math.round(436*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--esc'))||1))+30,40],paddingBottomRight:[Math.round(340*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--esc'))||1))+30,60],maxZoom:13}:{paddingBottomRight:[0,Math.round(window.innerHeight*.45)],maxZoom:13});
@@ -2864,7 +2903,7 @@ $('#chatBox').addEventListener('click',e=>{
   const b=e.target.closest('.msg.in'); if(!b) return;
   const nombre=(b.querySelector('.who b')?.textContent||'').trim(); if(!nombre) return;
   let c=null;
-  for(const i of [1,2]){ const d=loadNeighbors(i); c=c||((d&&d.contacts)||[]).find(x=>x.name===nombre&&(x.lat||x.lon)); }
+  for(const i of WIOS){ const d=loadNeighbors(i); c=c||((d&&d.contacts)||[]).find(x=>x.name===nombre&&(x.lat||x.lon)); }
   if(!c){ chatAviso(nombre+' no anuncia su posición: no se puede situar en el mapa.'); return; }
   const z=Math.max(map.getZoom(),12), ancho=window.innerWidth>860;
   const off=ancho?[Math.min(720,window.innerWidth-32)/2,0]:[0,Math.round(window.innerHeight*.33)];
@@ -2916,7 +2955,7 @@ let statusBarLastRelay=null;
 const BATERIA_BAJA=35;  // % (LiPo 1S: por debajo de ~3,6 V queda poco)
 let rakResumen='', rakResumenColor='', rakVivo=false;
 async function updateStatusBar(){
-  const relayEl=$('#status-relay'), w1El=$('#status-w1'), w2El=$('#status-w2'), rakEl=$('#status-rak'), keyEl=$('#keyReminder');
+  const relayEl=$('#status-relay'), rakEl=$('#status-rak'), keyEl=$('#keyReminder');
   if(!relayEl || typeof getGatewaySnapshot!=='function') return;
   try{
     const s=await getGatewaySnapshot();
@@ -2930,10 +2969,11 @@ async function updateStatusBar(){
     }
     statusBarLastRelay=s.relay;
     const wioDe=i=>(s.wios||[]).find(w=>w&&w.idx===i)||{};  // con un solo companion ya no van en orden
-    const w1=wioDe(1), w2=wioDe(2);
+    const W=Object.fromEntries(WIOS.map(i=>[i,wioDe(i)]));
     // Un companion que el relay no tiene configurado no se enseña (ni pestaña,
     // ni fila de estado, ni opciones): con uno solo, el panel no muestra errores falsos.
     if(s.relay) document.body.classList.toggle('sin-w2', !(s.wios||[]).some(w=>w&&w.idx===2));
+    aplicarDispositivos(s.devices||{});
     // Resumen de un WIO: conectado / no responde (motivo del relay) / visto hace X,
     // mas la bateria del ultimo estado guardado si esta baja.
     const resumenWio=(w,idx)=>{
@@ -2946,11 +2986,11 @@ async function updateStatusBar(){
       if(bateria){ txt+=' · '+bateria; if(!w.connected) color='var(--warn)'; }
       return {txt, color, bateria, motivo:w.last_failure||''};
     };
-    const r1=resumenWio(w1,1), r2=resumenWio(w2,2);
-    [[w1,r1],[w2,r2]].forEach(([w,rr])=>{ if(w.pausado){ rr.txt='en pausa'; rr.color='var(--dim)'; rr.motivo='Marcado como apagado: el relay no lo busca'; } });
-    w1El.textContent=r1.txt; w1El.style.color=r1.color; w1El.title=r1.motivo;
-    w2El.textContent=r2.txt; w2El.style.color=r2.color; w2El.title=r2.motivo;
-    [[1,w1],[2,w2]].forEach(([i,w])=>{
+    const R=Object.fromEntries(WIOS.map(i=>[i,resumenWio(W[i],i)]));
+    WIOS.forEach(i=>{ const w=W[i], rr=R[i]; if(w.pausado){ rr.txt='en pausa'; rr.color='var(--dim)'; rr.motivo='Marcado como apagado: el relay no lo busca'; } });
+    WIOS.forEach(i=>{ const el=$('#status-w'+i); if(el){ el.textContent=R[i].txt; el.style.color=R[i].color; el.title=R[i].motivo; } });
+    WIOS.forEach(i=>{
+      const w=W[i];
       document.getElementById('devpanel-w'+i)?.classList.toggle('pausado',!!w.pausado);
       document.getElementById('devtabdot-w'+i)?.classList.toggle('pausa',!!w.pausado);
     });
@@ -2970,16 +3010,17 @@ async function updateStatusBar(){
     };
     // Verde solo si además contesta (ready); con enlace pero sin respuesta, ámbar.
     const vivo=w=>w.connected && w.ready!==false;
-    marcaTab('w1', vivo(w1), w1.last_push_at, vivo(w1) ? r1.bateria : (w1.connected ? 'enlazado, no contesta' : (r1.motivo ? 'no responde' : r1.bateria)));
-    marcaTab('w2', vivo(w2), w2.last_push_at, vivo(w2) ? r2.bateria : (w2.connected ? 'enlazado, no contesta' : (r2.motivo ? 'no responde' : r2.bateria)));
-    $('#devtabdot-w1')?.classList.toggle('warn', w1.connected && !vivo(w1));
-    $('#devtabdot-w2')?.classList.toggle('warn', w2.connected && !vivo(w2));
+    WIOS.forEach(i=>{
+      const w=W[i], rr=R[i];
+      marcaTab('w'+i, vivo(w), w.last_push_at, vivo(w) ? rr.bateria : (w.connected ? 'enlazado, no contesta' : (rr.motivo ? 'no responde' : rr.bateria)));
+      $('#devtabdot-w'+i)?.classList.toggle('warn', w.connected && !vivo(w));
+    });
     marcaTab('rak', rakVivo, null);
     $('#devtabdot-rak')?.classList.toggle('warn', !rakVivo && !!rakResumen);
 
     const now=Date.now(), THIRTY_D=30*86400000;
-    const pending=[1,2].filter(idx=>{
-      const wio=idx===1?w1:w2;
+    const pending=WIOS.filter(idx=>{
+      const wio=W[idx];
       if(!wio.connected) return false;
       const last=+(localStorage.getItem('meshcore-key-export-'+idx)||0);
       return !last || (now-last)>THIRTY_D;
@@ -3097,7 +3138,7 @@ setInterval(updateStatusBar,10000);
 // (Antes solo miraba el del desplegable: si enviabas por WIO1, lo que llegaba
 //  al WIO2 no se recogía nunca y parecía que el mensaje se perdía.)
 function connectedNodes(){
-  return [1,2].map(i=>wNodes[i]).filter(n=>n&&n.device&&n.device.gatt.connected&&n._hydrated);
+  return WIOS.map(i=>wNodes[i]).filter(n=>n&&n.device&&n.device.gatt.connected&&n._hydrated);
 }
 async function pullAll(){
   for(const n of connectedNodes()) await pullMessages(n);
@@ -3119,7 +3160,7 @@ function updateListening(){
   const ns=connectedNodes();
   const note=$('#chatNote');
   if(!ns.length){
-    const mudo=[1,2].find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
+    const mudo=WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
     note.textContent = mudo
       ? 'WIO'+mudo+' está enlazado pero no contesta. Apágalo y enciéndelo; si tienes la app MeshCore del móvil conectada a él, ciérrala.'
       : 'Ningún WIO contesta ahora mismo. El PC lo sigue buscando solo; si está encendido y no vuelve en unos minutos, apágalo y enciéndelo.';
@@ -3133,3 +3174,55 @@ setInterval(updateListening,3000);
 // Botones que antes llevaban onclick en el HTML: la CSP no deja código inline.
 document.querySelectorAll('[data-wio-clave]').forEach(b=>b.addEventListener('click',()=>wioExportKey(+b.dataset.wioClave)));
 document.querySelectorAll('[data-recargar]').forEach(b=>b.addEventListener('click',()=>location.reload()));
+
+// ============ Dispositivos (hasta 4): lista guardada en la Raspberry ============
+function aplicarDispositivos(devs){
+  const igual=JSON.stringify(devs)===JSON.stringify(DEVS);
+  for(const k of Object.keys(DEVS)) delete DEVS[k];
+  Object.assign(DEVS,devs);
+  if(igual && aplicarDispositivos._ya) return;
+  aplicarDispositivos._ya=true;
+  for(const n of [3,4]) document.body.classList.toggle('sin-w'+n,!activo(n));
+  for(const i of WIOS){
+    const d=DEVS[i];
+    if(d&&d.name){
+      CFG.wios[i].nombre=d.name;
+      $$('.cfg-wio'+i).forEach(e=>e.textContent=d.name);
+      const t=$('.devTab[data-dev="w'+i+'"] .devTabName'); if(t) t.textContent=d.name;
+    }
+  }
+  MIOS.length=0; MIOS.push(String(REP_NOMBRE).toLowerCase(), ...WIOS.map(i=>String(CFG.wios[i].nombre).toLowerCase()));
+  for(const id of ['rak-status-via','chatViaFilter','chatNode','neighbors-via-select','rak-remote-via'])
+    $$('#'+id+' option').forEach(o=>{ const v=+o.value; if(v>2) o.hidden=!activo(v); });
+  pintarDispositivos();
+}
+function pintarDispositivos(){
+  const caja=$('#disp-lista'); if(!caja) return;
+  const libres=WIOS.filter(i=>!activo(i));
+  caja.innerHTML=WIOS.filter(activo).map(i=>{
+    const quitar=i>2?'<button data-quitar="'+i+'">Quitar</button>':'';
+    return '<div class="gfilak"><div><div class="t">'+esc(CFG.wios[i].nombre)+'</div><div class="d">Hueco '+i+(DEVS[i]&&DEVS[i].address?' · '+esc(DEVS[i].address):'')+'</div></div>'+quitar+'</div>';
+  }).join('');
+  caja.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=async()=>{
+    const i=+b.dataset.quitar;
+    if(!confirm('¿Quitar '+CFG.wios[i].nombre+' del panel? El dispositivo no se toca; solo deja de buscarse.')) return;
+    try{ await window.dispositivoQuitar(i); location.reload(); }catch(e){ avisoMapa('No se pudo quitar: '+e.message,'var(--warn)'); }
+  });
+  const f=$('#disp-form'); if(f) f.hidden=!libres.length;
+  const sel=$('#disp-hueco'); if(sel) sel.innerHTML=libres.map(i=>'<option value="'+i+'">Hueco '+i+'</option>').join('');
+  const lleno=$('#disp-lleno'); if(lleno) lleno.hidden=!!libres.length;
+}
+$('#disp-anadir')?.addEventListener('click',async()=>{
+  const nombre=$('#disp-nombre').value.trim(), dir=$('#disp-dir').value.trim(), est=$('#disp-estado');
+  if(!nombre){ est.textContent='Escribe el nombre Bluetooth del dispositivo (el que sale en la app, p. ej. MeshCore-Amigo).'; return; }
+  est.textContent='Guardando…';
+  try{
+    await window.dispositivoAnadir(+$('#disp-hueco').value,nombre,dir);
+    est.textContent='Añadido. El PC lo busca en unos segundos; enciéndelo y suelta la app del móvil.';
+    $('#disp-nombre').value=''; $('#disp-dir').value='';
+    setTimeout(()=>location.reload(),1200);
+  }catch(e){ est.textContent='No se pudo añadir: '+e.message; }
+});
+aplicarDispositivos({});   // huecos 3 y 4 ocultos hasta que la Raspberry diga cuáles hay
+
+filtrarChat();   // deja el chat filtrado (y sin la etiqueta repetida del canal) desde el primer momento
