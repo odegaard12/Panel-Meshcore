@@ -1,0 +1,34 @@
+"""Zonas: cada nodo cae en su región por la posición que anuncia, el filtro «Solo …» deja solo esos pines y se recuerda al recargar.
+Uso: python tools/e2e/test_zonas.py"""
+import sys, threading, json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+E = Path(__file__).resolve().parent; sys.path.insert(0, str(E))
+from servidor_ejemplo import crear_servidor
+srv, port = crear_servidor(0); threading.Thread(target=srv.serve_forever, daemon=True).start()
+K=lambda n:'%064x'%n
+pts=[('Santiago',42.88,-8.54,'gal'),('Lisboa',38.72,-9.14,'por'),('Porto',41.15,-8.61,'por'),('Moncao',42.07,-8.48,'por'),('Verin',41.94,-7.44,'gal'),
+('Madrid',40.4,-3.7,'mad'),('Gijon',43.54,-5.66,'ast'),('Ribadeo',43.53,-7.04,'gal'),('Sevilla',37.39,-5.99,'and'),('Barcelona',41.39,2.17,'cat'),
+('Zaragoza',41.65,-0.89,'arg'),('Bilbao',43.26,-2.93,'pva'),('Santander',43.46,-3.8,'can'),('Valencia',39.47,-0.38,'val'),('Tenerife',28.3,-16.5,'cnr'),('sin',0,0,'sin'),('Africa',30,10,'otra')]
+contacts=[{'pubkey':K(i),'advType':2,'name':n,'lat':a,'lon':o,'hops':None} for i,(n,a,o,e) in enumerate(pts)]
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1300,'height':900})
+    pg.add_init_script((E/'datos_ejemplo.js').read_text(encoding='utf-8'))
+    pg.add_init_script("localStorage.setItem('meshcore-neighbors-1', JSON.stringify({ts:Date.now(),contacts:%s}))" % json.dumps(contacts))
+    pg.goto('http://127.0.0.1:%d/'%port,timeout=120000); pg.wait_for_function('typeof showTab=="function"',timeout=60000); pg.wait_for_timeout(1200)
+    mal=0
+    for n,a,o,e in pts:
+        r=pg.evaluate("([a,b])=>zonaDe(a,b)",[a,o])
+        if r!=e: mal+=1; print('FALLO',n,r,'esperado',e)
+    pg.evaluate("document.getElementById('neighbors-via-select').value='1'; renderAllNeighbors()")
+    print('resumen:',pg.evaluate("document.getElementById('zonas-red').textContent"))
+    tot=pg.evaluate("layerNeighbors.getLayers().filter(l=>l.getLatLng).length")
+    pg.evaluate("(()=>{const s=document.getElementById('zona-filtro'); s.value='gal'; s.dispatchEvent(new Event('change'))})()"); pg.wait_for_timeout(300)
+    gal=pg.evaluate("layerNeighbors.getLayers().filter(l=>l.getLatLng).length")
+    print('pines todos/solo Galicia:',tot,gal)
+    pg.reload(); pg.wait_for_function('typeof showTab=="function"',timeout=60000)
+    print('recuerda zona:',pg.evaluate("document.getElementById('zona-filtro').value"))
+    ok=not mal and gal==3 and tot>gal
+    print('RESULTADO:', 'TODO BIEN' if ok else '1 FALLO')
+    b.close()
+sys.exit(0 if ok else 1)

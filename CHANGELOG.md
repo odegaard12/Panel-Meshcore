@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.0] - 2026-12-14
+
+### Añadido
+- Filtro de zona en los vecinos del mapa («Solo Galicia», «Solo Asturias»…): tabla de 17 regiones de España más Portugal, por la posición que anuncia cada nodo. Son cajas aproximadas, no fronteras. Se recuerda al recargar y se puede fijar con `zonaInicial` en `config.js`.
+- El resumen junto al mapa cuenta los nodos por zona (antes solo Galicia/Portugal/resto).
+- `tools/e2e/test_zonas.py`, enganchado a la CI.
+
 ## [1.45.0] - 2026-12-14
 
 ### Añadido

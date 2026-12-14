@@ -15,7 +15,7 @@ Medido sobre `rxlog` (23.524 paquetes, 11/10–14/12) y el chat guardado (64 men
 - Hueco de datos: no hay paquetes entre el 4 y el 13/12 (relay o WIO apagados). Las estadísticas de saltos solo cubren los días con captura.
 - El 94 % de las filas del `rxlog` no guardan la ruta (formato antiguo), así que las estadísticas de saltos usan solo ~1.400 paquetes recientes.
 
-**Propuestas:** (1) borrar del WIO2 los contactos portugueses lejanos que no se usan, para liberar sitio; (2) preguntar a mesh.gal qué canal/preset usa Galicia y añadirlo al WIO2; (3) un filtro «Solo Galicia» en el mapa.
+**Hecho (v1.45–1.46):** botón «Liberar contactos lejanos…» (el 14/12 bajó el WIO2 de 350 a 90 contactos: se quitaron 260 repetidores a más de 200 km) y filtro de zona «Solo Galicia» (y las demás comunidades). **Pendiente:** preguntar a mesh.gal qué canal/preset usa Galicia.
 
 ## 2. Hash de 2 bytes y firmware 1.19
 
@@ -37,7 +37,7 @@ Medido con Playwright en 390×844 (móvil) y 1300×900 (escritorio), sobre datos
 
 - El mapa pinta vecinos hasta 1.200 km: con ~330 repetidores, casi todos portugueses, se llena de pines y «Ver todo» aleja el mapa hasta Lisboa.
 - Hecho: resumen por zonas junto a los controles (Galicia / Portugal / resto de España / sin posición) y aviso de tabla llena.
-- Propuesta: agrupar pines (clusters) fuera de Galicia, o el filtro «Solo Galicia»; mantener «Solo cercanos (<150 km)».
+- Hecho: filtro de zona (17 comunidades más Portugal, cajas aproximadas por la posición anunciada) y «Solo cercanos (<150 km)». Pendiente: agrupar pines (clusters).
 - Posición del propio WIO: está en 0,0 (el panel lo avisa). No saldrá en los mapas de la red hasta que se le ponga posición; es decisión tuya (privacidad).
 
 ## 5. Carga y rendimiento
@@ -51,7 +51,7 @@ Medido: Pi con carga 0,45, disco 23 %, API 2–25 ms. Por el dominio externo, Cl
 
 ## 6. Seguridad e integridad
 
-Medido: API con 401 sin sesión, relay solo desde la IP del PC (IP fija en el router, comprobada), acceso externo detrás de Cloudflare Access (solo admin), cabeceras estrictas, secretos con permisos 600, datos sin líneas corruptas.
+Medido: API con 401 sin sesión, relay solo desde la IP fija del PC (reservada en el router, comprobada), acceso externo detrás de Cloudflare Access (solo admin), cabeceras estrictas, secretos con permisos 600, datos sin líneas corruptas.
 
 ## 7. Tests
 
@@ -61,10 +61,10 @@ Medido: API con 401 sin sesión, relay solo desde la IP del PC (IP fija en el ro
 
 ## 8. Lista de mejoras, por orden
 
-1. Liberar contactos lejanos del WIO2 (necesita tu visto bueno: borra contactos del equipo).
+1. ~~Liberar contactos lejanos del WIO2~~ (hecho).
 2. Preguntar a mesh.gal el canal/preset de Galicia.
 3. Actualizar WIO2 a 1.19.0 y pasar a hash de 2 bytes.
 4. Caché de estáticos y `rxlog` incremental.
-5. Filtro «Solo Galicia» o clusters en el mapa.
+5. ~~Filtro «Solo Galicia»~~ (hecho); clusters en el mapa.
 6. Objetivos táctiles de 36 px en pestañas y zoom del mapa.
 7. Telemetría/GPS por suscripción (necesita equipo real con sensor).

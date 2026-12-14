@@ -27,6 +27,7 @@
 | **🛡️ Gestión remota** | Login y comandos CLI al repetidor por LoRa, con política de seguridad (bloquea lo destructivo, pide confirmación en lo arriesgado, no deja salirse de la banda legal) y comprobación de legalidad ERC/REC 70-03 |
 | **💬 Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos») puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
 | **🗺️ Mapa** (dentro del Panel) | Capas, vecinos por radio, análisis de enlace con perfil de terreno y zona de Fresnel, traceroute, alcance por regiones y exportación a CSV |
+| **🧭 Zonas y contactos** | Filtra los vecinos del mapa por región («Solo Galicia», Asturias, Cataluña… las 17 comunidades más Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
 | **📊 Analítica** | Cuatro secciones: **Resumen** (cifras con su variación frente al periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
 | **🛠️ Gestión** | Lo que cambia cosas, aparte del Panel (que solo mira): sesión de administración del repetidor con consola y comprobación de legalidad, acciones de cada WIO (pausa, posición, copia de clave), tu sesión y la terminal, y tus datos (chat, CSV, preferencias) |
 | **🖥️ Terminal** | Terminal web opcional de la Raspberry, tras el mismo login |
@@ -58,7 +59,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
 - El **relay** corre en un PC con Bluetooth cerca de los companion y es su único dueño.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.45.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.46.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -204,6 +205,7 @@ se desborde en móvil, «reducir movimiento» y la accesibilidad (axe-core). Cor
 pip install playwright && python -m playwright install chromium
 npm ci --prefix tools/e2e
 python tools/e2e/test_e2e.py            # E2E_CANAL=msedge para usar Edge en Windows
+python tools/e2e/test_zonas.py           # zonas y filtro «Solo …» del mapa
 python tools/e2e/servidor_ejemplo.py    # el panel con datos de ejemplo en http://127.0.0.1:8111
 python tools/e2e/capturas.py            # regenera las capturas de este README (docs/img)
 ```
