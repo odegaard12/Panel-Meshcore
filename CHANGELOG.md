@@ -3,6 +3,11 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.45.0] - 2026-12-14
+
+### Añadido
+- Botón «Liberar contactos lejanos…» en el mapa: quita de la agenda del WIO los repetidores a más de 200 km (con confirmación). Endpoint `POST /api/ble/wio/N/borrar_contactos` (REMOVE_CONTACT, máx. 400 claves, se para tras 3 fallos).
+
 ## [1.44.0] - 2026-12-14
 
 ### Añadido
