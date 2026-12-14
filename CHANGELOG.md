@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.4] - 2026-12-14
+
+### Corregido
+- Los saltos de línea de un mensaje del chat se perdían («línea1 línea2»); ahora se respetan.
+
+### Añadido
+- `tools/e2e/test_chat_raro.py` (en la CI): mensajes enormes, URL larguísimas, emojis, HTML inyectado y saltos de línea, en móvil y escritorio.
+
 ## [1.46.3] - 2026-12-14
 
 ### Corregido
