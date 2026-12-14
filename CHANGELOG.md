@@ -3,6 +3,11 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.43.0] - 2026-12-14
+
+### Añadido
+- **Revisión** de cada WIO en Gestión > Equipos: avisa si no tiene posición, si la potencia supera el máximo del equipo, si el firmware es el 1.17.0 (revisar `radio.fem.rxgain`) y si usa hash de 1 byte con firmware 1.19.
+
 ## [1.42.0] - 2026-12-14
 
 ### Añadido
