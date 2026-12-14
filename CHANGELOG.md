@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.6] - 2026-12-14
+
+### Corregido
+- Gestión → Equipos: el botón «Conectar» se queda a la derecha en todos los WIO aunque el texto de estado sea largo (en WIO1 caía debajo).
+
+### Comprobado
+- Teclado: los 152 elementos enfocados con Tab muestran indicador de foco y Escape cierra los diálogos.
+
 ## [1.46.5] - 2026-12-14
 
 ### Corregido
