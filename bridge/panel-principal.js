@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.45.0';
+const PANEL_VERSION='1.46.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -460,6 +460,7 @@ function plotNeighborsInto(idx,contacts,maxKm){
     // anunciada (un nodo salia debajo de Africa) y solo estropea "Ver todo".
     if(d>DIST_MAX_MAPA) continue;
     if(maxKm!=null && d>maxKm) continue;
+    if(zonaSel && zonaDe(c.lat,c.lon)!==zonaSel) continue;
     const tipo = c.advType===2?'📡 Repetidor':c.advType===3?'🏠 Sala':c.advType===1?'💬 Chat':'📟 Nodo';
     const hopsTxt = c.hops==null ? 'flood (sin ruta fija)' : c.hops===0 ? '<b style="color:#3fd67a">directo</b>' : c.hops+' salto'+(c.hops===1?'':'s');
     const visto = c.lastAdvert ? humanAgo(c.lastAdvert*1000) : 'desconocido';
@@ -483,22 +484,40 @@ function plotNeighborsInto(idx,contacts,maxKm){
 }
 // Selector (que WIO) + casilla (solo cercanos): filtran sin re-escanear,
 // solo repintan lo ya guardado en localStorage.
-// Zona aproximada de un nodo por su posición (para ver cuánta de la red es gallega, portuguesa o del resto de España).
+// Zonas por posición anunciada. Son CAJAS aproximadas (latitud mín/máx, longitud mín/máx), no fronteras: en el borde
+// entre dos regiones un nodo puede caer en la vecina. Se evalúan en orden: la primera que encaja gana.
+const ZONAS=[
+  ['mad','Madrid',39.85,41.2,-4.6,-3.0],['can','Cantabria',42.75,43.55,-4.55,-3.15],['ast','Asturias',42.9,43.6,-7.0,-4.55],
+  ['pva','País Vasco',42.45,43.45,-3.45,-1.75],['rio','La Rioja',41.9,42.7,-3.2,-1.7],['nav','Navarra',41.9,43.3,-2.5,-0.7],
+  ['cat','Cataluña',40.5,42.9,0.15,3.35],['bal','Baleares',38.6,40.1,1.2,4.4],['val','C. Valenciana',37.8,40.8,-1.6,0.75],
+  ['mur','Murcia',37.4,38.8,-2.4,-0.6],['gal','Galicia',41.9,43.9,-9.4,-6.7],
+  ['por','Portugal',36.9,42.2,-9.6,-6.1],
+  ['ext','Extremadura',37.9,40.5,-7.55,-4.6],['and','Andalucía',36.0,38.75,-7.55,-1.6],['arg','Aragón',39.8,42.95,-2.2,0.8],
+  ['clm','Castilla-La Mancha',38.0,41.3,-5.4,-0.9],['cyl','Castilla y León',40.0,43.2,-7.1,-1.7],['cnr','Canarias',27.5,29.5,-18.5,-13.3]
+];
 function zonaDe(lat,lon){
   if(!lat&&!lon) return 'sin';
-  if(lat>=41.9&&lat<=43.9&&lon>=-9.4&&lon<=-6.7&&(lat>=42.1||lon>=-8.2)) return 'gal';
-  if(lat>=36.9&&lat<=42.2&&lon>=-9.6&&lon<=-6.1) return 'por';
-  if(lat>=35.9&&lat<=43.9&&lon>=-9.4&&lon<=3.5) return 'esp';
+  // Galicia limita con Portugal por el Miño: al sur de 42,1 y al oeste de -8,2 ya es Portugal.
+  if(lat<42.1&&lon<-8.2&&lat>=41.9&&lon>=-9.6) return 'por';
+  for(const z of ZONAS) if(lat>=z[2]&&lat<=z[3]&&lon>=z[4]&&lon<=z[5]) return z[0];
   return 'otra';
 }
+const zonaNombre=id=>id==='sin'?'sin posición':id==='otra'?'otras':(ZONAS.find(z=>z[0]===id)||[0,id])[1];
+let zonaSel=''; try{ zonaSel=localStorage.getItem('meshcore-zona')||(typeof CFG!=='undefined'&&CFG.zonaInicial)||''; }catch(e){}
+(function zonaSelector(){
+  const sel=document.getElementById('zona-filtro'); if(!sel) return;
+  sel.innerHTML='<option value="">Zona: toda la red</option>'+ZONAS.map(z=>'<option value="'+z[0]+'">Solo '+z[1]+'</option>').join('');
+  sel.value=zonaSel; sel.onchange=()=>{ zonaSel=sel.value; try{ localStorage.setItem('meshcore-zona',zonaSel); }catch(e){} renderAllNeighbors(); };
+})();
 function resumenZonas(idxs){
   const el=document.getElementById('zonas-red'); if(!el) return;
   const vistos=new Map(); let llena='';
   for(const idx of idxs){ const sv=loadNeighbors(idx); if(!sv||!sv.contacts) continue;
     for(const c of sv.contacts) vistos.set(c.pubkey||c.name,c);
     const mx=(window.maxContactos||{})[idx]; if(mx&&sv.contacts.length>=mx) llena+=' · WIO'+idx+': tabla llena ('+sv.contacts.length+'/'+mx+'), los nodos nuevos pueden no guardarse'; }
-  const n={gal:0,por:0,esp:0,sin:0,otra:0}; for(const c of vistos.values()) n[zonaDe(c.lat,c.lon)]++;
-  el.textContent=vistos.size?('Galicia '+n.gal+' · Portugal '+n.por+' · resto de España '+n.esp+' · sin posición '+n.sin+llena):'';
+  const n={}; for(const c of vistos.values()){ const z=zonaDe(c.lat,c.lon); n[z]=(n[z]||0)+1; }
+  const lista=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([z,k])=>zonaNombre(z)+' '+k).join(' · ');
+  el.textContent=vistos.size?(lista+llena):'';
 }
 function renderAllNeighbors(){
   layerNeighbors.clearLayers();

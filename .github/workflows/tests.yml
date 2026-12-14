@@ -47,3 +47,4 @@ jobs:
       - run: npm ci --prefix tools/e2e
       - run: python tools/e2e/test_e2e.py
       - run: python tools/e2e/test_iphone.py
+      - run: python tools/e2e/test_zonas.py

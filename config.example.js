@@ -7,6 +7,7 @@ window.PANEL_CONFIG = {
   lugar: 'Mi pueblo, Mi provincia',             // texto bajo el mapa
   terminalUrl: '',                              // p. ej. 'https://<IP-de-tu-Pi>:7443' (vacío = sin enlace)
   mapaZoom: 10,
+  zonaInicial: '',                              // filtro de vecinos al abrir: '' = toda la red, o 'gal', 'ast', 'cat', 'and'… (ver ZONAS en panel-principal.js)
 
   // Tu repetidor (el nombre debe coincidir con el que anuncia por radio).
   repetidor: { nombre: 'MI-REPETIDOR', lat: 40.4168, lon: -3.7038,
