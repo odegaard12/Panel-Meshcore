@@ -3,6 +3,11 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.1] - 2026-12-14
+
+### Corregido
+- En pantallas táctiles, las pestañas superiores, los botones +/− del mapa, el selector de zona y «Liberar contactos lejanos…» miden al menos 36 px.
+
 ## [1.46.0] - 2026-12-14
 
 ### Añadido
