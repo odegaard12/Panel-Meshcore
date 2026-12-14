@@ -95,6 +95,8 @@ with sync_playwright() as p:
     for t, tid in TABS.items():
         ir(pg, t)
         ok(pg.evaluate("document.querySelector('.tabview.on').id") == tid, 'la pestaña %s se muestra' % t)
+        ok(pg.evaluate("[...document.querySelectorAll('.tabview.on [hidden]')].filter(e => getComputedStyle(e).display !== 'none').length") == 0,
+           'la pestaña %s no enseña elementos marcados como hidden' % t)
     ir(pg, 'stats', 1500)
     for sub, esperado in ANALITICA.items():
         pg.click('#statsTabs button[data-sub="%s"]' % sub)
