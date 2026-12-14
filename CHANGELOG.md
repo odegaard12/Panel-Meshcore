@@ -3,6 +3,12 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.5] - 2026-12-14
+
+### Corregido
+- Elementos con el atributo `hidden` que se veían igualmente porque su clase fijaba un `display`: el chip «Actualizar» de firmware (salía antes de leer nada, en los 4 WIO) y el botón «Mis notas» sin notas configuradas. Regla global `[hidden]{display:none!important}`.
+- Prueba nueva en el e2e: ninguna pestaña enseña elementos marcados como `hidden`.
+
 ## [1.46.4] - 2026-12-14
 
 ### Corregido

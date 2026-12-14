@@ -53,6 +53,7 @@ h1 span{color:var(--acc)}
 nav.top{display:flex;gap:8px}
 nav.top a,nav.top button{color:var(--dim);text-decoration:none;font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--brd);background:transparent;cursor:pointer;white-space:nowrap}
 nav.top a:hover,nav.top button:hover{color:var(--fg);border-color:#3a4a60;background:#182130}
+[hidden]{display:none!important}   /* el atributo hidden manda siempre, aunque la clase fije un display */
 nav.tabs{display:flex;gap:2px;background:var(--sunk);border:1px solid var(--brd);border-radius:11px;padding:3px}
 nav.tabs button{background:transparent;border:none;color:var(--dim);border-radius:8px;padding:7px 15px;font-size:13px;font-weight:600;transition:color var(--t),background var(--t)}
 nav.tabs button:hover{color:var(--fg);background:#151f2b}
