@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.44.0';
+const PANEL_VERSION='1.45.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -513,6 +513,22 @@ function renderAllNeighbors(){
   resumenZonas(idxs);
 }
 $('#neighbors-via-select').onchange=renderAllNeighbors;
+// Libera sitio en la agenda del WIO (350 contactos): quita los repetidores a más de LEJOS_KM. Si vuelven a anunciarse, se guardan otra vez.
+const LEJOS_KM=200;
+$('#btn-limpiar-lejanos').onclick=async()=>{
+  const sel=$('#neighbors-via-select').value;
+  const idx=sel==='both'?(WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected)||0):+sel;
+  const sv=idx&&loadNeighbors(idx);
+  if(!sv||!sv.contacts) return avisoMapa('Conecta un WIO y pulsa «Actualizar vecinos» antes de liberar contactos.');
+  const lejos=sv.contacts.filter(c=>c.advType===2&&c.pubkey&&(c.lat||c.lon)&&distKm(REPEATER_POS,[c.lat,c.lon])>LEJOS_KM).slice(0,400);
+  if(!lejos.length) return avisoMapa('No hay repetidores a más de '+LEJOS_KM+' km que quitar.');
+  if(!confirm('WIO'+idx+': se quitarán de su agenda '+lejos.length+' repetidores a más de '+LEJOS_KM+' km (quedarán '+(sv.contacts.length-lejos.length)+' contactos).\n\nNo cambia lo que oye ni retransmite: solo libera sitio. Si uno vuelve a anunciarse, se guarda otra vez.\n\n¿Continuar?')) return;
+  avisoMapa('Quitando '+lejos.length+' repetidores de WIO'+idx+'…');
+  const r=await srv('/wio/'+idx+'/borrar_contactos','POST',{confirmed:true,pubkeys:lejos.map(c=>c.pubkey)});
+  if(!r||!r.ok) return avisoMapa('No se pudo borrar: el WIO no contestó. No se ha cambiado nada seguro; actualiza vecinos para ver cómo quedó.');
+  avisoMapa('Quitados '+r.borrados+' de '+r.pedidos+(r.fallos?' ('+r.fallos+' fallaron)':'')+'.',r.fallos?'var(--warn)':undefined);
+  scanNeighbors(idx);
+};
 renderAllNeighbors();
 rellenarDestinosEnlace();
 // Al enlazar un WIO se leen sus vecinos solos si no hay datos o son viejos:

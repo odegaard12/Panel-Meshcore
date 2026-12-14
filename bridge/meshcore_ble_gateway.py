@@ -100,7 +100,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.44.0'
+PANEL_VERSION = '1.45.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1123,6 +1123,48 @@ def parse_device_info(r: bytes) -> dict:
     return out
 
 
+BORRAR_MAX = 400
+
+
+def claves_a_borrar(lista) -> list:
+    """Valida la lista de claves públicas (64 hex) que el panel quiere quitar de la agenda del WIO."""
+    if not isinstance(lista, list) or not lista or len(lista) > BORRAR_MAX:
+        raise ValueError(f'hay que mandar de 1 a {BORRAR_MAX} claves')
+    out = []
+    for k in lista:
+        if not isinstance(k, str) or not re.fullmatch(r'[0-9a-f]{64}', k):
+            raise ValueError('clave pública no válida')
+        out.append(bytes.fromhex(k))
+    return out
+
+
+async def wio_borrar_contactos(req):
+    """REMOVE_CONTACT (0x0F) de cada clave: libera sitio en la agenda del WIO (el nodo se vuelve a guardar si vuelve a anunciarse).
+    Exige confirmación y se para si fallan 3 seguidas."""
+    await guard(req)
+    idx = int(req.match_info['idx'])
+    body = await cuerpo(req)
+    if body.get('confirmed') is not True:
+        raise web.HTTPConflict(text='falta confirmar el borrado')
+    try:
+        claves = claves_a_borrar(body.get('pubkeys'))
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc))
+    borrados = fallos = seguidos = 0
+    for k in claves:
+        try:
+            r = await g.command(idx, bytes([0x0F]) + k)
+            ok = r[:1] == b'\x00'
+        except Exception:
+            ok = False
+        borrados += ok
+        fallos += not ok
+        seguidos = 0 if ok else seguidos + 1
+        if seguidos >= 3:
+            break
+    return web.json_response({'ok': True, 'pedidos': len(claves), 'borrados': borrados, 'fallos': fallos})
+
+
 async def wio_modelo(req):
     """Pregunta al WIO qué placa y firmware es (DEVICE_QUERY 0x16), sin el PIN."""
     await guard(req)
@@ -1473,6 +1515,7 @@ app.router.add_post('/api/ble/wio/{idx:[1-4]}/pausa', wio_pausa)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/hora', wio_hora)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/ajuste', wio_ajuste)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/modelo', wio_modelo)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/borrar_contactos', wio_borrar_contactos)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/binary_req', wio_binary_req)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/trace', wio_trace)
 app.router.add_get('/api/ble/wio/{idx:[1-4]}/pushes', wio_pushes)
