@@ -719,6 +719,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .gfilak{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--brd);flex-wrap:wrap}
 .gfilak:last-child{border-bottom:0;padding-bottom:0}
 .gfilak[hidden]{display:none}
+.gconex>div:first-child{flex:1 1 170px;min-width:0}.gconex>button{flex:none}   /* el botón se queda a la derecha aunque el texto sea largo */
 .gfilak details>summary{cursor:pointer;list-style:none}.gfilak details>summary::-webkit-details-marker{display:none}
 .gfilak details>summary::after{content:" ›";color:var(--dim)}.gfilak details[open]>summary::after{content:" ⌄"}
 .gform{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0 8px}
@@ -1819,7 +1820,7 @@ footer{color:var(--dim2)}
       <div class="card statcard" data-g="equipos" aria-labelledby="g-t-w1">
         <div class="gtit"><span class="n cfg-wio1" id="g-t-w1">WIO1</span><span class="gchip warn" id="g-w1-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Seeed L1 Pro · terminal casa 1 · Bluetooth</p>
-        <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w1-estado">Sin datos todavía.</div></div><button class="p" id="g-w1-conectar">Conectar</button></div>
+        <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w1-estado">Sin datos todavía.</div></div><button class="p" id="g-w1-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w1-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w1-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w1-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w1-rev">Se hace al conectar.</div></div></div>
@@ -1848,7 +1849,7 @@ footer{color:var(--dim2)}
       <div class="card statcard fila-w2" data-g="equipos" aria-labelledby="g-t-w2">
         <div class="gtit"><span class="n cfg-wio2" id="g-t-w2">WIO2</span><span class="gchip warn" id="g-w2-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Seeed L1 Pro · terminal casa 2 · Bluetooth</p>
-        <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w2-estado">Sin datos todavía.</div></div><button class="p" id="g-w2-conectar">Conectar</button></div>
+        <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w2-estado">Sin datos todavía.</div></div><button class="p" id="g-w2-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w2-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w2-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w2-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w2-rev">Se hace al conectar.</div></div></div>
@@ -1876,7 +1877,7 @@ footer{color:var(--dim2)}
       <div class="card statcard fila-w3" data-g="equipos" aria-labelledby="g-t-w3">
         <div class="gtit"><span class="n cfg-wio3" id="g-t-w3">WIO3</span><span class="gchip warn" id="g-w3-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Dispositivo añadido · Bluetooth</p>
-        <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w3-estado">Sin datos todavía.</div></div><button class="p" id="g-w3-conectar">Conectar</button></div>
+        <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w3-estado">Sin datos todavía.</div></div><button class="p" id="g-w3-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w3-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w3-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w3-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w3-rev">Se hace al conectar.</div></div></div>
@@ -1904,7 +1905,7 @@ footer{color:var(--dim2)}
       <div class="card statcard fila-w4" data-g="equipos" aria-labelledby="g-t-w4">
         <div class="gtit"><span class="n cfg-wio4" id="g-t-w4">WIO4</span><span class="gchip warn" id="g-w4-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Dispositivo añadido · Bluetooth</p>
-        <div class="gfilak"><div><div class="t">Conexión</div><div class="d" id="g-w4-estado">Sin datos todavía.</div></div><button class="p" id="g-w4-conectar">Conectar</button></div>
+        <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w4-estado">Sin datos todavía.</div></div><button class="p" id="g-w4-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w4-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w4-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w4-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w4-rev">Se hace al conectar.</div></div></div>
