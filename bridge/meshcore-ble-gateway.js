@@ -661,6 +661,15 @@
     }
     return {vieja};
   };
+  // Avisos de configuracion que se deducen de lo que el WIO cuenta (SELF_INFO + DEVICE_INFO).
+  window.wioRevision=function(info,m){
+    const o=[], v=m&&m.version, vn=verNum(v);
+    if(info&&info.lat===0&&info.lon===0) o.push('No tiene posición puesta: no saldrá en los mapas de la red (ponla solo si quieres que se vea).');
+    if(vn!=null&&vn>=1017000&&vn<1017002) o.push('Firmware 1.17.0: si se usa de repetidor, revisa radio.fem.rxgain (no se guardaba bien).');
+    if(m&&m.path_hash_mode===0&&vn!=null&&vn>=1019000) o.push('Usa hash de 1 byte; con firmware 1.19 puedes pasar a 2 bytes si toda tu zona es 1.14 o superior.');
+    if(info&&info.tx_power>info.max_tx_power) o.push('La potencia ('+info.tx_power+' dBm) supera el máximo del equipo ('+info.max_tx_power+' dBm).');
+    return o;
+  };
   window.wioRevisar=async function(idx){
     const n=nodes[idx];
     if(!n||!n.info||!n.info.name||revisados[idx]) return;
@@ -671,7 +680,7 @@
       if(h.ajustada) aviso('WIO'+idx+': reloj corregido (iba '+(min?min+' min ':Math.abs(h.desvio_s)+' s ')+(h.desvio_s<0?'atrasado':'adelantado')+').',1);
       else if(h.motivo) aviso('WIO'+idx+': el reloj va desviado '+min+' min y '+h.motivo+'.');
     }catch(e){}
-    try{ const mo=await modelo(idx); const r=window.pintarFirmware(idx,mo); if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
+    try{ const mo=await modelo(idx); const r=window.pintarFirmware(idx,mo); const rv=window.wioRevision(n.info,mo), el=document.getElementById('g-w'+idx+'-rev'); if(el) el.textContent=rv.length?rv.join(' '):'Sin avisos: posición, potencia y firmware correctos.'; if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
     const a=antena(idx), erp=window.wioErp(n.info.tx_power,a.dbi,a.perdidas), lim=window.limiteErp(n.info.freq);
     if(erp>lim) aviso(window.wioApodo(idx)+' emite '+erp+' dBm ERP y el límite en '+n.info.freq+' MHz es '+lim+' dBm. Baja la potencia en Ajustes del dispositivo.');
     const dif=window.wioDiferencias(n.info,esperado(idx));
