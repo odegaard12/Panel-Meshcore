@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.43.1] - 2026-12-14
+
+### Corregido
+- En móvil, los botones «Responder» y «Ruta» del chat y los botones de lectura del repetidor tienen al menos 36 px de alto (antes 21 y 30 px).
+- El enlace «Terminal →» solo se muestra al entrar por la dirección de la Pi (en casa); por el dominio externo ya no sale un enlace roto.
+- Tests e2e: ajustados a la distribución actual de Analítica y de la terminal.
+
 ## [1.43.0] - 2026-12-14
 
 ### Añadido

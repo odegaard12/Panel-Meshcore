@@ -46,8 +46,8 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = 'http://127.0.0.1:%d/' % puerto
 
 TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'red': 'tab-red'}
-ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart', 'ruidoChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart'},
-             'trafico': {'mapaCalorChart', 'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
+ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart'},
+             'trafico': {'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
 GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-disp', 'g-t-w1', 'g-t-w2', 'g-t-relay'},
            'acceso': {'g-t-ses', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-panel'}}
 SALTAR = {'g-logout', 'g-recargar'}   # navegan fuera o recargan
@@ -187,7 +187,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.getElementById('aj1-aplicar').disabled && document.getElementById('aj1-hora').disabled"), 'Gestión: sin WIO conectado, los ajustes del dispositivo no se pueden aplicar')
     ok('Conecta el WIO' in pg.evaluate("document.getElementById('aj1-estado').textContent"), 'Gestión: los ajustes explican que hay que conectar el WIO')
     pg.click('#gestionTabs button[data-sub="acceso"]')
-    pg.evaluate("CFG.terminalUrl = 'https://192.0.2.1:7443/'; gestionAcceso()")
+    pg.evaluate("CFG.terminalUrl = 'https://' + location.hostname + ':7443/'; gestionAcceso()")
     pg.wait_for_timeout(900)
     txt = pg.evaluate("document.getElementById('g-sesion-txt').textContent")
     ok('ejemplo' in txt and 'caduca' in txt, 'Gestión: Tu sesión dice quién eres y cuándo caduca')
