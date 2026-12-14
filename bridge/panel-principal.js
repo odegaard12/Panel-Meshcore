@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.41.0';
+const PANEL_VERSION='1.42.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -2515,7 +2515,7 @@ async function rutaMensaje(d){
     if(copias.length>1){
       h+='<p class="rutaT">Se oyó '+copias.length+' veces, por rutas distintas</p><ul class="rutaLista">'+copias.map(m=>'<li>'+new Date(m.at*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+textoCamino(m)+' <span class="dim">· SNR '+m.snr+' dB</span></li>').join('')+'</ul>';
     }
-    h+='<p class="dim">Cada salto es un hash de 1 byte: si dos repetidores lo comparten salen los dos nombres (o ¿hash?). Los nombres salen de los vecinos escaneados.</p>';
+    h+='<p class="dim">Cada salto es un hash de '+(ancla.hs||1)+(ancla.hs>1?' bytes':' byte')+': si dos repetidores lo comparten salen los dos nombres (o ¿hash?). Los nombres salen de los vecinos escaneados.</p>';
   }
   cuerpo.innerHTML=h;
 }

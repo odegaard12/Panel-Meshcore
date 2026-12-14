@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.42.0] - 2026-12-14
+
+### Añadido
+- **Firmware de cada WIO** en Gestión > Equipos: modelo, versión y fecha de compilación, y si hay una más nueva (la última que conoce el panel es la 1.19.0 del 3-12-2026). Con una versión antigua sale una etiqueta «Actualizar» y un aviso al conectar.
+- **Ruta de los paquetes**: cada WIO dice cuántos bytes de hash usa por salto (1, 2 o 3) y hasta cuántos saltos llega la inundación; se lee de `DEVICE_INFO` (byte 81, firmware v10+). El diálogo «Ruta» de un mensaje indica ahora el tamaño real del hash.
+- `GET /api/ble/wio/{n}/modelo` incluye `path_hash_mode`.
+
 ## [1.41.0] - 2026-12-02
 
 ### Añadido

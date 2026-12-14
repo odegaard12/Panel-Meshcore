@@ -100,7 +100,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.41.0'
+PANEL_VERSION = '1.42.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1119,6 +1119,7 @@ def parse_device_info(r: bytes) -> dict:
         out['compilado'] = txt(r[8:20])
         out['modelo'] = txt(r[20:60])
         out['version'] = txt(r[60:80])
+    out['path_hash_mode'] = r[81] if len(r) > 81 and r[81] in (0, 1, 2) else None   # 0=1 byte, 1=2, 2=3
     return out
 
 
