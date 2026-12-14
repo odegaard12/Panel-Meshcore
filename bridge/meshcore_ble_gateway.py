@@ -1119,7 +1119,7 @@ def parse_device_info(r: bytes) -> dict:
         out['compilado'] = txt(r[8:20])
         out['modelo'] = txt(r[20:60])
         out['version'] = txt(r[60:80])
-    out['path_hash_mode'] = r[81] if len(r) > 81 and r[81] in (0, 1, 2) else None   # 0=1 byte, 1=2, 2=3
+        out['path_hash_mode'] = r[81] if len(r) > 81 and r[81] in (0, 1, 2) else None   # 0=1 byte, 1=2, 2=3
     return out
 
 
