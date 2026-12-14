@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.44.0] - 2026-12-14
+
+### Añadido
+- Resumen por zonas junto a los vecinos del mapa: Galicia, Portugal, resto de España y sin posición.
+- Aviso cuando la tabla de contactos de un WIO está llena (en Gestión → Equipos y en el resumen del mapa).
+- `docs/AUDITORIA-20261214.md`: informe de chats, hash de 2 bytes, diseño, mapa, carga y mejoras pendientes.
+
 ## [1.43.1] - 2026-12-14
 
 ### Corregido

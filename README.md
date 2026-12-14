@@ -58,7 +58,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
 - El **relay** corre en un PC con Bluetooth cerca de los companion y es su único dueño.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.43.1** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.44.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -166,6 +166,8 @@ Para no recibir el aviso de «sin datos» (si no tienes el PC siempre encendido)
 `MESHCORE_ALERT_STALE_HOURS=0`. El de batería baja sigue activo.
 
 Detalle del montaje, seguridad y diagnóstico: [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
+
+Último informe de auditoría (chats, hash, diseño, mapa, carga): [`docs/AUDITORIA-20261214.md`](docs/AUDITORIA-20261214.md).
 
 ## Problemas comunes
 

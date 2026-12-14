@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.43.1';
+const PANEL_VERSION='1.44.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -483,6 +483,23 @@ function plotNeighborsInto(idx,contacts,maxKm){
 }
 // Selector (que WIO) + casilla (solo cercanos): filtran sin re-escanear,
 // solo repintan lo ya guardado en localStorage.
+// Zona aproximada de un nodo por su posición (para ver cuánta de la red es gallega, portuguesa o del resto de España).
+function zonaDe(lat,lon){
+  if(!lat&&!lon) return 'sin';
+  if(lat>=41.9&&lat<=43.9&&lon>=-9.4&&lon<=-6.7&&(lat>=42.1||lon>=-8.2)) return 'gal';
+  if(lat>=36.9&&lat<=42.2&&lon>=-9.6&&lon<=-6.1) return 'por';
+  if(lat>=35.9&&lat<=43.9&&lon>=-9.4&&lon<=3.5) return 'esp';
+  return 'otra';
+}
+function resumenZonas(idxs){
+  const el=document.getElementById('zonas-red'); if(!el) return;
+  const vistos=new Map(); let llena='';
+  for(const idx of idxs){ const sv=loadNeighbors(idx); if(!sv||!sv.contacts) continue;
+    for(const c of sv.contacts) vistos.set(c.pubkey||c.name,c);
+    const mx=(window.maxContactos||{})[idx]; if(mx&&sv.contacts.length>=mx) llena+=' · WIO'+idx+': tabla llena ('+sv.contacts.length+'/'+mx+'), los nodos nuevos pueden no guardarse'; }
+  const n={gal:0,por:0,esp:0,sin:0,otra:0}; for(const c of vistos.values()) n[zonaDe(c.lat,c.lon)]++;
+  el.textContent=vistos.size?('Galicia '+n.gal+' · Portugal '+n.por+' · resto de España '+n.esp+' · sin posición '+n.sin+llena):'';
+}
 function renderAllNeighbors(){
   layerNeighbors.clearLayers();
   marcadorVecino.clear();
@@ -493,6 +510,7 @@ function renderAllNeighbors(){
     const saved=loadNeighbors(idx);
     if(saved && saved.contacts) plotNeighborsInto(idx,saved.contacts,near?150:null);
   }
+  resumenZonas(idxs);
 }
 $('#neighbors-via-select').onchange=renderAllNeighbors;
 renderAllNeighbors();
