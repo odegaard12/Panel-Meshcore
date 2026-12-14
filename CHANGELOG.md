@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.3] - 2026-12-14
+
+### Corregido
+- En pantallas táctiles, los desplegables del Panel («¿Qué significa cada dato?», «Leer el repetidor…») miden 36 px de alto (antes 20).
+- Informe de auditoría: `rxlog` no se pide al cargar, así que se quita la propuesta de hacerlo incremental.
+- Comprobado: accesibilidad (axe-core) sin infracciones en las 14 pantallas.
+
 ## [1.46.2] - 2026-12-14
 
 ### Corregido

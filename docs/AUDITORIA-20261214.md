@@ -46,8 +46,9 @@ Medido: Pi con carga 0,45, disco 23 %, API 2–25 ms. Por el dominio externo, Cl
 
 - Corregido: nginx no comprimía nada detrás de Cloudflare y el JSON no estaba en `gzip_types`.
 - Pesos con gzip: `index` 32 KB, `panel-principal.js` 64 KB, `leaflet.js` 43 KB, `rxlog` 35 KB (237 KB sin comprimir).
-- Propuesta: caché del navegador para los ficheros estáticos (`Cache-Control` + versión en el nombre); ahora cada visita revalida cada fichero por el túnel.
-- Propuesta: la API de `rxlog` devuelve todo el histórico; paginar o pedir solo lo nuevo.
+- Hecho: las imágenes y la librería del mapa (273 KB) se cachean un día en el navegador. El código y los datos siguen sin caché a propósito (tras cerrar sesión, «Atrás» no debe enseñar el panel).
+- Medido: `rxlog` no se pide al cargar, solo al abrir el diálogo «Ruta» y ya con `desde`; al cargar solo se piden `chat` y `vecinos`.
+- Hecho (1.46.2): la pantalla de carga ya no espera a los mosaicos del mapa (de ~8,6 s a ~1,6 s con mosaicos lentos o bloqueados).
 
 ## 6. Seguridad e integridad
 
@@ -64,7 +65,7 @@ Medido: API con 401 sin sesión, relay solo desde la IP fija del PC (reservada e
 1. ~~Liberar contactos lejanos del WIO2~~ (hecho).
 2. Preguntar a mesh.gal el canal/preset de Galicia.
 3. Actualizar WIO2 a 1.19.0 y pasar a hash de 2 bytes.
-4. Caché de estáticos y `rxlog` incremental.
+4. ~~Caché de estáticos~~ (hecho).
 5. ~~Filtro «Solo Galicia»~~ (hecho); clusters en el mapa.
 6. Objetivos táctiles de 36 px en pestañas y zoom del mapa.
 7. Telemetría/GPS por suscripción (necesita equipo real con sensor).
