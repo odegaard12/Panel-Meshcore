@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.46.1';
+const PANEL_VERSION='1.46.2';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -2979,8 +2979,10 @@ window.addEventListener('load',()=>setTimeout(colocarPaneles,400));
 setTimeout(colocarPaneles,1500);
 // Fin de la pantalla de carga: ya cargó todo, se colocó el diseño y el mapa tiene su tamaño.
 function listoCarga(){ document.documentElement.classList.remove('cargando'); setTimeout(()=>{ document.getElementById('splash')?.remove(); },600); }
-window.addEventListener('load',()=>setTimeout(()=>{ try{ colocarPaneles(); if(typeof map!=='undefined') map.invalidateSize(); pintarEqMap(); }catch(e){} listoCarga(); },700));
-setTimeout(listoCarga,6000);   // por si algo tarda: nunca se queda tapado
+// Se quita al estar el documento listo, NO en «load»: load espera a los mosaicos del mapa (internet) y con mala cobertura tapaba el panel varios segundos.
+function pantallaLista(){ setTimeout(()=>{ try{ colocarPaneles(); if(typeof map!=='undefined') map.invalidateSize(); pintarEqMap(); }catch(e){} listoCarga(); },700); }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',pantallaLista); else pantallaLista();
+setTimeout(listoCarga,3500);   // por si algo tarda: nunca se queda tapado
 window.addEventListener('load',()=>{ setTimeout(pintarEqMap,300); setTimeout(()=>{ if(typeof map!=='undefined') map.invalidateSize(); },1500); });
 setInterval(pintarEqMap,60000);
 

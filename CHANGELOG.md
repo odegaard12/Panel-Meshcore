@@ -3,6 +3,11 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.2] - 2026-12-14
+
+### Corregido
+- La pantalla de carga ya no espera a los mosaicos del mapa (internet): se quitaba en `load`, que aguarda a todas las imágenes, y con mala cobertura tapaba el panel hasta 8 s. Ahora se quita al estar el documento listo (~1,6 s con los mosaicos bloqueados) y el tope de seguridad baja de 6 a 3,5 s.
+
 ## [1.46.1] - 2026-12-14
 
 ### Corregido
