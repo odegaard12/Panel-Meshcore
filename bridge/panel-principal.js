@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.43.0';
+const PANEL_VERSION='1.43.1';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -37,7 +37,9 @@ const esMio=n=>{ n=String(n||'').toLowerCase(); return MIOS.some(m=>m && (n===m 
   $('#cfg-titulo').innerHTML=CFG.titulo;
   $('#cfg-subtitulo').textContent=CFG.subtitulo;
   document.title=CFG.titulo.replace(/<[^>]+>/g,'');
-  if(CFG.terminalUrl){ const t=$('#cfg-terminal'); t.href=CFG.terminalUrl; t.hidden=false; }
+  // El terminal (7443) solo existe en la red de casa: por el dominio externo no se ofrece un enlace roto.
+  window.terminalAccesible=()=>{ try{ return !!CFG.terminalUrl && new URL(CFG.terminalUrl).hostname===location.hostname; }catch(e){ return false; } };
+  if(window.terminalAccesible()){ const t=$('#cfg-terminal'); t.href=CFG.terminalUrl; t.hidden=false; }
   $$('.cfg-rep').forEach(e=>e.textContent=REP_NOMBRE);
   WIOS.forEach(i=>$$('.cfg-wio'+i).forEach(e=>e.textContent=CFG.wios[i].nombre));
   $$('.cfg-lugar').forEach(e=>e.textContent=CFG.lugar);
@@ -2255,7 +2257,7 @@ async function gestionAcceso(){
     chip.className='gchip off'; chip.textContent='Sin datos';
   }
   // Terminal: solo si está configurada; y avisa si tu sesión es demasiado vieja para abrirla.
-  if(typeof CFG!=='undefined' && CFG.terminalUrl){
+  if(typeof CFG!=='undefined' && window.terminalAccesible()){
     card.hidden=false; $('#g-terminal').href=CFG.terminalUrl;
     const tc=$('#g-term-chip'), tx=$('#g-term-txt');
     const edadH=gSesion?(Date.now()/1000-gSesion.abierta)/3600:null;
