@@ -644,6 +644,23 @@
     return modelos[idx];
   }
 
+  // Ultima version de firmware MeshCore que conocemos (blog.meshcore.io, 3-12-2026): a mano al salir otra.
+  const FW_ULTIMO={version:'1.19.0',fecha:'3 dic 2026'};
+  const verNum=s=>{ const m=/(\d+)\.(\d+)\.(\d+)/.exec(s||''); return m?(+m[1])*1e6+(+m[2])*1e3+(+m[3]):null; };
+  const HASH_BYTES={0:[1,64],1:[2,32],2:[3,21]};   // modo -> [bytes por salto, saltos maximos en flood]
+  window.pintarFirmware=function(idx,m){
+    const fw=document.getElementById('g-w'+idx+'-fw'), ch=document.getElementById('g-w'+idx+'-fwchip'), hs=document.getElementById('g-w'+idx+'-hash');
+    if(!m||!fw) return {};
+    const a=verNum(m.version), b=verNum(FW_ULTIMO.version), vieja=a!=null&&a<b;
+    fw.textContent=[m.modelo,m.version?'firmware '+m.version:'firmware sin versión',m.compilado?'compilado '+m.compilado:''].filter(Boolean).join(' · ')+
+      (a==null?'':vieja?'. Hay una más nueva: '+FW_ULTIMO.version+' ('+FW_ULTIMO.fecha+').':'. Es la última conocida ('+FW_ULTIMO.version+').');
+    if(ch) ch.hidden=!vieja;
+    if(hs){
+      const h=HASH_BYTES[m.path_hash_mode];
+      hs.textContent=h?h[0]+(h[0]===1?' byte':' bytes')+' por salto (hasta '+h[1]+' saltos en inundación). '+(h[0]===1?'Con 1 byte dos repetidores pueden compartir hash y la ruta de un mensaje sale ambigua.':'Distingue mejor los repetidores; los de firmware anterior a 1.14 los reenvían peor.'):'Este firmware no lo indica (es anterior a la v10).';
+    }
+    return {vieja};
+  };
   window.wioRevisar=async function(idx){
     const n=nodes[idx];
     if(!n||!n.info||!n.info.name||revisados[idx]) return;
@@ -654,6 +671,7 @@
       if(h.ajustada) aviso('WIO'+idx+': reloj corregido (iba '+(min?min+' min ':Math.abs(h.desvio_s)+' s ')+(h.desvio_s<0?'atrasado':'adelantado')+').',1);
       else if(h.motivo) aviso('WIO'+idx+': el reloj va desviado '+min+' min y '+h.motivo+'.');
     }catch(e){}
+    try{ const mo=await modelo(idx); const r=window.pintarFirmware(idx,mo); if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
     const a=antena(idx), erp=window.wioErp(n.info.tx_power,a.dbi,a.perdidas), lim=window.limiteErp(n.info.freq);
     if(erp>lim) aviso(window.wioApodo(idx)+' emite '+erp+' dBm ERP y el límite en '+n.info.freq+' MHz es '+lim+' dBm. Baja la potencia en Ajustes del dispositivo.');
     const dif=window.wioDiferencias(n.info,esperado(idx));
