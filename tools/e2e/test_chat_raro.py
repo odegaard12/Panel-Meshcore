@@ -34,7 +34,7 @@ with sync_playwright() as p:
         pg.on('dialog', lambda d: (alertas.append(d.message), d.dismiss()))
         pg.add_init_script((E / 'datos_ejemplo.js').read_text(encoding='utf-8'))
         pg.goto('http://127.0.0.1:%d/' % puerto, timeout=120000)
-        pg.wait_for_function('typeof showTab=="function"', timeout=60000)
+        pg.wait_for_function('() => typeof showTab === "function"', timeout=60000)
         pg.wait_for_timeout(1000)
         pg.evaluate("showTab('chat')")
         for q, t in zip(QUIEN, MENSAJES):
@@ -48,6 +48,11 @@ with sync_playwright() as p:
         ok(r['pagina'] == r['vw'], '%s: la página no se desliza en horizontal' % nombre)
         ok(r['imgs'] == 0 and not alertas, '%s: el HTML inyectado no crea elementos ni ejecuta código' % nombre)
         ok(r['altoLineas'] > 60, '%s: los saltos de línea se respetan' % nombre)
+        pg.evaluate("showTab('stats')")
+        pg.wait_for_timeout(900)
+        ok(pg.evaluate("[...document.querySelectorAll('#tab-stats svg')].every(svg => {const sb = svg.getBoundingClientRect();"
+                       " return [...svg.querySelectorAll('rect[rx=\"7.5\"]')].every(r => {const b = r.getBoundingClientRect(); return b.left >= sb.left - 1 && b.right <= sb.right + 1})})"),
+           '%s: las etiquetas de umbral de las gráficas no se salen del gráfico' % nombre)
         ctx.close()
     b.close()
 print('RESULTADO:', 'TODO BIEN' if not fallos else '%d FALLOS' % len(fallos))
