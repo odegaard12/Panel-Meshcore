@@ -3,6 +3,12 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.7] - 2026-12-15
+
+### Corregido
+- Analítica → Calidad de señal: la etiqueta «límite SF7 · -7,5 dB» se cortaba por el borde izquierdo en móvil. Las etiquetas de umbral de todas las gráficas se limitan ahora al área visible.
+- Prueba nueva (`test_chat_raro.py`, en móvil y escritorio): ninguna etiqueta de umbral se sale de su gráfica.
+
 ## [1.46.6] - 2026-12-14
 
 ### Corregido

@@ -15,7 +15,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={'width':1300,'height':900})
     pg.add_init_script((E/'datos_ejemplo.js').read_text(encoding='utf-8'))
     pg.add_init_script("localStorage.setItem('meshcore-neighbors-1', JSON.stringify({ts:Date.now(),contacts:%s}))" % json.dumps(contacts))
-    pg.goto('http://127.0.0.1:%d/'%port,timeout=120000); pg.wait_for_function('typeof showTab=="function"',timeout=60000); pg.wait_for_timeout(1200)
+    pg.goto('http://127.0.0.1:%d/'%port,timeout=120000); pg.wait_for_function('() => typeof showTab === "function"', timeout=60000); pg.wait_for_timeout(1200)
     mal=0
     for n,a,o,e in pts:
         r=pg.evaluate("([a,b])=>zonaDe(a,b)",[a,o])
@@ -26,7 +26,7 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{const s=document.getElementById('zona-filtro'); s.value='gal'; s.dispatchEvent(new Event('change'))})()"); pg.wait_for_timeout(300)
     gal=pg.evaluate("layerNeighbors.getLayers().filter(l=>l.getLatLng).length")
     print('pines todos/solo Galicia:',tot,gal)
-    pg.reload(); pg.wait_for_function('typeof showTab=="function"',timeout=60000)
+    pg.reload(); pg.wait_for_function('() => typeof showTab === "function"', timeout=60000)
     print('recuerda zona:',pg.evaluate("document.getElementById('zona-filtro').value"))
     ok=not mal and gal==3 and tot>gal
     print('RESULTADO:', 'TODO BIEN' if ok else '1 FALLO')

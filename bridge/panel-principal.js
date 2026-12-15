@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.46.6';
+const PANEL_VERSION='1.46.7';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -1615,7 +1615,7 @@ function statBars(sel,buckets,opts){
   (opts.marcas||[]).forEach(m=>{
     if(m.k==null) return;
     const x=L+m.k*(bw+gap)-gap/2, col=m.color||'#f2b23a', t=esc(m.texto), tw=t.length*5.4+10;
-    const ax=m.anchor==='end'?x-tw-3:x+3;
+    const ax=Math.max(2,Math.min(W-tw-2,m.anchor==='end'?x-tw-3:x+3));   // sin salirse del gráfico (en móvil la etiqueta de la izquierda se cortaba)
     s+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+(T-3)+'" y2="'+(H-B)+'" stroke="'+col+'" stroke-width="1.4" stroke-dasharray="4 3" opacity=".9"/>'
      + '<rect x="'+ax.toFixed(1)+'" y="'+(T-17)+'" width="'+tw.toFixed(1)+'" height="15" rx="7.5" fill="#11161e" stroke="'+col+'" stroke-opacity=".5"/>'
      + '<text x="'+(ax+tw/2).toFixed(1)+'" y="'+(T-6.5)+'" font-size="10" font-weight="600" fill="'+col+'" text-anchor="middle">'+t+'</text>';
