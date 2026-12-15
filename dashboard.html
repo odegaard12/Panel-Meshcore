@@ -473,6 +473,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .metric .v .pctBat{font-size:12px;font-weight:500;color:var(--dim2)}
 .rakSpark{background:transparent;border:1px solid var(--brd);border-radius:var(--r2);padding:12px 16px 8px;margin:0 0 12px}
 .rakSparkHead{font-size:11.5px;color:var(--dim);font-weight:500}
+.rakSpark{position:relative}.rakSpark svg{touch-action:pan-y}.rakSparkHead b{color:var(--txt,#e6edf5);font-weight:600}
+.rakTip{position:absolute;top:30px;z-index:5;background:#11161e;border:1px solid var(--brd);border-radius:8px;padding:6px 10px;font-size:11.5px;line-height:1.45;color:#c8d2e0;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px #0008}.rakTip b{color:#3fd67a;font-size:13px}
 #rak-spark{height:56px}
 
 /* Chat */
@@ -533,6 +535,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .layer-toggle::after{content:'';margin-left:auto;width:26px;height:14px;border-radius:7px;background:#2a333f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);flex-shrink:0;background-image:radial-gradient(circle at 7px 7px,#8d99a8 4.5px,transparent 5px)}
 .layer-toggle.on::after{background-color:var(--acc);background-image:radial-gradient(circle at 19px 7px,#fff 4.5px,transparent 5px)}
 .leaflet-container{font-family:var(--sans);background:var(--bg2)}
+.leaflet-container .leaflet-interactive:focus:not(:focus-visible){outline:none}   /* al pulsar el círculo de alcance salía un recuadro de foco */
 .leaflet-bar{border:1px solid var(--brd2)!important;border-radius:var(--r2)!important;overflow:hidden;box-shadow:var(--sh2)!important}
 .leaflet-bar a,.leaflet-bar a:hover{background:var(--card);color:var(--fg);border-bottom-color:var(--brd)}
 .leaflet-bar a:hover{background:var(--hover)}
@@ -805,6 +808,34 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .msg .meta .resp:hover,.msg .meta .resp:focus-visible{opacity:1;background:rgba(63,214,122,.18);color:#3fd67a}
 /* Dedo: botones de al menos 36 px de alto (en ratón se quedan compactos) */
 @media (pointer:coarse){.msg .meta .resp{min-height:36px;padding:8px 16px;font-size:12.5px}.quick-rak-cmd{min-height:36px;padding:8px 14px;font-size:12px}nav.tabs button{min-height:36px}.leaflet-bar a{width:36px!important;height:36px!important;line-height:36px!important}#btn-limpiar-lejanos,#zona-filtro{min-height:36px}details>summary{padding-top:8px;padding-bottom:8px}}
+/* Acciones del mensaje (Responder / Ruta): texto con icono, sin píldoras; en móvil una fila propia a todo el ancho */
+.msg .meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.msg .meta .acc{display:flex;gap:2px;margin-left:auto}
+.msg .meta .resp{margin:0;padding:3px 9px;border-radius:7px;background:transparent;color:var(--dim);font:600 11.5px var(--sans,system-ui);display:inline-flex;align-items:center;gap:5px;opacity:1}
+.msg .meta .resp svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.msg .meta .resp:hover,.msg .meta .resp:focus-visible{background:rgba(63,214,122,.13);color:#3fd67a}
+@media (hover:hover){.msg .meta .acc{opacity:0;transition:opacity .12s}.msg:hover .meta .acc,.msg .meta .acc:focus-within{opacity:1}}
+@media (pointer:coarse){.msg .meta .acc{flex:1 0 100%;margin:6px 0 0;padding-top:3px;border-top:1px solid rgba(255,255,255,.07)}
+  .msg .meta .resp{flex:1;justify-content:center;min-height:38px;padding:6px 10px;font-size:13px;color:#b9c4d2}
+  .msg .meta .resp svg{width:16px;height:16px}}
+/* Botones de Gestión: una sola familia (alto 40, radio 10). Primario verde sobrio, peligro en rojo suave, desactivado neutro (no verde apagado). */
+#tab-gestion button:not(.quick-rak-cmd):not([data-sub]){min-height:40px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:600;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:var(--fg);box-shadow:none}
+#tab-gestion button:not(.quick-rak-cmd):not([data-sub]):hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24)}
+#tab-gestion button.p:not(.quick-rak-cmd):not([data-sub]){background:#2fbf6f;border-color:transparent;color:#05170c}
+#tab-gestion button.p:not(.quick-rak-cmd):not([data-sub]):hover:not(:disabled){background:#3acd7c}
+#tab-gestion button.peligro:not(.quick-rak-cmd):not([data-sub]){background:rgba(242,107,107,.08);border-color:rgba(242,107,107,.42);color:#ff9d9d}
+#tab-gestion button.peligro:not(.quick-rak-cmd):not([data-sub]):hover:not(:disabled){background:rgba(242,107,107,.16);border-color:rgba(242,107,107,.6)}
+#tab-gestion button.warn2:not(.quick-rak-cmd):not([data-sub]){background:rgba(242,178,58,.08);border-color:rgba(242,178,58,.38);color:var(--warn)}
+#tab-gestion button:not(.quick-rak-cmd):not([data-sub]):disabled,#tab-gestion button.p:not(.quick-rak-cmd):not([data-sub]):disabled{opacity:1;background:transparent;border:1px dashed rgba(255,255,255,.16);color:var(--dim2);cursor:not-allowed}
+#tab-gestion button:focus-visible{outline:2px solid #5eb3f5;outline-offset:2px}
+#tab-gestion .quick-rak-cmd:disabled{opacity:.6}
+.gestado{margin:12px 0 0;font-size:13px;line-height:1.4;color:var(--dim)}.gestado.err{color:#ff9d9d}.gestado.ok{color:#3fd67a}
+/* Acciones de cada WIO: Conectar + estado a la izquierda, «Más acciones en Gestión» como botón fantasma a la derecha (móvil: fila propia) */
+.cardactions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cardactions .device-status{margin-left:0!important}
+.cardactions .gmas{margin:0 0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:var(--fg);text-decoration:none;font-weight:600;font-size:13px!important}
+.cardactions .gmas:hover,.cardactions .gmas:focus-visible{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24)}
+@media (max-width:560px){.cardactions .gmas{flex:1 0 100%;justify-content:center;margin:2px 0 0}}
 /* WIO en pausa: se ve apagado y dice por qué, no como un error */
 .devPanel.pausado .metrics,.devPanel.pausado .devPhoto{opacity:.4;filter:grayscale(1)}
 .devPanel.pausado .devPanelBody::before{content:'En pausa: lo marcaste como apagado y el relay no lo busca. Cuando lo enciendas, pulsa «Volver a buscarlo».';display:block;background:rgba(95,107,122,.14);color:var(--dim,#9aa6b3);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.45}
@@ -951,7 +982,9 @@ nav.tabs button .badge2{margin-left:6px}
 #tab-chat .chatHeadTxt .cardsub{display:none}
 @media (max-width:860px){
   #tab-chat.on{height:calc(100dvh - 96px)}
-  #tab-chat .chatcard{top:auto;left:0;right:0;bottom:0;width:auto!important;height:78%!important;background:var(--panel,#0d1116)!important;border-radius:20px 20px 0 0!important}
+  #tab-chat #chatBox{min-height:0!important}   /* con la hoja baja, la lista de mensajes se encoge en vez de tapar el cuadro de escribir */
+  #tab-chat .chatcard:not(.chat-full) .chatnote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;line-height:1.3}
+  #tab-chat .chatcard{top:auto;left:0;right:0;bottom:0;width:auto!important;height:46%!important;background:var(--panel,#0d1116)!important;border-radius:20px 20px 0 0!important}
   #tab-chat .chatcard.chat-full{top:0!important;left:0!important;right:0;bottom:0;width:100vw!important;height:100dvh!important;max-height:none!important;border-radius:0!important;padding-top:calc(66px + env(safe-area-inset-top))!important}
   nav.tabs{border-radius:999px!important;margin:4px 0 8px!important;width:auto!important}
   nav.tabs button{height:34px!important;padding:0 12px!important;flex:0 0 auto!important}
@@ -1085,7 +1118,7 @@ footer{color:var(--dim2)}
                   </div>
                   <div class="rakSpark" id="rak-spark-wrap" hidden>
                     <div class="rakSparkHead"><span>Batería · últimas 48 h</span><span id="rak-spark-rango"></span></div>
-                    <svg id="rak-spark" preserveAspectRatio="none"></svg>
+                    <svg id="rak-spark" preserveAspectRatio="none"></svg><div id="rak-tip" class="rakTip" hidden></div>
                   </div>
                   <div class="cardsub" id="rl-note" style="font-size:10.5px;margin:-4px 0 10px">La Raspberry pregunta al repetidor por radio cada 15 min a través de un WIO conectado.</div>
                   <details class="rakBox rakAyuda">
@@ -1762,6 +1795,7 @@ footer{color:var(--dim2)}
             <input type="password" id="rak-remote-pass" placeholder="••••••••" autocomplete="off"></div>
           <button class="p" id="btn-rak-remote-login">Abrir sesión</button>
         </div>
+        <p class="gsub gestado" id="g-sesion-estado" role="status" aria-live="polite" hidden></p>
       </div>
 
       <div class="card statcard gdim" data-g="repetidor" data-ancho="2" id="g-consola" aria-labelledby="g-t-consola">

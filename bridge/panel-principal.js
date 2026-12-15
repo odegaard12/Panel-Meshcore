@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.46.7';
+const PANEL_VERSION='1.46.8';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -368,10 +368,22 @@ const infraIcon=mapPin('🗼',30,'#0d1a26','#5eb3f5');
 INFRA.forEach(n=>{
   const pos=[n.lat,n.lon];
   const d=distKm(REPEATER_POS,pos), b=bearingDeg(REPEATER_POS,pos);
-  L.marker(pos,{icon:infraIcon}).addTo(layerInfra).bindPopup(
-    '<b>'+n.name+'</b><br><span style="color:#8b98a8">'+n.tipo+' · ajeno</span><br>'+
-    n.radio+'<br><b>A '+d.toFixed(2)+' km</b> · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')<br>'+
-    '<i style="color:#8b98a8">'+n.nota+'</i>');
+  L.marker(pos,{icon:infraIcon}).addTo(layerInfra).bindPopup(()=>{
+    // «Última vez visto»: se cruza con los contactos que guardan los WIO (por posición, a menos de 1,5 km, o por nombre).
+    const nn=String(n.name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    let hit=null, via='';
+    for(const idx of WIOS){ const sv=loadNeighbors(idx); if(!sv||!sv.contacts) continue;
+      for(const c of sv.contacts){ if(c.advType!==2) continue;
+        const cn=String(c.name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+        const cerca=(c.lat||c.lon)&&distKm(pos,[c.lat,c.lon])<1.5, nombre=nn.length>=4&&cn.length>=4&&(cn.includes(nn)||nn.includes(cn));
+        if((cerca||nombre)&&(!hit||(c.lastAdvert||0)>(hit.lastAdvert||0))){ hit=c; via='WIO'+idx; } } }
+    const visto=hit?(hit.lastAdvert?'<b>'+humanAgo(hit.lastAdvert*1000)+'</b> · vía '+via+(hit.hops==null?'':hit.hops===0?' · directo':' · '+hit.hops+' salto'+(hit.hops===1?'':'s')):'está en la lista de '+via+', sin hora anotada')
+      :'<span style="color:#f0b429">ningún WIO lo tiene en su lista todavía</span> (no se ha oído su anuncio)';
+    return '<b>'+esc(n.name)+'</b><br><span style="color:#8b98a8">'+esc(n.tipo)+' · ajeno</span><br>'+
+      esc(n.radio)+'<br><b>A '+d.toFixed(2)+' km</b> · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')<br>'+
+      '<span style="color:#8b98a8">Última vez visto:</span> '+visto+'<br>'+
+      '<i style="color:#8b98a8">'+esc(n.nota)+'</i>';
+  });
   L.polyline([REPEATER_POS,pos],{color:'#5eb3f5',weight:2.5,opacity:.7})
     .addTo(layerInfra).bindTooltip(n.name+' · '+d.toFixed(2)+' km',{permanent:false});
 });
@@ -428,7 +440,7 @@ const HOP_WARN=3;
 // Borde por saltos (verde directo, violeta 1-2, ambar 3+, gris flood) y los
 // repetidores algo mas grandes: de un vistazo se ve la columna de la malla.
 const neighborIcon=(c)=>mapPin(
-  c.advType===2?'📡':c.advType===3?'🏠':c.advType===1?'💬':'📟',
+  c.advType===2?'📡':c.advType===3?'🗨️':c.advType===1?'👤':'📟',
   c.advType===2?26:21,'#141b26',
   c.hops==null?'#5c6b7d':c.hops===0?'#3fd67a':c.hops<=2?'#a78bfa':'#f0b429'
 );
@@ -461,7 +473,7 @@ function plotNeighborsInto(idx,contacts,maxKm){
     if(d>DIST_MAX_MAPA) continue;
     if(maxKm!=null && d>maxKm) continue;
     if(zonaSel && zonaDe(c.lat,c.lon)!==zonaSel) continue;
-    const tipo = c.advType===2?'📡 Repetidor':c.advType===3?'🏠 Sala':c.advType===1?'💬 Chat':'📟 Nodo';
+    const tipo = c.advType===2?'📡 Repetidor':c.advType===3?'🗨️ Sala de chat':c.advType===1?'👤 Usuario':'📟 Nodo';
     const hopsTxt = c.hops==null ? 'flood (sin ruta fija)' : c.hops===0 ? '<b style="color:#3fd67a">directo</b>' : c.hops+' salto'+(c.hops===1?'':'s');
     const visto = c.lastAdvert ? humanAgo(c.lastAdvert*1000) : 'desconocido';
     // Interconexion: a 0 saltos es contacto de radio directo con tu repetidor,
@@ -503,7 +515,9 @@ function zonaDe(lat,lon){
   return 'otra';
 }
 const zonaNombre=id=>id==='sin'?'sin posición':id==='otra'?'otras':(ZONAS.find(z=>z[0]===id)||[0,id])[1];
-let zonaSel=''; try{ zonaSel=localStorage.getItem('meshcore-zona')||(typeof CFG!=='undefined'&&CFG.zonaInicial)||''; }catch(e){}
+// Sin elección guardada: la zona de tu repetidor (el mapa no se llena de Portugal). «Toda la red» guardada a mano se respeta.
+let zonaSel=''; try{ const g=localStorage.getItem('meshcore-zona'); zonaSel=g!==null?g:((typeof CFG!=='undefined'&&CFG.zonaInicial)||zonaDe(REPEATER_POS[0],REPEATER_POS[1])||''); }catch(e){}
+if(zonaSel==='otra'||zonaSel==='sin') zonaSel='';
 (function zonaSelector(){
   const sel=document.getElementById('zona-filtro'); if(!sel) return;
   sel.innerHTML='<option value="">Zona: toda la red</option>'+ZONAS.map(z=>'<option value="'+z[0]+'">Solo '+z[1]+'</option>').join('');
@@ -517,7 +531,7 @@ function resumenZonas(idxs){
     const mx=(window.maxContactos||{})[idx]; if(mx&&sv.contacts.length>=mx) llena+=' · WIO'+idx+': tabla llena ('+sv.contacts.length+'/'+mx+'), los nodos nuevos pueden no guardarse'; }
   const n={}; for(const c of vistos.values()){ const z=zonaDe(c.lat,c.lon); n[z]=(n[z]||0)+1; }
   const lista=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([z,k])=>zonaNombre(z)+' '+k).join(' · ');
-  el.textContent=vistos.size?(lista+llena):'';
+  el.textContent=vistos.size?((zonaSel?'Mostrando solo '+zonaNombre(zonaSel)+'. En toda la red: ':'')+lista+llena):'';
 }
 function renderAllNeighbors(){
   layerNeighbors.clearLayers();
@@ -1291,18 +1305,33 @@ $('#btn-rak-status').onclick=async()=>{
   finally{ btn.disabled=false; }
 };
 
+// Estado de «Abrir sesión» justo debajo del botón (antes solo salía en la caja «Respuestas», al final de la tarjeta Consola).
+let viaTocado=false;
+function est(t,tipo){ rlog(t); const e=$('#g-sesion-estado'); if(!e) return; e.hidden=false; e.className='gsub gestado'+(tipo?' '+tipo:''); e.textContent=t; }
+$('#rak-remote-via').addEventListener('change',()=>{ viaTocado=true; });
+// Mientras no lo cambies tú, el desplegable apunta al primer WIO que está conectado (no a un WIO1 apagado).
+setInterval(()=>{ if(viaTocado) return; const k=WIOS.find(q=>{ const n=wNodes[q]; return n&&n.device&&n.device.gatt.connected&&n._hydrated; }); const sel=$('#rak-remote-via'); if(k&&sel&&sel.value!==String(k)) sel.value=String(k); },2000);
+
 $('#btn-rak-remote-login').onclick=async()=>{
-  if(typeof rakFindPubkey!=='function'){ rlog('Gestión remota no disponible (falta el puente).'); return; }
+  if(typeof rakFindPubkey!=='function'){ est('Gestión remota no disponible (falta el puente).','err'); return; }
   const via=+$('#rak-remote-via').value;
   const pass=$('#rak-remote-pass').value;
-  if(!pass){ rlog('Escribe la contraseña de admin del repetidor.'); return; }
-  const btn=$('#btn-rak-remote-login'); btn.disabled=true;
+  if(!pass){ est('Escribe la contraseña de admin del repetidor.','err'); return; }
+  const nv=wNodes[via];
+  if(!(nv&&nv.device&&nv.device.gatt.connected&&nv._hydrated)){
+    const otro=WIOS.find(k=>{ const q=wNodes[k]; return q&&q.device&&q.device.gatt.connected&&q._hydrated; });
+    est('WIO'+via+' no está conectado ahora.'+(otro?' Elige WIO'+otro+' en el desplegable.':' Enciende un WIO y espera a que ponga «Conectado».'),'err');
+    if(otro){ $('#rak-remote-via').value=String(otro); viaTocado=true; }
+    return;
+  }
+  const btn=$('#btn-rak-remote-login'); btn.disabled=true; btn.textContent='Abriendo…';
+  const chip=$('#g-sesion-chip'); if(chip){ chip.className='gchip warn'; chip.textContent='● Abriendo…'; }
   try{
-    rlog('Buscando el repetidor en los contactos de WIO'+via+'...');
+    est('Buscando el repetidor en los contactos de WIO'+via+'...');
     const target=await rakFindPubkey(via,REP_NOMBRE);
-    rlog('Encontrado: '+(target.name||'(sin nombre)')+'. Enviando login por LoRa...');
+    est('Encontrado: '+(target.name||'(sin nombre)')+'. Enviando login por LoRa...');
     await rakRemoteLogin(via,target.pubkey,pass);
-    rlog('Login enviado. Esperando confirmación del repetidor (puede tardar unos segundos)...');
+    est('Login enviado. Esperando confirmación del repetidor (puede tardar unos segundos)...');
     let verdict=null;
     for(let i=0;i<10 && !verdict;i++){
       await new Promise(r=>setTimeout(r,1500));
@@ -1311,17 +1340,17 @@ $('#btn-rak-remote-login').onclick=async()=>{
     }
     if(verdict==='success'){
       rakRemotePubkey=target.pubkey; rakRemoteVia=via;
-      rlog('Sesión remota iniciada con '+(target.name||'el repetidor')+'.');
+      est('Sesión abierta con '+(target.name||'el repetidor')+'. Ya puedes usar la consola.','ok');
       setRakRemoteReady(true);
     }else if(verdict==='failed'){
-      rlog('Login rechazado: contraseña incorrecta.');
+      est('Contraseña incorrecta: el repetidor ha rechazado el acceso.','err');
     }else{
-      rlog('Sin confirmación del repetidor todavía. Puede que esté fuera de alcance por radio ahora mismo; prueba a enviar un comando igualmente, a veces el aviso de éxito se pierde mientras la confirmación en sí llega bien.');
+      est('Sin confirmación del repetidor todavía. Puede que esté fuera de alcance por radio ahora mismo; prueba a enviar un comando igualmente, a veces el aviso de éxito se pierde mientras la confirmación en sí llega bien.');
       rakRemotePubkey=target.pubkey; rakRemoteVia=via;
       setRakRemoteReady(true);
     }
-  }catch(e){ rlog('Error: '+e.message); }
-  finally{ btn.disabled=false; }
+  }catch(e){ est(/timeout|no contesta|no responde/i.test(e.message)?'El WIO no responde ahora (el PC va cargado o el WIO está lejos). Inténtalo de nuevo en unos segundos.':'No se pudo abrir la sesión: '+e.message,'err'); }
+  finally{ btn.disabled=false; btn.textContent='Abrir sesión'; gestionRepetidorEstado(); }
 };
 $('#btn-rak-remote-send').onclick=async()=>{
   const cmd=$('#rak-remote-cmd').value.trim();
@@ -1378,6 +1407,8 @@ function cuerpoHtml(t){
   });
   return h;
 }
+const IC_RESP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
+const IC_RUTA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>';
 function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null,extra=null){
   const box=$('#chatBox');
   const first=box.querySelector('.msg.sys');
@@ -1418,8 +1449,8 @@ function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null
   if(meta){
     const corta=String(meta).replace(/^\d{1,2}\/\d{1,2}\/\d{4},?\s*/,'').replace(/(\d{1,2}:\d{2}):\d{2}/,'$1');
     html+='<div class="meta">'+esc(corta)+(cls==='out'&&CANAL_NOMBRE[kind]&&!corta.includes(CANAL_NOMBRE[kind])?' · '+esc(CANAL_NOMBRE[kind]):'')+
-      (cls==='in'?'<button type="button" class="resp" title="Responder a '+esc(quien||'')+'">Responder</button>':'')+
-      (cls==='in'&&extra&&extra.rxat?'<button type="button" class="resp ruta" title="Por dónde llegó este mensaje">Ruta</button>':'')+'</div>';
+      (cls==='in'?'<span class="acc"><button type="button" class="resp" title="Responder a '+esc(quien||'')+'">'+IC_RESP+'Responder</button>'+
+      (extra&&extra.rxat?'<button type="button" class="resp ruta" title="Por dónde llegó este mensaje">'+IC_RUTA+'Ruta</button>':'')+'</span>':'')+'</div>';
   }
   d.innerHTML=html;
   // Mensajes seguidos del mismo remitente (menos de 5 min): sin repetir avatar ni nombre.
@@ -2876,7 +2907,7 @@ WIOS.forEach(i=>{
     return {poner,get i(){return i;}};
   };
   const hojaPanel=hoja($('#tab-equipos .devWrap'),[.13,.28,.62,.86],2);
-  const hojaChat=hoja($('#tab-chat .chatcard'),[.16,.45,.78],2,true);
+  const hojaChat=hoja($('#tab-chat .chatcard'),[.16,.46,.7],1,true);
   // «Ampliar» (pantalla completa del chat) manda sobre la altura de la hoja.
   if(hojaChat) $('#btn-chat-full').addEventListener('click',()=>{
     const c=$('#card-chat');
@@ -3207,7 +3238,9 @@ function pintarSparkRak(ms,ultimaAt){
   // Eje de 48 h completo (acaba en ahora, o en la última medida si es vieja):
   // los huecos sin datos se ven como franjas ámbar en vez de una línea cortada.
   const vieja=ultimaAt && Date.now()/1000-ultimaAt>3600;
-  const t1=vieja?ultimaAt:Date.now()/1000, t0=t1-48*3600, HUECO=3600;
+  const t1=vieja?ultimaAt:Date.now()/1000, HUECO=3600;
+  // Si el repetidor lleva medido menos de 48 h, el eje cubre solo lo medido (no una franja vacía fingiendo 48 h).
+  const ventana=Math.max(2,Math.min(48,Math.ceil((t1-ms[0].at)/3600)+1)), t0=t1-ventana*3600;
   const W=Math.max(220,el.clientWidth||320), H=78, PX=8, TOP=8, BAJO=H-20;
   const vs=ms.map(x=>x.bat_mv/1000);
   let lo=Math.min(...vs), hi=Math.max(...vs);
@@ -3221,7 +3254,7 @@ function pintarSparkRak(ms,ultimaAt){
   huecos.forEach(([a,b])=>{
     const x0=X(Math.max(a,t0)), x1=X(Math.min(b,t1)), w=Math.max(1,x1-x0), horas=Math.round((Math.min(b,t1)-Math.max(a,t0))/3600);
     g+='<rect x="'+x0.toFixed(1)+'" y="'+TOP+'" width="'+w.toFixed(1)+'" height="'+(BAJO-TOP)+'" rx="3" fill="url(#rkHatch)" stroke="#f2b23a" stroke-opacity=".28" stroke-dasharray="3 3"/>';
-    const txt=w>96?'sin datos · '+horas+' h':(w>40?horas+' h':'');
+    const txt=w>96?'sin medir · '+horas+' h':(w>40?horas+' h':'');
     if(txt){
       const tw=txt.length*5.6+14, cx=(x0+x1)/2, cy=(TOP+BAJO)/2;
       g+='<rect x="'+(cx-tw/2).toFixed(1)+'" y="'+(cy-9).toFixed(1)+'" width="'+tw.toFixed(1)+'" height="18" rx="9" fill="#11161e" stroke="#f2b23a" stroke-opacity=".55"/>'
@@ -3232,13 +3265,32 @@ function pintarSparkRak(ms,ultimaAt){
   ms.forEach((x,i)=>{ d+=((!prev||x.at-prev.at>HUECO)?'M':'L')+X(x.at).toFixed(1)+','+Y(vs[i]).toFixed(1); prev=x; });
   g+='<path d="'+d+'" fill="none" stroke="#3fd67a" stroke-width="1.6" stroke-linejoin="round"/>';
   ms.forEach((x,i)=>{ g+='<circle cx="'+X(x.at).toFixed(1)+'" cy="'+Y(vs[i]).toFixed(1)+'" r="'+(i===ms.length-1?3.2:1.5)+'" fill="#3fd67a"/>'; });
-  g+='<text x="'+PX+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8">hace 48 h</text>'
+  g+='<text x="'+PX+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8">hace '+ventana+' h</text>'
    + '<text x="'+(W-PX)+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8" text-anchor="end">'+(vieja?'última medida':'ahora')+'</text>'
-   + '<text x="'+(W/2)+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8" text-anchor="middle">hace 24 h</text>';
+   + '<text x="'+(W/2)+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8" text-anchor="middle">hace '+Math.round(ventana/2)+' h</text>';
+  g+='<line id="rkCruz" y1="'+TOP+'" y2="'+BAJO+'" stroke="#c8d2e0" stroke-opacity=".55" stroke-dasharray="2 3" visibility="hidden"/><circle id="rkPunto" r="4.5" fill="#11161e" stroke="#c8d2e0" stroke-width="2" visibility="hidden"/>';
   el.setAttribute('viewBox','0 0 '+W+' '+H); el.setAttribute('preserveAspectRatio','xMidYMid meet');
   el.innerHTML=g;
-  $('#rak-spark-rango').textContent=Math.min(...vs).toFixed(2)+'–'+Math.max(...vs).toFixed(2)+' V';
-  $('#rak-spark-wrap .rakSparkHead span').textContent = vieja ? 'Batería · hasta la última medida' : 'Batería · últimas 48 h';
+  const ultV=vs[vs.length-1], pct=Math.round(Math.max(0,Math.min(100,(ultV-3.3)/0.9*100)));
+  $('#rak-spark-rango').textContent='entre '+Math.min(...vs).toFixed(2)+' y '+Math.max(...vs).toFixed(2)+' V';
+  $('#rak-spark-wrap .rakSparkHead span').innerHTML='Batería <b>'+ultV.toFixed(2)+' V · '+pct+' %</b> · '+(vieja?'hasta la última medida':'últimas '+ventana+' h'+(ventana<48?' (desde que empezó a medir)':''));
+  // Al pasar el ratón (o tocar) enseña el valor de la medida más cercana y a qué hora fue.
+  const tip=$('#rak-tip'), cruz=$('#rkCruz'), punto=$('#rkPunto');
+  const fuera=()=>{ tip.hidden=true; cruz.setAttribute('visibility','hidden'); punto.setAttribute('visibility','hidden'); };
+  const mover=ev=>{
+    const r=el.getBoundingClientRect(), sc=W/r.width, px=((ev.touches?ev.touches[0].clientX:ev.clientX)-r.left)*sc;
+    let k=0, dm=1e9; ms.forEach((x,i)=>{ const dd=Math.abs(X(x.at)-px); if(dd<dm){ dm=dd; k=i; } });
+    const x=ms[k], cx=X(x.at), cy=Y(vs[k]);
+    cruz.setAttribute('x1',cx); cruz.setAttribute('x2',cx); cruz.setAttribute('visibility','visible');
+    punto.setAttribute('cx',cx); punto.setAttribute('cy',cy); punto.setAttribute('visibility','visible');
+    const f=new Date(x.at*1000), hace=Math.round((Date.now()/1000-x.at)/3600);
+    tip.innerHTML='<b>'+vs[k].toFixed(2)+' V</b> · '+Math.round(Math.max(0,Math.min(100,(vs[k]-3.3)/0.9*100)))+' %<br>'+
+      f.toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})+' '+f.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+(hace>=1?' · hace '+hace+' h':' · ahora');
+    tip.hidden=false;
+    const w=tip.offsetWidth, lado=(cx/sc)+w+14>r.width;
+    tip.style.left=Math.max(0,Math.min(r.width-w,(cx/sc)-(lado?w+8:-8)))+'px';
+  };
+  el.onmousemove=mover; el.onmouseleave=fuera; el.ontouchstart=mover; el.ontouchmove=mover; el.ontouchend=()=>setTimeout(fuera,1800);
 }
 window.addEventListener('load',pintarRakVivo);
 setInterval(pintarRakVivo,5*60*1000);

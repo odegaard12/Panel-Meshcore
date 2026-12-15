@@ -69,7 +69,13 @@ def abrir(b, ancho=1440, alto=900, movil=False, datos=DATOS, movimiento='no-pref
           if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     pg.on('dialog', lambda d: d.dismiss())
     pg.add_init_script(datos)
-    pg.goto(URL)
+    for _ in range(3):   # a veces el navegador de pruebas se atasca: si no está listo en 20 s, se reintenta
+        pg.goto(URL)
+        try:
+            pg.wait_for_function('() => typeof showTab === "function"', timeout=20000)
+            break
+        except Exception:
+            pass
     pg.wait_for_timeout(3200)
     return pg
 
@@ -97,8 +103,14 @@ with sync_playwright() as p:
         ok(pg.evaluate("document.querySelector('.tabview.on').id") == tid, 'la pestaña %s se muestra' % t)
         ok(pg.evaluate("[...document.querySelectorAll('.tabview.on [hidden]')].filter(e => getComputedStyle(e).display !== 'none').length") == 0,
            'la pestaña %s no enseña elementos marcados como hidden' % t)
-        ok(pg.evaluate("[...document.querySelectorAll('.tabview.on [hidden]')].filter(e => getComputedStyle(e).display !== 'none').length") == 0,
-           'la pestaña %s no enseña elementos marcados como hidden' % t)
+    # Batería del repetidor: título con el valor actual y tooltip con valor y hora al pasar el ratón.
+    ir(pg, 'equipos', 1200)
+    pg.evaluate("document.querySelector('#rak-spark-wrap').scrollIntoView({block: 'center'})")
+    caja = pg.evaluate("(() => {const r = document.querySelector('#rak-spark').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]})()")
+    pg.mouse.move(caja[0] + caja[2] * 0.6, caja[1] + caja[3] / 2)
+    pg.wait_for_timeout(300)
+    ok(pg.evaluate("/Batería\\s+[\\d.,]+ V/.test(document.querySelector('#rak-spark-wrap .rakSparkHead').textContent)"), 'batería: el título lleva el valor actual')
+    ok(pg.evaluate("!document.querySelector('#rak-tip').hidden && /\\d V/.test(document.querySelector('#rak-tip').textContent)"), 'batería: al pasar el ratón sale el valor y la hora')
     ir(pg, 'stats', 1500)
     for sub, esperado in ANALITICA.items():
         pg.click('#statsTabs button[data-sub="%s"]' % sub)
@@ -108,6 +120,16 @@ with sync_playwright() as p:
         ok(vis == esperado and dib, 'Analítica/%s muestra y dibuja %s' % (sub, sorted(vis)))
     ok(pg.evaluate("document.querySelectorAll('#statsKpis .kpi').length") == 9, 'Analítica: nueve cifras (cada sección enseña las suyas)')
     ir(pg, 'gestion')
+    # «Abrir sesión»: el estado sale justo debajo del botón (sin clave y con un WIO que no está conectado).
+    pg.fill('#rak-remote-pass', '')
+    pg.click('#btn-rak-remote-login')
+    pg.wait_for_timeout(300)
+    ok(pg.evaluate("!document.querySelector('#g-sesion-estado').hidden && /contraseña/i.test(document.querySelector('#g-sesion-estado').textContent)"), 'Abrir sesión sin clave: lo dice debajo del botón')
+    pg.fill('#rak-remote-pass', 'x')
+    pg.click('#btn-rak-remote-login')
+    pg.wait_for_timeout(300)
+    ok(pg.evaluate("/no está conectado/i.test(document.querySelector('#g-sesion-estado').textContent)"), 'Abrir sesión con un WIO apagado: avisa de que no está conectado')
+    pg.fill('#rak-remote-pass', '')
     for sub, esperado in GESTION.items():
         pg.click('#gestionTabs button[data-sub="%s"]' % sub)
         pg.wait_for_timeout(500)

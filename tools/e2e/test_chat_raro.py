@@ -16,6 +16,18 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 MENSAJES = ['A' * 180, 'https://www.example.com/' + 'x' * 150, '🇵🇹🍍👍😃 Boa noite desde Santarém 🌟🏴‍☠️',
             '<b>negrita</b><img src=x onerror=alert(1)>', 'línea1\nlínea2\n\n\nlínea5']
 QUIEN = ['Un_nombre_de_usuario_larguísimo_sin_espacios_C8/M_🍍', 'Fader C8', '🇵🇹 Dack-PT C8', 'x', 'CT1EYQ C8']
+def cargar(pg, url):
+    """Abre la página y espera a que esté lista; si no lo está en 20 s, reintenta (a veces el navegador de pruebas se atasca)."""
+    for _ in range(3):
+        pg.goto(url, timeout=120000)
+        try:
+            pg.wait_for_function('() => typeof showTab === "function"', timeout=20000)
+            return
+        except Exception:
+            pass
+    raise SystemExit('FALLO: la página no termina de cargar')
+
+
 fallos = []
 
 
@@ -33,8 +45,7 @@ with sync_playwright() as p:
         alertas = []
         pg.on('dialog', lambda d: (alertas.append(d.message), d.dismiss()))
         pg.add_init_script((E / 'datos_ejemplo.js').read_text(encoding='utf-8'))
-        pg.goto('http://127.0.0.1:%d/' % puerto, timeout=120000)
-        pg.wait_for_function('() => typeof showTab === "function"', timeout=60000)
+        cargar(pg, 'http://127.0.0.1:%d/' % puerto)
         pg.wait_for_timeout(1000)
         pg.evaluate("showTab('chat')")
         for q, t in zip(QUIEN, MENSAJES):
@@ -48,6 +59,12 @@ with sync_playwright() as p:
         ok(r['pagina'] == r['vw'], '%s: la página no se desliza en horizontal' % nombre)
         ok(r['imgs'] == 0 and not alertas, '%s: el HTML inyectado no crea elementos ni ejecuta código' % nombre)
         ok(r['altoLineas'] > 60, '%s: los saltos de línea se respetan' % nombre)
+        # Hoja del chat: la lista de mensajes no debe solaparse con el cuadro de escribir; Responder/Ruta en una fila propia.
+        r2 = pg.evaluate("""()=>{const b=document.querySelector('#chatBox').getBoundingClientRect(), c=document.querySelector('.chatComposer').getBoundingClientRect(),
+          acc=[...document.querySelectorAll('#chatBox .msg .acc')].pop(), bs=acc?[...acc.children].map(x=>x.getBoundingClientRect().top):[];
+          return {solapa:b.bottom>c.top+1, botones:bs.length, mismaFila:bs.length>1&&Math.abs(bs[0]-bs[1])<2}}""")
+        ok(not r2['solapa'], '%s: la lista de mensajes no se solapa con el cuadro de escribir' % nombre)
+        ok(r2['botones'] == 2 and r2['mismaFila'], '%s: Responder y Ruta van en la misma fila' % nombre)
         pg.evaluate("showTab('stats')")
         pg.wait_for_timeout(900)
         ok(pg.evaluate("[...document.querySelectorAll('#tab-stats svg')].every(svg => {const sb = svg.getBoundingClientRect();"
