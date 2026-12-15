@@ -246,7 +246,7 @@
             // veía «Conectado por el PC» en verde con los datos de hace semanas.
             if(typeof setWDeviceStatus==='function') setWDeviceStatus(idx,'Enlazado, pero no contesta (reintentando)',false);
             const logEl=$('#w'+idx+'-log');
-            if(logEl) logEl.textContent='El PC ve el WIO por Bluetooth pero no contesta a los comandos ('+e.message+'). Se reintenta solo cada pocos segundos; si sigue así, apágalo y enciéndelo.';
+            if(logEl) logEl.textContent='El PC ve el WIO por Bluetooth pero no recibe respuesta ('+e.message+'). Lo más habitual es que el PC vaya muy cargado (otros programas gastando CPU) o que el WIO esté lejos. Se reintenta solo; si sigue así, cierra programas pesados o apaga y enciende el WIO.';
           }
         }
         if(st && st.connected && !n._manualOff && n._hydrated && Date.now()-(n._batAt||0)>(n._batOk?120000:Math.min(120000,15000*Math.pow(2,n._batFallos||0)))){

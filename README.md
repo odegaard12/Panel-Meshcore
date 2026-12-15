@@ -59,7 +59,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
 - El **relay** corre en un PC con Bluetooth cerca de los companion y es su único dueño.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.46.7** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.46.8** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -207,6 +207,7 @@ npm ci --prefix tools/e2e
 python tools/e2e/test_e2e.py            # E2E_CANAL=msedge para usar Edge en Windows
 python tools/e2e/test_zonas.py           # zonas y filtro «Solo …» del mapa
 python tools/e2e/test_chat_raro.py       # mensajes difíciles: enormes, emojis, HTML inyectado, saltos de línea
+bridge/.venv/Scripts/python.exe bridge/test_relay_prioridad.py   # (Windows) el relay se sube a prioridad alta
 python tools/e2e/servidor_ejemplo.py    # el panel con datos de ejemplo en http://127.0.0.1:8111
 python tools/e2e/capturas.py            # regenera las capturas de este README (docs/img)
 ```

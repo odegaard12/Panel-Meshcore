@@ -619,7 +619,25 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
                     await asyncio.wait_for(wio.disconnect(), 5)
 
 
+def subir_prioridad() -> None:
+    """En Windows el relay puede heredar prioridad «por debajo de lo normal» de quien lo lanza (tarea, supervisor...).
+    Con el PC cargado (tests, vídeo, compilaciones) el bucle se paraba 5-18 s y el WIO «no contestaba».
+    Se pone por encima de lo normal: gasta muy poca CPU y necesita atender a tiempo."""
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        if k.SetPriorityClass(k.GetCurrentProcess(), 0x00008000):   # ABOVE_NORMAL_PRIORITY_CLASS
+            log.info('prioridad del relay: por encima de lo normal')
+    except Exception as exc:
+        log.warning('no se pudo subir la prioridad: %s', exc)
+
+
 async def main() -> None:
+    subir_prioridad()
     if not TOKEN:
         raise SystemExit('Falta MESHCORE_BLE_TOKEN')
     # MESHCORE_WIO2_NAME='' (vacío) = solo un companion: ni se busca el segundo.

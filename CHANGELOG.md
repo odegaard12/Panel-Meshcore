@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.46.8] - 2026-12-15
+
+### Cambiado
+- **Batería del repetidor:** el título lleva ahora el valor actual («Batería 4,17 V · 97 % · últimas 48 h»), los huecos dicen «sin medir · N h» y al pasar el ratón (o tocar) sale el valor y la hora de cada medida.
+- **Chat:** «Responder» y «Ruta» pasan a texto con icono, en una fila propia a todo el ancho en el móvil (antes eran dos píldoras que se partían). La hoja del chat en el móvil se abre al 46 % (antes 78 %, tapaba el mapa) y la lista de mensajes se encoge sin solaparse con el cuadro de escribir.
+- **Gestión:** una sola familia de botones (alto 40, radio 10), primario verde sobrio, peligro en rojo suave y el estado desactivado neutro con borde discontinuo (antes un verde apagado y sucio).
+- **Mapa:** por defecto solo se pintan los nodos de la zona de tu repetidor (el mapa ya no se llena de Portugal); «Toda la red» se elige en el selector y se recuerda. Las salas (room server) llevan 🗨️ y los usuarios 👤 en vez de 🏠 y 💬.
+- **Estación de referencia (infra):** el popup enseña «Última vez visto» cruzándola con los contactos de los WIO (por posición o por nombre).
+
+### Corregido
+- **El WIO «no contestaba a los comandos» con el PC cargado.** El relay de Windows heredaba prioridad «por debajo de lo normal» y, con otros programas gastando CPU, su bucle se paraba 5-18 s (86 paradas en 15 min medidas; 0 tras el arreglo). Ahora el relay se pone solo en prioridad por encima de lo normal al arrancar (`test_relay_prioridad.py`).
+- El mensaje de error del WIO ya no culpa al WIO: dice que lo habitual es un PC cargado o un WIO lejos.
+- **«Abrir sesión» parecía no hacer nada:** sus pasos salían en la caja «Respuestas», al final de otra tarjeta. Ahora el estado sale justo debajo del botón (abriendo, contraseña incorrecta, WIO sin conectar...), el botón pone «Abriendo…» y el desplegable apunta por defecto al primer WIO conectado (antes WIO1, apagado).
+- La gráfica de batería no finge 48 h cuando solo hay unas horas de datos: el eje cubre lo medido y el título lo dice.
+- «Más acciones en Gestión» de cada WIO pasa de enlace subrayado pegado al estado a botón fantasma alineado a la derecha (móvil: fila propia).
+- Al pulsar el círculo de «Alcance orientativo» salía un recuadro de foco del navegador.
+- Tests: la carga de la página se reintenta si el navegador de pruebas se atasca; comprobaciones nuevas de batería, hoja del chat y botones de acción.
+
 ## [1.46.7] - 2026-12-15
 
 ### Corregido

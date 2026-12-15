@@ -11,11 +11,28 @@ pts=[('Santiago',42.88,-8.54,'gal'),('Lisboa',38.72,-9.14,'por'),('Porto',41.15,
 ('Madrid',40.4,-3.7,'mad'),('Gijon',43.54,-5.66,'ast'),('Ribadeo',43.53,-7.04,'gal'),('Sevilla',37.39,-5.99,'and'),('Barcelona',41.39,2.17,'cat'),
 ('Zaragoza',41.65,-0.89,'arg'),('Bilbao',43.26,-2.93,'pva'),('Santander',43.46,-3.8,'can'),('Valencia',39.47,-0.38,'val'),('Tenerife',28.3,-16.5,'cnr'),('sin',0,0,'sin'),('Africa',30,10,'otra')]
 contacts=[{'pubkey':K(i),'advType':2,'name':n,'lat':a,'lon':o,'hops':None} for i,(n,a,o,e) in enumerate(pts)]
+def cargar(pg, url):
+    """Abre la página y espera a que esté lista; si no lo está en 20 s, reintenta (a veces el navegador de pruebas se atasca)."""
+    for _ in range(3):
+        pg.goto(url, timeout=120000)
+        try:
+            pg.wait_for_function('() => typeof showTab === "function"', timeout=20000)
+            return
+        except Exception:
+            pass
+    raise SystemExit('FALLO: la página no termina de cargar')
+
+
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={'width':1300,'height':900})
     pg.add_init_script((E/'datos_ejemplo.js').read_text(encoding='utf-8'))
     pg.add_init_script("localStorage.setItem('meshcore-neighbors-1', JSON.stringify({ts:Date.now(),contacts:%s}))" % json.dumps(contacts))
-    pg.goto('http://127.0.0.1:%d/'%port,timeout=120000); pg.wait_for_function('() => typeof showTab === "function"', timeout=60000); pg.wait_for_timeout(1200)
+    cargar(pg,'http://127.0.0.1:%d/'%port); pg.wait_for_timeout(1200)
+    por_defecto=pg.evaluate("zonaSel===zonaDe(REPEATER_POS[0],REPEATER_POS[1])")
+    print('por defecto: zona de tu repetidor ->',por_defecto)
+    pg.evaluate("localStorage.setItem('meshcore-zona','')"); cargar(pg,'http://127.0.0.1:%d/'%port); pg.wait_for_timeout(800)
+    respeta_toda=pg.evaluate("zonaSel===''")
+    print('«toda la red» elegida a mano se respeta ->',respeta_toda)
     mal=0
     for n,a,o,e in pts:
         r=pg.evaluate("([a,b])=>zonaDe(a,b)",[a,o])
@@ -26,9 +43,9 @@ with sync_playwright() as p:
     pg.evaluate("(()=>{const s=document.getElementById('zona-filtro'); s.value='gal'; s.dispatchEvent(new Event('change'))})()"); pg.wait_for_timeout(300)
     gal=pg.evaluate("layerNeighbors.getLayers().filter(l=>l.getLatLng).length")
     print('pines todos/solo Galicia:',tot,gal)
-    pg.reload(); pg.wait_for_function('() => typeof showTab === "function"', timeout=60000)
+    cargar(pg,'http://127.0.0.1:%d/'%port)
     print('recuerda zona:',pg.evaluate("document.getElementById('zona-filtro').value"))
-    ok=not mal and gal==3 and tot>gal
+    ok=not mal and gal==3 and tot>gal and por_defecto and respeta_toda
     print('RESULTADO:', 'TODO BIEN' if ok else '1 FALLO')
     b.close()
 sys.exit(0 if ok else 1)
