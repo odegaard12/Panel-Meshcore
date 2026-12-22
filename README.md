@@ -17,6 +17,8 @@
   <a href="https://github.com/odegaard12/Panel-Meshcore/actions/workflows/tests.yml"><img alt="Pruebas" src="https://github.com/odegaard12/Panel-Meshcore/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
+<p align="center"><b><a href="https://odegaard12.github.io/Panel-Meshcore/">Probar la demostración</a></b><br>El panel entero con una red y unos mensajes inventados: no se conecta a nada.</p>
+
 <p align="center"><img src="docs/img/equipos.png" alt="Pestaña Panel" width="860"></p>
 
 ## Qué hace
@@ -25,7 +27,7 @@
 |---|---|
 | **📡 Panel** | El mapa con tu repetidor, tus companion y los vecinos por saltos, y encima el estado: batería con tendencia, duty cycle, ruido, paquetes y (opcional) la temperatura de la caja. La Raspberry mide el repetidor por radio cada 15 min aunque nadie tenga el panel abierto. Un WIO apagado se marca «en pausa» y el relay deja de buscarlo |
 | **🛡️ Gestión remota** | Login y comandos CLI al repetidor por LoRa, con política de seguridad (bloquea lo destructivo, pide confirmación en lo arriesgado, no deja salirse de la banda legal) y comprobación de legalidad ERC/REC 70-03 |
-| **💬 Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos») puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
+| **💬 Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
 | **🗺️ Mapa** (dentro del Panel) | Capas, vecinos por radio, análisis de enlace con perfil de terreno y zona de Fresnel, traceroute, alcance por regiones y exportación a CSV |
 | **🧭 Zonas y contactos** | Filtra los vecinos del mapa por región («Solo Galicia», Asturias, Cataluña… las 17 comunidades más Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
 | **📊 Analítica** | Cuatro secciones: **Resumen** (cifras con su variación frente al periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
@@ -59,7 +61,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
 - El **relay** corre en un PC con Bluetooth cerca de los companion y es su único dueño.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.48.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.49.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -189,6 +191,29 @@ Detalle del montaje, seguridad y diagnóstico: [`deploy/DESPLIEGUE.md`](deploy/D
 - **El Panel marca el repetidor «sin señal»**: lleva más de una hora sin medirse; casi siempre es que no hay ningún companion conectado por el que preguntarle.
 
 ## Privacidad
+
+El panel no lleva publicidad, estadísticas de visitas ni rastreadores. Qué guarda y dónde (también en Gestión → Datos):
+
+| Dónde | Qué | Hasta cuándo |
+|---|---|---|
+| Cookie `meshcore_session` | tu sesión, firmada | 7 días o al cerrar sesión |
+| Tu navegador | copia del chat, contactos, posiciones y preferencias | al cerrar sesión |
+| Raspberry | 2000 mensajes de canales y 1000 privados | siempre o el plazo que elijas (1, 3, 6 o 12 meses); se borran por conversación o todos |
+| Raspberry | contactos oídos, con su nombre y posición | hasta que los borres; los que sigan en la agenda de un WIO se vuelven a leer al conectarlo |
+| Raspberry | registro de radio: hora, señal y ruta de los últimos 30 000 a 60 000 paquetes, sin el texto | se renueva solo |
+| Raspberry | los 50 últimos intentos de entrada, con usuario e IP | se renueva solo |
+| Raspberry | registros de nginx y del sistema: IP y hora de cada petición | lo que marquen `logrotate` y `journald` |
+
+Fuera de tu red salen solo estas peticiones: las teselas del mapa, que pide tu navegador a Esri, OpenStreetMap u
+OpenTopoMap (ven tu IP y la zona que miras; OpenStreetMap, además, la dirección del panel, que exige para servirlas),
+y las alturas del terreno, que pide la Raspberry a Open-Meteo al analizar un enlace. Si configuras avisos, también tu
+servidor de ntfy.
+
+**Datos de otras personas.** Los mensajes, nombres y posiciones que se oyen por radio son de alguien. En casa y para ti
+es un uso doméstico, fuera del RGPD (art. 2.2.c). Si lo usa una asociación, das acceso a más gente o publicas esos datos,
+pasas a ser responsable de su tratamiento: hay que informar, tener una base legal y atender a quien pida que lo borres.
+La cookie es técnica e imprescindible, así que no necesita consentimiento (LSSI, art. 22.2). Esto es orientación, no
+asesoramiento legal.
 
 Tu `config.js` no se sube nunca (está en `.gitignore`): ahí van tus coordenadas, direcciones y
 nombres. Antes de proponer cambios, pasa `python tools/check_privado.py`, que falla si encuentra

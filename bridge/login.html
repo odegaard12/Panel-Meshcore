@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>MeshCore Galicia — Acceso</title>
+<title>Panel MeshCore — Acceso</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Panel MeshCore"%3E %3Crect width="64" height="64" rx="14" fill="%230f151f"/%3E %3Cg stroke="%233fd67a" stroke-width="2.4" stroke-linecap="round" fill="none"%3E %3Cpath d="M18 44 L32 26 L46 44 Z" opacity=".55"/%3E %3Cpath d="M24.5 17.5 a10.5 10.5 0 0 1 15 0" opacity=".8"/%3E %3Cpath d="M20 13 a17 17 0 0 1 24 0" opacity=".45"/%3E %3C/g%3E %3Cg fill="%233fd67a"%3E %3Ccircle cx="32" cy="26" r="5"/%3E %3Ccircle cx="18" cy="44" r="4.2"/%3E %3Ccircle cx="46" cy="44" r="4.2"/%3E %3C/g%3E %3C/svg%3E">
 <style>
 :root{
@@ -74,13 +74,18 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes sacude{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce){.card,.card.sacude{animation:none}}
+.priv{margin-top:18px;color:var(--dim);font-size:12.5px}
+.priv summary{cursor:pointer;padding:8px 0}
+.priv summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+.priv p{margin:0 0 8px}
+@media (pointer:coarse){input{font-size:16px}}
 @media (max-width:420px){.card{padding:26px 20px}h1{font-size:19px}}
 </style>
 </head>
 <body>
   <main class="card">
     <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Panel MeshCore"><rect width="64" height="64" rx="14" fill="#0f151f"/><g stroke="#3fd67a" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M18 44 L32 26 L46 44 Z" opacity=".55"/><path d="M24.5 17.5 a10.5 10.5 0 0 1 15 0" opacity=".8"/><path d="M20 13 a17 17 0 0 1 24 0" opacity=".45"/></g><g fill="#3fd67a"><circle cx="32" cy="26" r="5"/><circle cx="18" cy="44" r="4.2"/><circle cx="46" cy="44" r="4.2"/></g></svg>
-    <h1>Mesh<span>Core</span> Galicia</h1>
+    <h1>Panel Mesh<span>Core</span></h1>
     <div class="sub">Acceso al panel</div>
 
     <form id="f" autocomplete="on">
@@ -101,6 +106,12 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     </form>
 
     <div class="msg" id="m" role="alert"></div>
+
+    <details class="priv">
+      <summary>Privacidad y cookies</summary>
+      <p>Al entrar se guarda una sola cookie, la de tu sesión: es imprescindible, caduca a los 7 días y se borra al salir. Sin publicidad ni rastreo.</p>
+      <p>Para detectar accesos ajenos se apuntan los últimos intentos de entrada, con su hora y su IP.</p>
+    </details>
   </main>
 
 <script src="/login.js"></script>

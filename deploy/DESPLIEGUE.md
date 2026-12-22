@@ -43,10 +43,11 @@ sudo systemctl restart meshcore-ble-gateway
 ## Seguridad
 
 - **Login**: `bridge/meshcore_auth.py` valida contra `/etc/nginx/meshcore-tls/htpasswd`
-  (bcrypt `$2y$` o apr1) y firma una cookie de sesión (HMAC-SHA256, 30 días). Bloqueo de 5 min
+  (bcrypt `$2y$` o apr1) y firma una cookie de sesión (HMAC-SHA256, 7 días; `MESHCORE_SESSION_HOURS` lo cambia). Bloqueo de 5 min
   tras 8 fallos por IP, y nginx limita el login a 10 intentos/min por IP (429). Las sesiones de
   un usuario caducan al borrarlo del `htpasswd`.
-- **La misma cookie vale para la terminal** (las cookies no distinguen puertos).
+- **La terminal pide dos cosas**: una sesión del panel abierta hace menos de 2 h y su propia contraseña
+  (`terminal.htpasswd`). Con una cookie robada no se entra.
 - **Cuidado con la terminal**: el shell es de tu usuario; si tiene `sudo` sin contraseña, quien
   entre controla la Pi. `ttyd` corre con `-O` (check-origin): solo acepta WebSocket del mismo
   origen.

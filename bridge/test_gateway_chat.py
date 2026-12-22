@@ -3,6 +3,7 @@ import asyncio
 import os
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 d = tempfile.mkdtemp()
@@ -37,6 +38,21 @@ async def main():
         assert (await c.put('/api/ble/chat', headers=H, json={'log': []})).status == 405   # ya nadie sustituye el historial entero
         r = await c.post('/api/ble/chat/borrar', headers=H, json={'todo': True})
         assert (await r.json())['borrados'] == 4
+        # Caducidad: sin elegir nada no se borra; al elegir plazo cae lo viejo y se queda lo nuevo.
+        dia, ahora = 86400000, int(time.time() * 1000)
+        await c.post('/api/ble/chat', headers=H, json={'entries': [m(ahora - 40 * dia, 'viejo'), m(ahora - 5 * dia, 'nuevo')]})
+        assert gw.chat.caducar() == 0
+        for malo in (7, -1, True, '30', None, [30]):
+            assert (await c.post('/api/ble/chat/caducidad', headers=H, json={'dias': malo})).status == 400, malo
+        gw._escribir_json(gw.CHAT_FILE.with_suffix('.borrado'), 0)
+        r = await (await c.post('/api/ble/chat/caducidad', headers=H, json={'dias': 30})).json()
+        assert r['borrados'] == 1
+        j = await (await c.get('/api/ble/chat', headers=H)).json()
+        assert [e['text'] for e in j['log']] == ['nuevo'] and j['caduca'] == 30
+        # La marca queda en el plazo, no en ahora: un envío reciente que aún no subió no se pierde.
+        assert ahora - 31 * dia < j['borrado'] < ahora - 29 * dia, j['borrado']
+        r = await (await c.post('/api/ble/chat/caducidad', headers=H, json={'dias': 0})).json()
+        assert r['borrados'] == 0 and gw.chat.caducar() == 0
         r = await c.put('/api/ble/vecinos/2', headers=H, json={'ts': 5, 'contacts': [{'name': 'N', 'x': {'a': 1}}, 7]})
         assert (await r.json())['n'] == 1
         assert (await c.put('/api/ble/vecinos/9', headers=H, json={})).status == 404

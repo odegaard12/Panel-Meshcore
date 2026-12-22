@@ -178,6 +178,7 @@
       const s=await api('/status');
       if(typeof recogerMensajes==='function') recogerMensajes(s.msg_seq);
       gatewayOnline=true;
+      if(typeof hayRelay!=='undefined') hayRelay=!!s.relay;
       for(const idx of WIOS.filter(activo)){
         const st=(s.wios||[]).find(w=>w&&w.idx===idx);  // con un solo companion ya no van en orden
         const n=putNode(idx,st);
@@ -188,6 +189,7 @@
         if(typeof setWDeviceStatus==='function') {
           const motivo=st&&motivoWio(st.last_failure||st.error);
           if(st&&st.pausado) setWDeviceStatus(idx,'En pausa: no se busca (lo marcaste como apagado)');
+          else if(!s.relay) setWDeviceStatus(idx,'Sin conectar: '+SIN_PC,false);
           else setWDeviceStatus(idx, st&&st.connected ? 'Conectado por el PC' : (!st ? 'No configurado en el relay' : 'Sin conectar'+(motivo?': '+motivo:'')), !!(st&&st.connected));
           // Seis rayas no dicen nada: la tabla sale cuando hay algún dato (en vivo o guardado).
           const mt=document.querySelector('#devpanel-w'+idx+' .metrics');
@@ -205,14 +207,14 @@
             // conocido de hace X" escrito al cargar la pagina se queda debajo
             // del aviso de conexion en vivo y contradice lo que se ve arriba.
             const logEl=$('#w'+idx+'-log');
-            if(logEl) logEl.textContent='Puente BLE: '+info.name+' · '+info.freq.toFixed(4)+' MHz';
+            if(logEl) logEl.textContent='Puente BLE: '+info.name+' · '+txtMHz(info.freq);
             if(document.querySelector('#w'+idx+'-name')){
-              $('#w'+idx+'-seen').textContent=new Date().toLocaleTimeString();
-              $('#w'+idx+'-freq').textContent=info.freq.toFixed(4)+' MHz';
-              $('#w'+idx+'-radio').textContent=info.bw+' / SF'+info.sf+' / CR'+info.cr;
+              $('#w'+idx+'-seen').textContent=new Date().toLocaleTimeString('es-ES');
+              $('#w'+idx+'-freq').textContent=txtMHz(info.freq);
+              $('#w'+idx+'-radio').textContent=txtRadio(info);
               $('#w'+idx+'-name').textContent=info.name||'(sin nombre)';
               $('#w'+idx+'-tx').textContent=info.tx_power+' dBm';
-              $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2).replace('.',',')+'V)';
+              $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
               if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
             }
             // Antes solo se guardaba al pulsar «Conectar»: al recargar volvía el
@@ -234,7 +236,7 @@
           try{
             const mv=await n.battery();
             n._batOk=true; n._batFallos=0;
-            $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2).replace('.',',')+'V)';
+            $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
             if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
             if(typeof saveNodeState==='function') saveNodeState(idx,{batt:pct(mv),mv});
           }catch(e){
@@ -275,13 +277,13 @@
       await n.connect();
       const info=await n.appStart(); n.info=info; n._hydrated=true;
       setWConnectedUI(idx,true);
-      $('#w'+idx+'-seen').textContent=new Date().toLocaleTimeString();
-      $('#w'+idx+'-freq').textContent=info.freq.toFixed(4)+' MHz';
-      $('#w'+idx+'-radio').textContent=info.bw+' / SF'+info.sf+' / CR'+info.cr;
+      $('#w'+idx+'-seen').textContent=new Date().toLocaleTimeString('es-ES');
+      $('#w'+idx+'-freq').textContent=txtMHz(info.freq);
+      $('#w'+idx+'-radio').textContent=txtRadio(info);
       $('#w'+idx+'-name').textContent=info.name||'(sin nombre)';
       $('#w'+idx+'-tx').textContent=info.tx_power+' dBm';
       const mv=await n.battery();
-      $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2).replace('.',',')+'V)';
+      $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
       setBattBar(idx,pct(mv));
       saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power,batt:pct(mv),mv});
       if(typeof refreshMarkers==='function') refreshMarkers();

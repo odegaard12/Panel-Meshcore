@@ -49,7 +49,7 @@ TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'ges
 ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart'},
              'trafico': {'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
 GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-disp', 'g-t-w1', 'g-t-w2', 'g-t-relay'},
-           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-panel'}}
+           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}}
 SALTAR = {'g-logout', 'g-recargar'}   # navegan fuera o recargan
 
 JS_BOTONES = """(t) => [...document.querySelectorAll('#tab-' + t + ' button')].filter(b =>

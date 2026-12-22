@@ -238,8 +238,8 @@ def accesos() -> list:
         return []
 
 
-def anotar_acceso(user: str, ip: str, ok: bool) -> None:
-    """Últimos intentos de entrada, para enseñarlos en Gestión → Acceso."""
+def anotar_acceso(user: str, ip: str, ok: bool) -> str:
+    """Últimos intentos de entrada, para enseñarlos en Gestión → Acceso. Devuelve el nombre apuntado."""
     # Un usuario que no existe no se guarda: a veces se teclea ahí la contraseña.
     quien = user if _stored_hash(user) else '(usuario desconocido)'
     datos = (accesos() + [{'at': int(time.time()), 'user': quien, 'ip': ip[:45], 'ok': bool(ok)}])[-ACCESOS_MAX:]
@@ -251,6 +251,7 @@ def anotar_acceso(user: str, ip: str, ok: bool) -> None:
         os.replace(tmp, ACCESOS_FILE)
     except OSError as exc:
         print(f'auth: no se pudo anotar el acceso ({exc})', flush=True)
+    return quien
 
 
 def make_session(user: str) -> str:

@@ -20,3 +20,4 @@ __pycache__/
 node_modules/
 
 # Instrucciones de asistentes: nunca al repo
+_site/

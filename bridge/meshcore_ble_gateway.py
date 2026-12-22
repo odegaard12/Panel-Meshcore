@@ -100,7 +100,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.48.0'
+PANEL_VERSION = '1.49.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -833,8 +833,9 @@ async def elevation(req):
     if not lat_v or len(lat_v) != len(lon_v) or len(lat_v) > 100 \
             or not all(-90 <= a <= 90 for a in lat_v) or not all(-180 <= o <= 180 for o in lon_v):
         raise web.HTTPBadRequest(text='coordenadas fuera de rango o mas de 100 puntos')
-    lats = ','.join(f'{a:.6f}' for a in lat_v)
-    lons = ','.join(f'{o:.6f}' for o in lon_v)
+    # 4 decimales (~10 m): el terreno de Open-Meteo va a 90 m, no hace falta decirle el punto exacto.
+    lats = ','.join(f'{a:.4f}' for a in lat_v)
+    lons = ','.join(f'{o:.4f}' for o in lon_v)
     url = f'https://api.open-meteo.com/v1/elevation?latitude={lats}&longitude={lons}'
     try:
         async with aiohttp.ClientSession() as sess:
@@ -900,6 +901,8 @@ async def wio_pausa(req):
 # sesion los dejaba vacios aunque el WIO estuviera recibiendo.
 CHAT_FILE = Path(os.getenv('MESHCORE_CHAT_FILE', str(Path.home() / '.meshcore-chat.json')))
 CANALES_FILE = CHAT_FILE.with_suffix('.canales')
+CADUCA_FILE = CHAT_FILE.with_suffix('.caduca')
+CADUCA_DIAS = (0, 30, 90, 180, 365)   # días que se guardan los mensajes; 0 = siempre (lo normal)
 VEC_FILE = Path(os.getenv('MESHCORE_VECINOS_FILE', str(Path.home() / '.meshcore-vecinos.json')))
 CHAT_MAX = 2000    # mensajes de canales
 PRIV_MAX = 1000    # los privados van aparte: un canal con mucho tráfico no los echa
@@ -1032,16 +1035,30 @@ class Chat:
                 self._guardar(log)
                 self._novedad({'ack': ack, 'entregado': ms})
 
-    def borrar(self, quita) -> int:
-        log = _leer_json(CHAT_FILE, [])
-        quedan = [e for e in log if not quita(e)]
-        self._guardar(quedan)
-        _escribir_json(CHAT_FILE.with_suffix('.borrado'), int(time.time() * 1000))
-        # Quien pida novedades desde antes de esto tiene que volver a leerlo entero.
+    def _releer(self):
+        """Quien pida novedades desde antes de esto tiene que volver a leer /chat entero."""
         self.cola.clear()
         self.seq += 1
         self.base = self.seq
+
+    def borrar(self, quita, hasta: float | None = None) -> int:
+        """hasta (ms): los navegadores tiran sus envíos sin subir anteriores a eso; sin decirlo, ahora."""
+        log = _leer_json(CHAT_FILE, [])
+        quedan = [e for e in log if not quita(e)]
+        self._guardar(quedan)
+        marca = CHAT_FILE.with_suffix('.borrado')
+        _escribir_json(marca, max(_leer_json(marca, 0), int(time.time() * 1000 if hasta is None else hasta)))
+        self._releer()
         return len(log) - len(quedan)
+
+    def caducar(self) -> int:
+        """Borra lo más viejo que el plazo elegido en Gestión → Datos. Sin plazo no toca nada."""
+        dias = _leer_json(CADUCA_FILE, 0)
+        if dias not in CADUCA_DIAS[1:]:
+            return 0
+        limite = (time.time() - dias * 86400) * 1000
+        viejo = lambda e: e['at'] < limite
+        return self.borrar(viejo, limite) if any(map(viejo, _leer_json(CHAT_FILE, []))) else 0
 
     @staticmethod
     def _guardar(log) -> int:
@@ -1125,7 +1142,12 @@ class Cuidador:
             chat.recibir(idx, str(g.status[idx].get('name') or f'WIO{idx}').removeprefix('MeshCore-'), mensajes)
 
     async def loop(self):
+        repasado = 0.0
         while True:
+            if time.time() - repasado > 3600:
+                repasado = time.time()
+                with contextlib.suppress(Exception):
+                    chat.caducar()
             self.avisar.clear()
             for idx in CHANNELS:
                 await self.atender(idx)
@@ -1139,7 +1161,7 @@ cuidador = Cuidador()
 async def chat_get(req):
     await guard(req)
     r = web.json_response({'ok': True, 'log': _leer_json(CHAT_FILE, []), 'seq': chat.seq,
-                           'canales': _leer_json(CANALES_FILE, {}),
+                           'canales': _leer_json(CANALES_FILE, {}), 'caduca': _leer_json(CADUCA_FILE, 0),
                            'borrado': _leer_json(CHAT_FILE.with_suffix('.borrado'), 0)})
     r.enable_compression()   # con el historial lleno pasa de 800 KB
     return r
@@ -1179,6 +1201,17 @@ async def chat_borrar(req):
     else:
         raise web.HTTPBadRequest(text='di qué borrar: conv, canal o todo')
     return web.json_response({'ok': True, 'borrados': chat.borrar(quita)})
+
+
+async def chat_caducidad(req):
+    """Cuántos días se guardan los mensajes ({dias}); lo que ya pase del plazo se borra al momento."""
+    await guard(req)
+    dias = (await cuerpo(req)).get('dias')
+    if isinstance(dias, bool) or dias not in CADUCA_DIAS:
+        raise web.HTTPBadRequest(text='días no válidos: ' + ', '.join(map(str, CADUCA_DIAS)))
+    _escribir_json(CADUCA_FILE, dias)
+    chat._releer()   # los demás navegadores ven el plazo nuevo
+    return web.json_response({'ok': True, 'dias': dias, 'borrados': chat.caducar()})
 
 
 def _contacto_limpio(c):
@@ -1651,9 +1684,9 @@ async def auth_login(req):
     # openssl/htpasswd tardan: en un hilo para no parar el bucle (y el relay).
     async with _verificando():
         ok = await asyncio.to_thread(auth_mod.check_password, user, str(body.get('password', ''))[:64], ip)
-    auth_mod.anotar_acceso(user, ip, ok)
+    quien = auth_mod.anotar_acceso(user, ip, ok)
     if not ok:
-        print(f'auth: intento fallido usuario={user[:64]!r} ip={ip}', flush=True)
+        print(f'auth: intento fallido usuario={quien!r} ip={ip}', flush=True)
         return web.json_response({'error': 'Usuario o contrasena incorrectos.'}, status=401)
     print(f'auth: sesion iniciada usuario={user[:64]!r} ip={ip}', flush=True)
     resp = web.json_response({'ok': True, 'user': user})
@@ -1803,6 +1836,7 @@ app.router.add_get('/api/ble/wio/{idx:[1-4]}/pushes', wio_pushes)
 app.router.add_get('/api/ble/chat', chat_get)
 app.router.add_post('/api/ble/chat', chat_post)
 app.router.add_post('/api/ble/chat/borrar', chat_borrar)
+app.router.add_post('/api/ble/chat/caducidad', chat_caducidad)
 app.router.add_get('/api/ble/mensajes', mensajes_get)
 app.router.add_get('/api/ble/wio/{idx:[1-4]}/agenda', wio_agenda)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/agenda', wio_agenda_set)

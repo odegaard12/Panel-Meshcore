@@ -4,8 +4,8 @@
 
 | Versión | Soporte |
 |---|---|
-| 1.0.x | Sí |
-| < 1.0 | No |
+| La última publicada | Sí |
+| Anteriores | No: actualiza |
 
 ## Avisar de un fallo
 

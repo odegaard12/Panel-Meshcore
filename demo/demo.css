@@ -1,0 +1,13 @@
+/* Aviso de la demostración: donde haya sitio libre en cada pantalla. */
+#demoAviso{position:fixed;left:16px;bottom:14px;z-index:1150;margin:0;display:flex;gap:10px;align-items:center;padding:8px 14px;border-radius:10px;background:#0f1520f2;border:1px solid #2a3646;color:#aeb9c7;font-size:12.5px}
+#demoAviso b{color:#f0b429;font-weight:700}
+#demoAviso a{color:#8ecbff}
+body:has(#tab-equipos.on) #demoAviso{left:auto;right:72px;bottom:34px}
+body:has(#tab-stats.on,#tab-gestion.on,#tab-red.on) #demoAviso{bottom:auto;top:15px}
+body:has(#tab-stats.on,#tab-gestion.on,#tab-red.on) #demoAviso span{display:none}
+@media (max-width:1200px){body:has(#tab-stats.on,#tab-gestion.on,#tab-red.on) #demoAviso{display:none}}
+@media (max-width:860px){
+  #demoAviso,body:has(#tab-equipos.on) #demoAviso{left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:calc(76px + env(safe-area-inset-top));padding:5px 12px;font-size:12px;white-space:nowrap}
+  #demoAviso span{display:none}
+  body:has(.chat-full,#tab-chat.on) #demoAviso{display:none}   /* tapaba los botones de la conversación */
+}

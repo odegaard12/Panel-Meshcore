@@ -2,6 +2,9 @@ const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 // Todo texto que venga de la radio (nombres de nodo, pubkeys) pasa por aqui
 // antes de acabar en HTML: el nombre lo elige quien emite, no nosotros.
+const txtMHz=f=>Number(f).toLocaleString('es-ES',{minimumFractionDigits:3,maximumFractionDigits:4})+' MHz';
+const txtBat=(p,mv)=>p+'\u00a0% ('+(mv/1000).toFixed(2).replace('.',',')+'\u00a0V)';
+const txtRadio=r=>String(r.bw).replace('.',',')+' / SF'+r.sf+' / CR'+r.cr;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Todo lo propio de cada despliegue (nombres, posiciones, enlaces) vive en
 // config.js, que no va al repo: ver config.example.js. Sin él, valores neutros.
@@ -20,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.48.0';
+const PANEL_VERSION='1.49.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -176,22 +179,25 @@ const map=L.map('map',{scrollWheelZoom:true,zoomControl:true}).setView(REPEATER_
 window.map=map;
 // Fondo oscuro por defecto (el claro de OSM deslumbraba junto al panel), con
 // selector para calles, satelite o relieve; se recuerda la eleccion.
+const ESRI='&copy; <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>', OSM='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const FONDOS={
   // CARTO ya pide clave de API; el gris oscuro de Esri no, y trae rotulos aparte.
   'Oscuro':L.layerGroup([
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      {attribution:'&copy; Esri, HERE, Garmin, &copy; OpenStreetMap',maxZoom:16}),
+      {attribution:ESRI+', HERE, Garmin, '+OSM,maxZoom:16}),
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
       {maxZoom:16,pane:'overlayPane'})]),
   'Calles':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    {attribution:'&copy; OpenStreetMap',maxZoom:19}),
+    // Sin remitente OpenStreetMap contesta «Access denied»; la cabecera del panel (same-origin) lo quita.
+    {attribution:OSM,maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin'}),
   'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    {attribution:'&copy; Esri',maxZoom:19}),
+    {attribution:ESRI+', Maxar, Earthstar Geographics',maxZoom:19}),
   'Relieve':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    {attribution:'&copy; OpenStreetMap &copy; OpenTopoMap',maxZoom:17}),
+    {attribution:OSM+', SRTM · &copy; <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)',maxZoom:17}),
 };
 let fondoGuardado='Oscuro';
 try{ const f=localStorage.getItem('meshcore-map-fondo'); if(f && FONDOS[f]) fondoGuardado=f; }catch(e){}
+map.attributionControl.setPrefix(false);
 FONDOS[fondoGuardado].addTo(map);
 L.control.layers(FONDOS,null,{position:'topright'}).addTo(map);
 map.on('baselayerchange',e=>{ try{ localStorage.setItem('meshcore-map-fondo',e.name); }catch(err){} });
@@ -264,7 +270,7 @@ function markerPopup(idx,aprox){
   h+= online ? '<span style="color:#3fd67a">● conectado ahora</span><br>'
              : '<span style="color:#8b98a8">○ visto '+humanAgo(st.seen)+'</span><br>';
   if(st.batt!=null) h+='Batería: <b>'+st.batt+'%</b> ('+(st.mv/1000).toFixed(2).replace('.',',')+'V)<br>';
-  if(st.freq)      h+='Radio: '+st.freq.toFixed(3)+' MHz · SF'+st.sf+'<br>';
+  if(st.freq)      h+='Radio: '+txtMHz(st.freq)+' · SF'+st.sf+'<br>';
   if(st.tx!=null)  h+='TX: '+st.tx+' dBm';
   h+='<br><span style="color:#8b98a8">'+esc(NODE_SITES[idx].label)+'</span>';
   const pos=wMarkers[idx];
@@ -337,9 +343,9 @@ WIOS.forEach(idx=>{
   // Rellenar tarjeta con lo último que supimos, sin necesidad de conectar
   const st=loadNodeState(idx);
   if(st){
-    if(st.batt!=null){ $('#w'+idx+'-batt').textContent=st.batt+'% ('+(st.mv/1000).toFixed(2).replace('.',',')+'V)'; setBattBar(idx,st.batt); }
-    if(st.freq)     $('#w'+idx+'-freq').textContent=st.freq.toFixed(4)+' MHz';
-    if(st.sf)       $('#w'+idx+'-radio').textContent=st.bw+' / SF'+st.sf+' / CR'+st.cr;
+    if(st.batt!=null){ $('#w'+idx+'-batt').textContent=txtBat(st.batt,st.mv); setBattBar(idx,st.batt); }
+    if(st.freq)     $('#w'+idx+'-freq').textContent=txtMHz(st.freq);
+    if(st.sf)       $('#w'+idx+'-radio').textContent=txtRadio(st);
     if(st.name)     $('#w'+idx+'-name').textContent=st.name;
     if(st.tx!=null) $('#w'+idx+'-tx').textContent=st.tx+' dBm';
     $('#w'+idx+'-seen').textContent=humanAgo(st.seen);
@@ -351,7 +357,7 @@ WIOS.forEach(idx=>{
   $('#btn-w'+idx+'-place').onclick=()=>{
     showTab('equipos');   // el mapa está en el Panel (también si se pulsa desde Gestión)
     placingIdx=idx;
-    avisoMapa('Modo colocar activo para WIO'+idx+': haz clic en el mapa donde está esa casa.','var(--warn)');
+    avisoMapa('Modo colocar activo para WIO'+idx+': toca el mapa donde está.','var(--warn)');
     map.getContainer().style.cursor='crosshair';
   };
 });
@@ -588,7 +594,7 @@ async function scanNeighbors(idx){
     renderAllNeighbors();
     rellenarDestinosEnlace();
     const withPos=contacts.filter(c=>c.lat||c.lon).length;
-    if(mapStatus) mapStatus.textContent='WIO'+idx+': '+contacts.length+' vecinos, '+withPos+' con posición · '+new Date().toLocaleTimeString();
+    if(mapStatus) mapStatus.textContent='WIO'+idx+': '+contacts.length+' vecinos, '+withPos+' con posición · '+new Date().toLocaleTimeString('es-ES');
     const sorted=contacts.slice().sort((a,b)=>(a.hops??-1)-(b.hops??-1));
     let farCount=0, repCount=0;
     const lines=[];
@@ -1016,7 +1022,7 @@ $('#btn-measure').onclick=()=>{
   const btn=$('#btn-measure');
   btn.style.background = measuring ? '#182130' : '';
   btn.style.borderColor = measuring ? '#3a4a60' : '';
-  avisoMapa(measuring ? 'Modo medir: haz clic en dos puntos del mapa.' : '', measuring ? 'var(--warn)' : '');
+  avisoMapa(measuring ? 'Modo medir: toca dos puntos del mapa.' : '', measuring ? 'var(--warn)' : '');
   map.getContainer().style.cursor = measuring ? 'crosshair' : '';
 };
 map.on('click',(e)=>{
@@ -1039,7 +1045,7 @@ map.on('click',(e)=>{
       if(measureLine) map.removeLayer(measureLine);
       measureLine=L.polyline(measurePts,{color:'#f0b429',weight:2,dashArray:'6,4'}).addTo(map)
         .bindTooltip(d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')',{permanent:true,direction:'center'}).openTooltip();
-      $('#mapHint').textContent='Distancia: '+d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+'). Clic para medir otra vez.';
+      $('#mapHint').textContent='Distancia: '+d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+'). Toca para medir otra vez.';
       measurePts=[]; measureMarkers.forEach(m=>map.removeLayer(m)); measureMarkers=[];
     }
     return;
@@ -1123,10 +1129,11 @@ function preguntarRepetidor(cmd,ms=25000,acepta=null){
 }
 // La coma separa valores (get radio: 869.618,62.5,7,6); el decimal es siempre punto.
 const numerosDe=t=>(String(t).match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
-// Antena del repetidor (Datos de la estacion: MikroTik 868 omni). Si es otra,
-// cambia la ganancia: con ella se pasa de potencia de salida a PRA.
-const ANTENA_DBI=6.5, PERDIDA_CABLE_DB=0;
+// Antena del repetidor (config.js: repetidor.antenaDbi y perdidaDb): con ella
+// se pasa de potencia de salida a PRA. Sin poner nada, 6,5 dBi y sin pérdidas.
+const RPT=typeof CFG!=='undefined'&&CFG.repetidor||{}, ANTENA_DBI=RPT.antenaDbi??6.5, PERDIDA_CABLE_DB=RPT.perdidaDb??0;
 function veredictoLegal(radio,tx,af,dutyMedido){
+  const coma=v=>String(v).replace('.',',');
   const lineas=[], faltan=[]; let ok=true;
   const [f,bw,sf,cr]=radio;
   if(f==null || bw==null) faltan.push('frecuencia y ancho (get radio)');
@@ -1134,7 +1141,7 @@ function veredictoLegal(radio,tx,af,dutyMedido){
   if(f!=null && bw!=null){
     const lo=f-bw/2000, hi=f+bw/2000, dentro=lo>=869.4-1e-9 && hi<=869.65+1e-9;
     ok=ok&&dentro;
-    lineas.push((dentro?'✅':'❌')+' Frecuencia '+f+' MHz, ancho '+bw+' kHz: ocupa '+lo.toFixed(4)+'–'+hi.toFixed(4)+' MHz '+
+    lineas.push((dentro?'✅':'❌')+' Frecuencia '+coma(f)+' MHz, ancho '+coma(bw)+' kHz: ocupa '+coma(lo.toFixed(4))+'–'+coma(hi.toFixed(4))+' MHz '+
       (dentro?'(dentro de 869,40–869,65)':'(¡se sale de la sub-banda 869,40–869,65!)'));
     const red=Math.abs(f-869.618)<0.001 && bw==62.5 && sf==7 && cr==6;
     lineas.push((red?'Bien:':'Ojo:')+' SF'+sf+' CR'+cr+(red?': preset Portugal 868, el de la red gallega'
@@ -1143,7 +1150,7 @@ function veredictoLegal(radio,tx,af,dutyMedido){
   if(tx!=null){
     const pra=tx+ANTENA_DBI-PERDIDA_CABLE_DB-2.15, mw=Math.pow(10,pra/10), bien=pra<=27+1e-9;
     ok=ok&&bien;
-    lineas.push((bien?'✅':'❌')+' Potencia '+tx+' dBm: con antena de '+ANTENA_DBI+' dBi ≈ '+pra.toFixed(1).replace('.',',')+' dBm PRA ('+mw.toFixed(0)+' mW, límite 500 mW)');
+    lineas.push((bien?'✅':'❌')+' Potencia '+tx+' dBm: con antena de '+coma(ANTENA_DBI)+' dBi ≈ '+pra.toFixed(1).replace('.',',')+' dBm PRA ('+mw.toFixed(0)+' mW, límite 500 mW)');
   }
   if(af!=null){
     const max=100/(1+af);
@@ -1241,7 +1248,7 @@ $('#btn-rak-history').onclick=async()=>{
       $('#rak-history-chart').innerHTML='';
       return;
     }
-    const desde=new Date(s[0].at*1000).toLocaleString();
+    const desde=new Date(s[0].at*1000).toLocaleString('es-ES');
     info.textContent=s.length+' muestras desde '+desde+' · cada '+Math.round((h.every_seconds||900)/60)+
       ' min · línea verde = batería (V), ámbar = duty cycle (%)';
     drawHistoryChart(s);
@@ -1285,14 +1292,14 @@ $('#btn-rak-status').onclick=async()=>{
     $('#rs-duty').textContent= duty==null ? '—' : duty.toFixed(2).replace('.',',')+' %';
     $('#rs-duty').className='v '+(duty==null?'':(duty>10?'bad':duty>5?'mid':'ok'));
     $('#rs-queue').textContent=s.tx_queue;
-    $('#rs-recv').textContent=s.nb_recv.toLocaleString();
-    $('#rs-sent').textContent=s.nb_sent.toLocaleString();
+    $('#rs-recv').textContent=s.nb_recv.toLocaleString('es-ES');
+    $('#rs-sent').textContent=s.nb_sent.toLocaleString('es-ES');
     $('#rs-noise').textContent=s.noise_floor+' dBm';
     $('#rs-rssi').textContent=s.last_rssi+' dBm / '+s.last_snr+' dB';
-    $('#rs-flood').textContent=s.sent_flood.toLocaleString()+' / '+s.recv_flood.toLocaleString();
+    $('#rs-flood').textContent=s.sent_flood.toLocaleString('es-ES')+' / '+s.recv_flood.toLocaleString('es-ES');
     $('#rs-dups').textContent=s.dups_flood+' flood · '+s.dups_direct+' dir';
     $('#rak-status-metrics').style.display='';
-    rlog('Estado recibido · '+new Date().toLocaleTimeString());
+    rlog('Estado recibido · '+new Date().toLocaleTimeString('es-ES'));
   }catch(e){ rlog('Error pidiendo estado: '+e.message); }
   finally{ btn.disabled=false; }
 };
@@ -1405,7 +1412,7 @@ function etiquetaDia(at){
   const d=new Date(at), x=new Date(at), hoy=new Date();
   x.setHours(0,0,0,0); hoy.setHours(0,0,0,0);
   const dif=Math.round((hoy-x)/86400000);
-  return dif===0?'Hoy':dif===1?'Ayer':d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
+  return dif===0?'Hoy':dif===1?'Ayer':d.toLocaleDateString('es-ES', {weekday:'long',day:'numeric',month:'long'});
 }
 // Los guardados antes de este cambio no traen hora: se saca de su "meta".
 function atDesdeMeta(meta){
@@ -1427,7 +1434,7 @@ function cuerpoHtml(t){
 const IC_RESP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
 const IC_RUTA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>';
 const textoSaltos=n=>n==null?'':n===0?'directo':n+(n===1?' salto':' saltos');
-const horaCorta=at=>new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+const horaCorta=at=>new Date(at).toLocaleTimeString('es-ES', {hour:'2-digit',minute:'2-digit'});
 // En un canal MeshCore el texto llega como «Nombre: mensaje».
 function autorYTexto(e){
   const m=e.cls==='in'&&String(e.kind).startsWith('chan')&&String(e.text).match(/^([^:\n]{1,32}):\s*([\s\S]*)$/);
@@ -1668,7 +1675,8 @@ function statBars(sel,buckets,opts){
   opts=opts||{};
   const el=$(sel); if(!el||oculto(el)) return;
   const H=opts.alto||210, W=svgTam(el,H);
-  const L=36,R=6,T=20,B=opts.eje?42:26;
+  const marcas=(opts.marcas||[]).filter(m=>m.k!=null);
+  const L=36,R=6,T=marcas.length?32:20,B=opts.eje?42:26;
   const total=buckets.reduce((a,b)=>a+b.n,0);
   if(!total){ svgVacio(el,W,H,opts.vacio||'Sin datos todavía'); return; }
   const max=Math.max(1,...buckets.map(b=>b.n));
@@ -1683,6 +1691,7 @@ function statBars(sel,buckets,opts){
   const gap=Math.max(2,Math.min(12,ancho/n*0.2)), bw=(ancho-gap*(n-1))/n;
   // Rotulos del eje x que caben sin pisarse (cada 1, 2, 3... barras)
   const cada=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(ancho/(opts.rotulo||44)))));
+  let nums='';   // las cifras van encima de los umbrales: la línea discontinua las tachaba
   buckets.forEach((b,i)=>{
     const x=L+i*(bw+gap), y=Y(b.n), h=H-B-y;
     const col=typeof opts.color==='function'?opts.color(b,i):opts.color;
@@ -1692,20 +1701,20 @@ function statBars(sel,buckets,opts){
     s+= b.n ? '<path d="'+barraRedonda(x,y,bw,Math.max(h,2),Math.min(5,bw/3))+'" fill="'+col+'"'+
               (b.actual?' stroke="#e8eef4" stroke-opacity=".55" stroke-width="1.2"':'')+'/>'
             : '<rect x="'+x.toFixed(1)+'" y="'+(H-B-2)+'" width="'+bw.toFixed(1)+'" height="2" rx="1" fill="'+col+'" opacity=".25"/>';
-    if(b.n && bw>=18) s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(y-6).toFixed(1)+'" font-size="10.5" font-weight="700" fill="#c8d2e0" text-anchor="middle">'+b.n+'</text>';
+    if(b.n && bw>=18) nums+='<text class="cifra" x="'+(x+bw/2).toFixed(1)+'" y="'+(y-6).toFixed(1)+'" font-size="10.5" font-weight="700" fill="#c8d2e0" text-anchor="middle">'+b.n+'</text>';
     if(i%cada===0) s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-B+16)+'" font-size="10.5" fill="'+(b.actual?'#e8eef4':G_TXT)+
                       '"'+(b.actual?' font-weight="700"':'')+' text-anchor="middle">'+esc(b.label)+'</text>';
     s+='</g>';
   });
   // Umbrales: línea discontinua vertical con su etiqueta (k = posición en barras, con decimales).
-  (opts.marcas||[]).forEach(m=>{
-    if(m.k==null) return;
+  marcas.forEach(m=>{
     const x=L+m.k*(bw+gap)-gap/2, col=m.color||'#f2b23a', t=esc(m.texto), tw=t.length*5.4+10;
     const ax=Math.max(2,Math.min(W-tw-2,m.anchor==='end'?x-tw-3:x+3));   // sin salirse del gráfico (en móvil la etiqueta de la izquierda se cortaba)
-    s+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+(T-3)+'" y2="'+(H-B)+'" stroke="'+col+'" stroke-width="1.4" stroke-dasharray="4 3" opacity=".9"/>'
-     + '<rect x="'+ax.toFixed(1)+'" y="'+(T-17)+'" width="'+tw.toFixed(1)+'" height="15" rx="7.5" fill="#11161e" stroke="'+col+'" stroke-opacity=".5"/>'
-     + '<text x="'+(ax+tw/2).toFixed(1)+'" y="'+(T-6.5)+'" font-size="10" font-weight="600" fill="'+col+'" text-anchor="middle">'+t+'</text>';
+    s+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="16" y2="'+(H-B)+'" stroke="'+col+'" stroke-width="1.4" stroke-dasharray="4 3" opacity=".9"/>'
+     + '<rect x="'+ax.toFixed(1)+'" y="1" width="'+tw.toFixed(1)+'" height="15" rx="7.5" fill="#11161e" stroke="'+col+'" stroke-opacity=".5"/>'
+     + '<text x="'+(ax+tw/2).toFixed(1)+'" y="11.8" font-size="10" font-weight="600" fill="'+col+'" text-anchor="middle">'+t+'</text>';
   });
+  s+=nums;
   if(opts.eje) s+='<text x="'+(L+ancho/2).toFixed(1)+'" y="'+(H-6)+'" font-size="10.5" fill="'+G_DIM+'" text-anchor="middle">'+esc(opts.eje)+'</text>';
   el.innerHTML=s;
 }
@@ -1766,7 +1775,7 @@ async function renderStats(forzar,silencioso){
   const rssi=muestras.map(m=>m.rssi).filter(v=>v!=null);
   // Sin paquetes, decir por que: con los dos WIO apagados no llega nada.
   const algunWio=WIOS.some(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
-  const vacio = algunWio ? 'Sin paquetes en este periodo' : 'Ningún WIO encendido: no llega nada por radio';
+  const vacio = algunWio ? 'Sin paquetes en este periodo' : 'Ningún WIO conectado: no llega nada por radio';
 
   // KPIs
   const medSnr=mediana(snr), medRssi=mediana(rssi);
@@ -1806,7 +1815,7 @@ async function renderStats(forzar,silencioso){
   const dupAhora=pctDup(hv,-1), dupAntes=cubre?pctDup(2*hv,hv):null;
   const batU=[...hist].reverse().find(x=>x.bat_mv), dutyU=[...hist].reverse().find(x=>x.duty_cycle!=null);
   $('#statsKpis').innerHTML=
-    kpi('Paquetes oídos',muestras.length.toLocaleString(),horas>0?('en '+horas+' h · '+total.toLocaleString()+' guardados'):(total.toLocaleString()+' guardados'),null,
+    kpi('Paquetes oídos',muestras.length.toLocaleString('es-ES'),horas>0?('en '+horas+' h · '+total.toLocaleString('es-ES')+' guardados'):(total.toLocaleString('es-ES')+' guardados'),null,
         prev?deltaKpi(100*(muestras.length-prev.n)/prev.n,' %',null,1,0):'')+
     kpi('Ritmo',porHora,ritmoSub)+
     kpi('SNR mediana',medSnr==null?'—':medSnr.toFixed(1).replace('.',',')+' dB',
@@ -1823,11 +1832,12 @@ async function renderStats(forzar,silencioso){
     kpi('Batería',batU?(batU.bat_mv/1000).toFixed(2).replace('.',',')+' V':'—',batU?'última medida '+humanAgo(batU.at*1000):'del repetidor',batU&&batU.bat_mv<3800?'#ff6b6b':null)+
     kpi('Emisión',dutyU?dutyU.duty_cycle.toFixed(2).replace('.',',')+' %':'—','del tiempo · límite legal 10 %',dutyU?(dutyU.duty_cycle<=10?'#3fd67a':'#ff6b6b'):null);
   [...$('#statsKpis').children].forEach((k,i)=>{ k.dataset.g=KPI_G[i]||''; });
+  kpiAncha();
   pintarAlertas({muestras,hist,snr:snr.length,pctDebil});
   if(statsAnimaKpis){ statsAnimaKpis=false; contarKpis(); }
 
   if(muestras.length) sub.textContent='Medidas reales de cada paquete que oye tu nodo, no texto del chat.';
-  else if(!algunWio) sub.textContent='Ningún WIO encendido: las gráficas de radio se llenan en cuanto conectes uno.';
+  else if(!algunWio) sub.textContent='Ningún WIO conectado: las gráficas de radio se llenan en cuanto conectes uno.';
 
   // SNR
   const snrB=[{label:'<-10',n:0},{label:'-10…-5',n:0},{label:'-5…0',n:0},{label:'0…5',n:0},
@@ -2027,7 +2037,7 @@ function pintarMapaCalor(datos){
   const pie=$('#mapaCalorPie');
   if(pie){
     const dd=new Date(desde*1000);
-    pie.textContent='Pasa el ratón por una casilla para ver el detalle. Las rayadas son ratos sin datos'+
+    pie.textContent='Toca una casilla (o pasa el ratón) para ver el detalle. Las rayadas son ratos sin datos'+
       (desde>ahoraS-7*86400?' (el registro empieza el '+dd.getDate()+'/'+(dd.getMonth()+1)+').':'.');
   }
 }
@@ -2045,7 +2055,7 @@ function pintarTrafico(hist){
   }
   const totFl=b.reduce((a,x)=>a+x.fl,0), totDi=b.reduce((a,x)=>a+x.di,0), totDu=b.reduce((a,x)=>a+x.du,0);
   if(!(totFl+totDi)){ svgVacio(el,W,H,'Aún sin medidas del repetidor en las últimas 24 h'); if(extra) extra.textContent=''; return; }
-  if(extra) extra.innerHTML='<b>'+(totFl+totDi).toLocaleString()+'</b> recibidos · <b>'+Math.round(100*totFl/(totFl+totDi))+' %</b> por inundación · duplicados <b>'+Math.min(100,Math.round(100*totDu/(totFl+totDi)))+' %</b>';
+  if(extra) extra.innerHTML='<b>'+(totFl+totDi).toLocaleString('es-ES')+'</b> recibidos · <b>'+Math.round(100*totFl/(totFl+totDi))+' %</b> por inundación · duplicados <b>'+Math.min(100,Math.round(100*totDu/(totFl+totDi)))+' %</b>';
   const L=36,R=34,T=26,B=26, bw=(W-L-R)/24;
   const max=Math.max(1,...b.map(x=>x.fl+x.di)), paso=Math.max(1,pasoBonito(max,4)), tope=Math.ceil(max/paso)*paso;
   const Y=v=>T+(H-T-B)*(1-v/tope), YP=p=>T+(H-T-B)*(1-p/100);
@@ -2246,6 +2256,11 @@ function statsIr(g,foco){
   });
   try{ localStorage.setItem('meshcore-stats-sub',g); }catch(e){}
 }
+// En el móvil las cifras van de dos en dos: si la última visible queda sola, ocupa la fila.
+function kpiAncha(){
+  const sub=$('#tab-stats').dataset.sub, v=[...$('#statsKpis').children].filter(k=>k.dataset.g.split(' ').includes(sub));
+  v.forEach((k,i)=>k.classList.toggle('ancha',v.length%2===1&&i===v.length-1));
+}
 function statsRedibuja(){
   for(const q of ['#statsKpis','#statsAlertas','#tab-stats .statsGrid']){
     const e=document.querySelector(q); if(e){ e.classList.remove('subIn'); void e.offsetWidth; e.classList.add('subIn'); }
@@ -2365,7 +2380,7 @@ function gestionSync(){
   gestionRepetidorEstado();
   // Sin ningún WIO no se puede abrir sesión: se dice antes de escribir la contraseña.
   const e=$('#g-sesion-estado'), hay=WIOS.some(i=>$('#devpanel-w'+i).classList.contains('online'));
-  if(!hay && (e.hidden||!e.textContent)){ e.hidden=false; e.className='gsub gestado'; e.dataset.previo='1'; e.textContent='Ahora no hay ningún WIO encendido: enciende uno para poder abrir la sesión.'; }
+  if(!hay && (e.hidden||!e.textContent)){ e.hidden=false; e.className='gsub gestado'; e.dataset.previo='1'; e.textContent=hayRelay?'Ahora no hay ningún WIO conectado: enciende uno para poder abrir la sesión.':'El PC del Bluetooth no está conectado: sin él no se puede hablar con el repetidor.'; }
   else if(hay && e.dataset.previo){ delete e.dataset.previo; e.hidden=true; e.textContent=''; }
 }
 function gestionDatos(){
@@ -2377,7 +2392,8 @@ function gestionDatos(){
   const todos=new Set(), conPos=new Set();
   WIOS.forEach(i=>{ const dt=loadNeighbors(i); ((dt&&dt.contacts)||[]).forEach(c=>{ const k=c.pubkey||c.name; todos.add(k); if(c.lat||c.lon) conPos.add(k); }); });
   $('#g-contactos-n').textContent=todos.size?todos.size+(todos.size===1?' contacto guardado':' contactos guardados')+' ('+conPos.size+' con posición)':'Aún no hay contactos guardados';
-  $('#g-csv').disabled=!todos.size;
+  $('#g-csv').disabled=$('#g-vecinos-borrar').disabled=!todos.size;
+  $('#g-chat-caduca').value=String(chatCaduca);
   const v=$('#g-version'); v.textContent='Versión '+PANEL_VERSION; v.className='gchip ok';
 }
 async function gestionAcceso(){
@@ -2391,6 +2407,7 @@ async function gestionAcceso(){
     const f=new Date(gSesion.caduca*1000).toLocaleString('es-ES',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
     t.innerHTML='Entraste como <b>'+esc(gSesion.user)+'</b> '+humanAgo(gSesion.abierta*1000)+'. La sesión caduca el '+esc(f)+'.';
     chip.className='gchip ok'; chip.textContent='● Activa';
+    $('#g-cookie-dias').textContent=Math.round((gSesion.caduca-gSesion.abierta)/86400)+' días';
   }else{
     t.textContent='No se pudo comprobar la sesión (puede que estés usando el panel sin pasar por el acceso).';
     chip.className='gchip off'; chip.textContent='Sin datos';
@@ -2419,6 +2436,26 @@ WIOS.forEach(i=>{ $('#g-w'+i+'-conectar').onclick=()=>$('#btn-w'+i+'-connect').c
 $('#g-chat-descargar').onclick=()=>abrirExportar(true);
 $('#g-chat-borrar').onclick=()=>abrirBorrado(true);
 $('#g-csv').onclick=()=>$('#btn-export-contacts').click();
+$('#g-vecinos-borrar').onclick=async()=>{
+  if(!await preguntar('¿Borrar los contactos guardados?','Nombres, claves y posiciones de los equipos que has oído, en este navegador y en la Raspberry. La agenda de tus WIO no se toca: los que sigan en ella vuelven a salir la próxima vez que uno se conecte.','Borrar contactos')) return;
+  const ts=Date.now(), r=await Promise.all(WIOS.map(i=>srv('/vecinos/'+i,'PUT',{ts,contacts:[]})));
+  if(r.some(x=>!x)){ $('#g-contactos-n').textContent='No se ha borrado: la Raspberry no contesta. Inténtalo otra vez.'; return; }
+  WIOS.forEach(i=>saveNeighbors(i,[],ts));
+  renderAllNeighbors(); rellenarDestinosEnlace(); gestionDatos();
+};
+$('#g-chat-caduca').onchange=async ev=>{
+  const sel=ev.target, dias=+sel.value, plazo=sel.selectedOptions[0].textContent.toLowerCase(), nota=$('#g-chat-caduca-d');
+  if(dias){
+    const c=await srv('/chat','GET'), n=c?c.log.filter(e=>e.at<Date.now()-dias*86400000).length:0;
+    if(!c||!await preguntar('¿Guardar los mensajes solo '+plazo+'?',(n?'Ahora mismo se '+(n===1?'borra 1 mensaje más antiguo':'borran '+n+' mensajes más antiguos'):'Ahora no hay ninguno tan antiguo')+'. Desde hoy la Raspberry irá borrando sola los que pasen de ese plazo, y no se pueden recuperar.','Guardar '+plazo)){
+      sel.value=String(chatCaduca); if(!c) nota.textContent='No se ha cambiado: la Raspberry no contesta.'; return;
+    }
+  }
+  const r=await srv('/chat/caducidad','POST',{dias});
+  if(!r){ sel.value=String(chatCaduca); nota.textContent='No se ha cambiado: la Raspberry no contesta.'; return; }
+  nota.textContent=dias?'Guardado: lo que pase de '+plazo+' se borra solo.':'Guardado: no se borra nada solo.';
+  await sincronizarChat(); gestionDatos();
+};
 $('#g-recargar').onclick=()=>location.reload();
 async function salir(todas){
   try{
@@ -2522,7 +2559,7 @@ function dibujarHistoricoRak(){
     d.setHours(24,0,0,0);
     const dias=span/86400, saltoDias=Math.max(1,Math.ceil(dias/Math.max(1,Math.floor((W-L-R)/80))));
     for(;d.getTime()/1000<t1;d.setDate(d.getDate()+saltoDias))
-      marcas.push([d.getTime()/1000,d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'numeric'})]);
+      marcas.push([d.getTime()/1000,d.toLocaleDateString('es-ES', {weekday:'short',day:'numeric',month:'numeric'})]);
   }else{
     d.setMinutes(0,0,0); d.setHours(Math.ceil((d.getHours()+1)/6)*6);
     for(;d.getTime()/1000<t1;d.setHours(d.getHours()+6))
@@ -2573,7 +2610,7 @@ function dibujarHistoricoRak(){
     for(let i=0;i<s.length;i++){ const dd=Math.abs(s[i].at-at); if(dd<best){ best=dd; k=i; } }
     if(at>ultima+1800){ capa.innerHTML=''; return; }
     const p=s[k], px=X(p.at);
-    const cuando=new Date(p.at*1000).toLocaleString([], {weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+    const cuando=new Date(p.at*1000).toLocaleString('es-ES', {weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
     const l1=cuando, l2=(p.bat_mv/1000).toFixed(2).replace('.',',')+' V · '+p.duty_cycle.toFixed(2).replace('.',',')+' % emisión';
     const bw=Math.max(l1.length,l2.length)*6.4+18, bx=Math.min(Math.max(px+10,L),W-R-bw), by=T+4;
     capa.innerHTML='<line x1="'+f(px)+'" x2="'+f(px)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#e8eef4" stroke-opacity=".35"/>'+
@@ -2583,9 +2620,27 @@ function dibujarHistoricoRak(){
       txt(bx+9,by+16,esc(l1),'start','#c8d2e0',' font-weight="700"')+txt(bx+9,by+31,esc(l2),'start',G_TXT);
   };
   zona.addEventListener('mousemove',mover);
+  zona.addEventListener('touchstart',mover,{passive:true});
   zona.addEventListener('touchmove',mover,{passive:true});
   zona.addEventListener('mouseleave',()=>{ capa.innerHTML=''; });
 }
+// Con el dedo no hay «pasar el ratón»: al tocar una barra o una casilla, su detalle (<title>) sale en una etiqueta.
+const toque=document.body.appendChild(document.createElement('div'));
+toque.id='toque'; toque.hidden=true; toque.setAttribute('role','status');
+let toqueT=null;
+document.addEventListener('click',e=>{
+  toque.hidden=true; clearTimeout(toqueT);
+  if(e.pointerType==='mouse'||!e.target.closest('#tab-stats svg')) return;
+  let n=e.target, t=null;
+  while(n&&n.tagName!=='svg'&&!(t=n.querySelector(':scope>title'))) n=n.parentElement;
+  if(!t) return;
+  toque.textContent=t.textContent; toque.hidden=false;
+  const w=toque.offsetWidth, r=n.getBoundingClientRect(), y=Math.max(r.top,e.clientY-30);
+  toque.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';
+  toque.style.top=Math.max(8,y-toque.offsetHeight-8)+'px';
+  toqueT=setTimeout(()=>{ toque.hidden=true; },4000);
+});
+addEventListener('scroll',()=>{ toque.hidden=true; },{passive:true});
 // Redibujar al cambiar el ancho: las graficas se hacen a tamaño real.
 let statsResizeT=null;
 window.addEventListener('resize',()=>{
@@ -2656,7 +2711,7 @@ async function rutaMensaje(d){
     h+='<p class="rutaT">Ruta del paquete que oyó tu nodo</p><p class="rutaCam">Origen → '+textoCamino(ancla)+' → <b>'+esc(window.wioApodo?window.wioApodo(ancla.idx):'WIO'+ancla.idx)+'</b></p>';
     h+='<p class="dim">Tipo: '+esc(TIPO_PAQ[ancla.pt]||ancla.pt)+' · '+(ancla.rt===1||ancla.rt===0?'por inundación':'ruta fija')+' · RSSI '+ancla.rssi+' dBm</p>';
     if(copias.length>1){
-      h+='<p class="rutaT">Se oyó '+copias.length+' veces, por rutas distintas</p><ul class="rutaLista">'+copias.map(m=>'<li>'+new Date(m.at*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+textoCamino(m)+' <span class="dim">· SNR '+m.snr+' dB</span></li>').join('')+'</ul>';
+      h+='<p class="rutaT">Se oyó '+copias.length+' veces, por rutas distintas</p><ul class="rutaLista">'+copias.map(m=>'<li>'+new Date(m.at*1000).toLocaleTimeString('es-ES', {hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+textoCamino(m)+' <span class="dim">· SNR '+m.snr+' dB</span></li>').join('')+'</ul>';
     }
     h+='<p class="dim">Cada salto es un hash de '+(ancla.hs||1)+(ancla.hs>1?' bytes':' byte')+': si dos repetidores lo comparten salen los dos nombres (o ¿hash?). Los nombres salen de los vecinos escaneados.</p>';
   }
@@ -2666,9 +2721,11 @@ async function rutaMensaje(d){
 // son los envíos que no llegaron a guardarse; lo borrado desde otro sitio no se vuelve a subir.
 let msgSeq=null;
 const claveMsg=e=>[e.at,e.kind,e.who,e.text].join('|');
+let chatCaduca=0;   // días que guarda los mensajes la Raspberry; 0 = siempre
 async function sincronizarChat(){
   const c=await srv('/chat','GET');
   if(!c||!Array.isArray(c.log)) return;
+  chatCaduca=c.caduca||0; $('#g-chat-caduca').value=String(chatCaduca);
   guardaLocal('meshcore-canales',c.canales||{});
   const sv=new Set(c.log.map(claveMsg)), loc=loadChatLog();
   const faltan=loc.filter(e=>e.cls==='out'&&(e.at||0)>(c.borrado||0)&&!sv.has(claveMsg(e)));
@@ -2714,7 +2771,7 @@ function marcarEntregado(ack,ms){
     let cambio=false;
     for(const i of WIOS){
       const sd=vv.vecinos[i], ld=loadNeighbors(i);
-      if(sd&&sd.contacts&&sd.contacts.length&&(!ld||(ld.ts||0)<sd.ts)){ saveNeighbors(i,sd.contacts,sd.ts); cambio=true; }
+      if(sd&&sd.contacts&&(!ld||(ld.ts||0)<sd.ts))   /* vacío y más nuevo = se borraron desde otro navegador */{ saveNeighbors(i,sd.contacts,sd.ts); cambio=true; }
       else if(ld&&ld.contacts&&ld.contacts.length&&(!sd||(sd.ts||0)<ld.ts)) srv('/vecinos/'+i,'PUT',{ts:ld.ts,contacts:ld.contacts});
     }
     if(cambio) renderAllNeighbors();
@@ -2733,7 +2790,7 @@ function refreshChatUI(){
   const mudo=convSel&&!contactoSel();   // alguien que ya no está en la agenda: se lee, no se contesta
   inp.disabled=!n||!!mudo;
   $('#chatSend').disabled=inp.disabled;
-  inp.placeholder=mudo?convSel+' ya no está en la agenda':!n?'Solo lectura: ningún WIO contesta':convSel?'Privado a '+convSel+'…':'Escribe en '+nombreConv(convActual())+'…';
+  inp.placeholder=mudo?convSel+' ya no está en la agenda':!n?(hayRelay?'Solo lectura: ningún WIO contesta':'Solo lectura: falta el PC'):convSel?'Privado a '+convSel+'…':'Escribe en '+nombreConv(convActual())+'…';
   const punto=$('#dot-chat');
   punto.classList.toggle('on',!!n);
   punto.setAttribute('role','img');
@@ -2772,7 +2829,7 @@ function pintarContactos(){
   for(const e of log) ultimo.set(convDe(e),e);
   unreadChat=Object.values(nuevos).reduce((a,b)=>a+b,0); updateChatBadge();
   const caja=$('#chatContacts'), busca=caja.classList.contains('buscando'), q=plano($('#ccBuscar').value.trim()), k=convActual();
-  const hora=at=>new Date(at).toDateString()===new Date().toDateString()?horaCorta(at):new Date(at).toLocaleDateString([], {day:'numeric',month:'short'});
+  const hora=at=>new Date(at).toDateString()===new Date().toDateString()?horaCorta(at):new Date(at).toLocaleDateString('es-ES', {day:'numeric',month:'short'});
   const item=(attrs,on,titulo,sub,at,n)=>'<button type="button" class="ccItem'+(on?' on':'')+'"'+(on?' aria-current="true"':'')+' '+attrs+'><span class="ccTop"><b>'+esc(titulo)+'</b>'+(at?'<i>'+esc(hora(at))+'</i>':'')+'</span>'+
     (sub||n?'<span class="ccSub"><span>'+esc(sub)+'</span>'+(n?'<em aria-label="'+n+' sin leer">'+(n>99?'99+':n)+'</em>':'')+'</span>':'')+'</button>';
   const conv=x=>{ const u=ultimo.get(x), p=x.startsWith('p:');
@@ -3068,7 +3125,7 @@ $('#chatSend').onclick=async()=>{
   $('#chatSend').disabled=true;
   try{
     if(chatBusca) buscarEnChat(false);
-    const meta=new Date().toLocaleTimeString()+' · enviado por '+(n.info?n.info.name:'nodo');
+    const meta=new Date().toLocaleTimeString('es-ES')+' · enviado por '+(n.info?n.info.name:'nodo');
     if(convSel){
       const c=contactoSel(), ack=await n.sendTxtMsg(c.pubkey.slice(0,12),txt);
       chatAdd('out',null,txt,meta+' · a '+c.name,true,null,'priv',null,ack?{ack}:null);
@@ -3089,7 +3146,7 @@ $('#chatInput').onkeydown=e=>{ if(e.key==='Enter') $('#chatSend').click(); };
 // Barra de estado del enlace: antes solo se veia entrando en cada tarjeta.
 // Ademas avisa si el puente se cae del todo (no solo si falla un comando
 // suelto) y recuerda exportar la clave si nunca se hizo o hace >30 dias.
-let statusBarLastRelay=null;
+let statusBarLastRelay=null, hayRelay=true;
 const BATERIA_BAJA=35;  // % (LiPo 1S: por debajo de ~3,6 V queda poco)
 let rakResumen='', rakResumenColor='', rakVivo=false;
 async function updateStatusBar(){
@@ -3101,9 +3158,9 @@ async function updateStatusBar(){
       relayEl.textContent='activo · desde '+humanAgo(s.relay_since*1000);
       relayEl.style.color='var(--acc)';
     }else{
-      relayEl.textContent='CAÍDO';
+      relayEl.textContent='No conectado: el PC está apagado, sin red o fuera de casa';
       relayEl.style.color='var(--err)';
-      if(statusBarLastRelay===true) chatAdd('sys',null,'El puente BLE se ha desconectado del todo (no solo un comando).','',false);
+      if(statusBarLastRelay===true) chatAdd('sys',null,'El PC del Bluetooth se ha desconectado: hasta que vuelva no entra ni sale nada.','',false);
     }
     statusBarLastRelay=s.relay;
     const wioDe=i=>(s.wios||[]).find(w=>w&&w.idx===i)||{};  // con un solo companion ya no van en orden
@@ -3118,6 +3175,7 @@ async function updateStatusBar(){
       const st=loadNodeState(idx)||{};
       const bateria = st.batt!=null && st.batt<BATERIA_BAJA ? '🔋 '+st.batt+' %' : '';
       let txt, color;
+      if(!s.relay) return {txt:'sin PC',color:'var(--warn)',bateria,motivo:SIN_PC};
       if(w.connected){ txt='conectado'; color='var(--acc)'; }
       else if(w.last_failure){ txt=/apagado o fuera/.test(motivoWio(w.last_failure))?'apagado o lejos':'no responde'; color='var(--warn)'; }
       else { txt = w.last_push_at ? 'visto '+humanAgo(w.last_push_at*1000) : 'desconectado'; color='var(--dim)'; }
@@ -3196,7 +3254,7 @@ async function pintarRakVivo(){
     $('#rl-duty').textContent= duty==null ? '—' : duty.toFixed(2).replace('.',',')+' %';
     $('#rl-duty').className='v '+(duty==null?'':(duty>10?'bad':duty>5?'mid':'ok'));
     $('#rl-noise').textContent=s.noise_floor+' dBm';
-    $('#rl-pkts').textContent=s.nb_recv.toLocaleString()+' / '+s.nb_sent.toLocaleString();
+    $('#rl-pkts').textContent=s.nb_recv.toLocaleString('es-ES')+' / '+s.nb_sent.toLocaleString('es-ES');
     $('#rl-when').textContent=humanAgo(s.at*1000);
     const vieja = Date.now()/1000 - s.at > 3600;
     const antes = window.rakEstado && window.rakEstado.vieja;
@@ -3221,6 +3279,7 @@ async function pintarRakVivo(){
   }catch(e){ $('#rl-note').textContent='No se pudo leer el histórico: '+e.message; }
 }
 // Bleak (Bluetooth del PC) da el fallo en inglés y con la dirección del aparato: se dice claro.
+const SIN_PC='el PC del Bluetooth no está en línea (apagado, sin red o fuera de casa)';
 function motivoWio(m){
   m=String(m||'');
   return /was not found/i.test(m)&&!/6e4000/i.test(m) ? 'apagado o fuera del alcance del PC' : m;
@@ -3230,7 +3289,7 @@ function motivoSinMedidas(err){
   err=String(err||'');
   if(/ningun WIO conectado/i.test(err)) return 'no hay ningún WIO encendido por el que preguntar al repetidor. Enciende uno y la Raspberry vuelve a medir sola.';
   if(/sin respuesta del repetidor/i.test(err)) return 'el repetidor no contesta por radio (¿fuera de alcance o apagado?).';
-  if(/relay/i.test(err)) return 'el puente de Windows no está conectado.';
+  if(/relay/i.test(err)) return SIN_PC+'.';
   return err ? 'último error: '+err : 'no hay ningún WIO encendido por el que preguntar al repetidor.';
 }
 function pintarSparkRak(ms,ultimaAt){
@@ -3274,7 +3333,7 @@ function pintarSparkRak(ms,ultimaAt){
   el.setAttribute('viewBox','0 0 '+W+' '+H); el.setAttribute('preserveAspectRatio','xMidYMid meet');
   el.innerHTML=g;
   const ultV=vs[vs.length-1], pct=Math.round(Math.max(0,Math.min(100,(ultV-3.3)/0.9*100)));
-  $('#rak-spark-rango').textContent='entre '+Math.min(...vs).toFixed(2).replace('.',',')+' y '+Math.max(...vs).toFixed(2).replace('.',',')+' V';
+  $('#rak-spark-rango').textContent='entre '+Math.min(...vs).toFixed(2).replace('.',',')+' y '+Math.max(...vs).toFixed(2).replace('.',',')+'\u00a0V';
   $('#rak-spark-wrap .rakSparkHead span').innerHTML='Batería <b>'+ultV.toFixed(2).replace('.',',')+' V · '+pct+' %</b> · '+(vieja?'hasta la última medida':'últimas '+ventana+' h'+(ventana<48?' (desde que empezó a medir)':''));
   // Al pasar el ratón (o tocar) enseña el valor de la medida más cercana y a qué hora fue.
   const tip=$('#rak-tip'), cruz=$('#rkCruz'), punto=$('#rkPunto');
@@ -3307,7 +3366,9 @@ function updateListening(){
   const note=$('#chatNote'); note.classList.toggle('mal',!ns.length);
   if(!ns.length){
     const mudo=WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
-    note.textContent = mudo
+    note.textContent = !hayRelay
+      ? 'No se puede enviar: '+SIN_PC+'. Lo que oigan los WIO mientras tanto se lee cuando vuelva.'
+      : mudo
       ? 'WIO'+mudo+' está enlazado pero no contesta. Apágalo y enciéndelo; si tienes la app MeshCore del móvil conectada a él, ciérrala.'
       : 'Ningún WIO contesta ahora mismo. El PC lo sigue buscando solo; si está encendido y no vuelve en unos minutos, apágalo y enciéndelo.';
     return;

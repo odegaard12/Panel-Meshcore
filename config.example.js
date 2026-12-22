@@ -10,7 +10,8 @@ window.PANEL_CONFIG = {
   zonaInicial: '',                              // filtro de vecinos al abrir: '' = toda la red, o 'gal', 'ast', 'cat', 'and'… (ver ZONAS en panel-principal.js)
 
   // Tu repetidor (el nombre debe coincidir con el que anuncia por radio).
-  repetidor: { nombre: 'MI-REPETIDOR', lat: 40.4168, lon: -3.7038,
+  // antenaDbi y perdidaDb (cable): ganancia real de tu antena, para «Comprobar que es legal».
+  repetidor: { nombre: 'MI-REPETIDOR', antenaDbi: 6.5, perdidaDb: 0, lat: 40.4168, lon: -3.7038,
                antena: 'Omni 868 MHz · 6 dBi', banda: 'EU868' },
 
   // Tus dos companion. "sitio" es solo el punto de partida en el mapa:

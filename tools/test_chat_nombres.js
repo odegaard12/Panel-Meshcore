@@ -42,3 +42,7 @@ assert(csv[1].includes('"Pepe";"hola; ""qué"" tal";"2";"-2,5"'), csv[1]);
 assert(csv[2].includes('"\'=HYPERLINK('), 'una fórmula que manda alguien por radio no debe ejecutarse en Excel: ' + csv[2]);
 assert(csv[3].endsWith('"1,2"'), csv[3]);
 console.log('OK conversaciones, sin leer y exportación');
+
+// Sin idioma fijo, la hora sale como la tenga el equipo («01:05 PM») en un panel en español.
+for (const js of ['panel-principal.js', 'meshcore-ble-gateway.js'])
+  assert.deepStrictEqual(fs.readFileSync(__dirname + '/../bridge/' + js, 'utf8').match(/toLocale(Date|Time)?String\((?!'es-ES')[^)]*\)/g), null, js);

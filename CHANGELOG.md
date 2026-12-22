@@ -3,6 +3,32 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.49.0] - 2026-12-23
+
+### Añadido
+- **[Demostración](https://odegaard12.github.io/Panel-Meshcore/)** del panel completo con una red inventada, sin servidor ni radio (`demo/`).
+- **Privacidad y cookies** (Gestión → Datos y pantalla de entrada): qué se guarda, dónde, hasta cuándo y qué sale de tu red.
+- **Cuánto se guardan los mensajes:** siempre (como hasta ahora) o 1, 3, 6 o 12 meses. Antes de activarlo dice cuántos borraría.
+- **Borrar los contactos guardados**, con sus posiciones, del navegador y de la Raspberry.
+- En el móvil, tocar una barra o una casilla de Analítica enseña su detalle; antes solo salía con ratón.
+- `config.js`: `repetidor.antenaDbi` y `perdidaDb`. «Comprobar que es legal» daba por hecha una antena de 6,5 dBi.
+
+### Corregido
+- **El fondo «Calles» del mapa salía bloqueado:** OpenStreetMap rechaza las peticiones sin remitente y la cabecera de seguridad del panel lo quitaba.
+- Con el PC del Bluetooth apagado o fuera de casa, el panel y el chat lo dicen; antes culpaban al WIO.
+- Créditos de los mapas completos y con enlace, también en el móvil, donde quedaban tapados.
+- El iPhone ya no amplía la página al tocar un campo.
+- Las cifras de las gráficas no quedan tachadas por la línea del umbral, y la última tarjeta no se queda a media fila.
+- Batería, frecuencia y radio con coma decimal y el mismo formato en todas partes; los cuatro WIO se describen igual.
+- Gestión decía que los contactos solo estaban en el navegador: también hay copia en la Raspberry.
+- Lo que alguien teclea como usuario y no existe ya no va tampoco al registro del sistema (a veces es la contraseña).
+- Las alturas del terreno se piden con 4 decimales (unos 10 m), sin mandar el punto exacto.
+
+## [1.48.1] - 2026-12-22
+
+### Corregido
+- Horas, fechas y cifras salen siempre en formato español. En un equipo en inglés, el chat y lo exportado mezclaban «01:05 PM» con el resto en español.
+
 ## [1.48.0] - 2026-12-22
 
 ### Añadido

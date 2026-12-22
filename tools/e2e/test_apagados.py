@@ -50,7 +50,7 @@ with sync_playwright() as p:
         for malo in ('was not found', 'AA:BB:CC:DD:EE:01', 'al conectar', 'Copia de la clave'):
             exige(malo not in t, '%d: en Gestión sale %r' % (ancho, malo))
         pg.evaluate("gestionIr('repetidor')")
-        exige('no hay ningún WIO encendido' in pg.inner_text('#g-sesion-estado'), '%d: no avisa de que no se puede abrir sesión' % ancho)
+        exige('no hay ningún WIO conectado' in pg.inner_text('#g-sesion-estado'), '%d: no avisa de que no se puede abrir sesión' % ancho)
         pg.evaluate("gestionIr('acceso')")
         pg.wait_for_timeout(500)
         exige('Intento fallido' in pg.inner_text('#g-accesos') and '198.51.100.7' in pg.inner_text('#g-accesos'), '%d: faltan los últimos accesos' % ancho)
@@ -60,6 +60,16 @@ with sync_playwright() as p:
             pg.wait_for_timeout(300)
             y = pg.evaluate("[document.querySelector('#tab-%s .statsTitle').getBoundingClientRect().top, document.querySelector('nav.tabs').getBoundingClientRect().bottom]" % tab)
             exige(y[0] >= y[1], '%d: el título de %s queda a la altura del menú %s' % (ancho, tab, y))
+        # Sin el PC del Bluetooth la culpa no es del WIO.
+        S.ESTADO['relay'] = False
+        pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
+        for _ in range(60):
+            if 'el PC del Bluetooth' in pg.inner_text('#devpanel-w1'):
+                break
+            pg.wait_for_timeout(250)
+        exige('el PC del Bluetooth' in pg.inner_text('#devpanel-w1'), '%d: no dice que falta el PC' % ancho)
+        exige('No se puede enviar: el PC' in pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent"), '%d: el chat no dice que falta el PC' % ancho)
+        S.ESTADO['relay'] = True
         exige(not errores, '%d: errores de JavaScript %s' % (ancho, errores))
         pg.close()
     b.close()
