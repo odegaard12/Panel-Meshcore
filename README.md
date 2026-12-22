@@ -59,7 +59,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
 - El **relay** corre en un PC con Bluetooth cerca de los companion y es su único dueño.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.46.8** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.47.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -156,6 +156,9 @@ nginx solo deja pasar la IP de tu PC (`MESHCORE_RELAY_IP=<IP-de-tu-PC>` al
 ejecutar `deploy/install.sh` o `deploy/apply-nginx.sh`). **Si cambias de PC**,
 vuelve a aplicar nginx con la IP nueva (varias separadas por comas). Fija esa IP
 en el router (reserva DHCP) para que no cambie.
+
+Si publicas el panel por un túnel de Cloudflare, añade `MESHCORE_PROXY_IP=<IP-desde-la-que-llega-cloudflared>`
+al aplicar nginx: así el freno a intentos y «Últimas entradas» ven la IP real de cada visitante.
 
 Temperatura de la caja (opcional, con Home Assistant): `MESHCORE_HA_URL`,
 `MESHCORE_HA_TOKEN`, `MESHCORE_HA_CAJA=sensor.tu_sensor` y, si el repetidor se

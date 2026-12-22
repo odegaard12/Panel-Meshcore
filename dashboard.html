@@ -247,8 +247,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 @media (max-width:700px){.rakAyuda dl{grid-template-columns:1fr}.rakAyuda dd{margin-bottom:6px}}
 /* --- Red y notas: mismo patron a pagina completa que Mapa/Chat --- */
 .redWrap{display:flex;width:100vw;margin:-28px calc(50% - 50vw) -28px;min-height:calc(100vh - 90px)}
-.redSidebar{width:230px;flex-shrink:0;background:#0c1119;border-right:1px solid var(--brd);padding:14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;align-self:flex-start;max-height:100dvh;overflow-y:auto}
-.redSidebar .red-nav{text-align:left}
 .redContent{flex:1;min-width:0;padding:20px 24px;overflow-y:auto}
 .sidebarLabel{font-size:9.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.05em;margin-top:10px}
 .sidebarLabel:first-child{margin-top:0}
@@ -343,7 +341,7 @@ select{padding:9px 10px;font-size:12px}
   nav.tabs button{flex:1;white-space:nowrap;padding:7px 10px;font-size:12px}
   .wrap,.equiposWrap,#tab-stats{padding-left:14px;padding-right:14px}
   .mapWrap,.redWrap{flex-direction:column}
-  .mapSidebar,.redSidebar{width:100%;max-height:none;position:static;border-right:none;border-bottom:1px solid var(--brd)}
+  .mapSidebar{width:100%;max-height:none;position:static;border-right:none;border-bottom:1px solid var(--brd)}
   .statsGrid{grid-template-columns:1fr}
   .msg{max-width:88%}
   .msg.in{max-width:calc(100% - 50px)}
@@ -575,7 +573,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .alcanceReg .n{font-family:var(--sans);font-weight:650;letter-spacing:-.02em}
 
 /* Red */
-.redSidebar{background:var(--bg2)}
 
 /* Sobrio: sin cuadros de icono, sin franjas laterales, sin sombras flotantes */
 .icon,.statIcon,h1::before,.devTabIcon,.devPhoto{display:none!important}
@@ -655,7 +652,6 @@ p,.statsNote{max-width:75ch}
 .eqTag::before{display:none}
 #eqMap .leaflet-control-attribution{background:rgba(13,17,22,.8);color:#6d7a88}
 #eqMap .leaflet-control-attribution a{color:#8592a0}
-.red-nav::after{display:none!important}
 /* Sin barra superior: marca y pestañas en una sola pastilla centrada que flota */
 header{position:fixed!important;top:12px!important;left:50%!important;transform:translateX(-50%);z-index:1200!important;
   display:flex!important;align-items:center!important;gap:6px!important;padding:4px 4px 4px 18px!important;min-height:0!important;
@@ -667,6 +663,9 @@ header nav.tabs{background:transparent!important;margin:0!important;padding:0!im
 header nav.top a{border-radius:999px!important;padding:8px 14px!important;color:var(--dim)!important;text-decoration:none}
 .wrap{padding-top:28px}
 #tab-stats.on,#tab-red.on{padding-top:64px}
+#tab-red .redContent{max-width:1000px;margin:0 auto}
+@media (min-width:861px){#tab-gestion.on{padding-top:36px}}
+body:has(#tab-equipos.on)>footer,body:has(#tab-chat.on)>footer{display:none}
 #tab-equipos.on,#tab-chat.on{height:100dvh!important}
 /* Mapa y chat ocupan la pantalla entera: la página no se desliza (antes medía 96 px más y el mapa se quedaba a medias). */
 html:has(#tab-equipos.on),html:has(#tab-chat.on){overflow:hidden;overscroll-behavior:none}
@@ -756,7 +755,6 @@ dialog[open]{animation:dlgIn .18s ease both}
 dialog[open]::backdrop{animation:fundido .18s ease both}
 @keyframes dlgIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .redHead{margin:0 0 18px}
-@media (min-width:861px){.redSidebar .sidebarLabel:first-child{display:none}}
 #tab-equipos .devTab{border-radius:var(--r1)}
 @media (max-width:360px){.statsTabs button{padding:0 10px;font-size:12.5px}}
 @media (prefers-reduced-motion:reduce){.msg.nuevo,dialog[open],dialog[open]::backdrop{animation:none!important}dialog,dialog::backdrop{transition:none!important}}
@@ -925,11 +923,7 @@ body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
   .devTab[data-dev="mapa"] .devTabName{font-size:0}
   .devTab[data-dev="mapa"] .devTabName::after{content:'Mapa';font-size:13px}
   .redWrap{flex-direction:column;width:auto!important;margin:-28px -14px -28px!important}
-  .redSidebar{position:static!important;width:auto!important;max-width:100vw;min-width:0;box-sizing:border-box;flex-direction:row!important;flex-wrap:nowrap;overflow-x:auto;gap:6px!important;padding:8px 12px!important;max-height:none!important;scrollbar-width:none}
-  .redSidebar .sidebarLabel{display:none}
-  .redSidebar .red-nav{flex:0 0 auto;width:auto!important;border-radius:999px!important;padding:8px 14px!important;background:var(--raise)!important}
 }
-#btn-w1-export,#btn-w2-export,#btn-w3-export,#btn-w4-export{display:none!important}  /* exportar la clave está desactivado por defecto (1.4.1) */
 body.sin-w2 .devTab[data-dev="w2"],body.sin-w2 #devpanel-w2,body.sin-w2 .fila-w2,body.sin-w2 #chatNode option[value="2"],body.sin-w2 #chatViaFilter option[value="2"]{display:none!important}
 body.sin-w3 .devTab[data-dev="w3"],body.sin-w3 #devpanel-w3,body.sin-w3 .fila-w3{display:none!important}
 body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4{display:none!important}
@@ -959,7 +953,6 @@ body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4
   #map .leaflet-top.leaflet-left{left:304px;top:62px}
   #map .leaflet-top.leaflet-right{top:62px}
   #map .leaflet-bottom.leaflet-left{left:304px}
-  .redSidebar{position:sticky!important;top:72px!important;margin:72px 0 16px 16px;border-radius:16px;border:none!important;max-height:calc(100dvh - 88px)}
 }
 .eqAviso{background:#2a2210!important;color:#f2b23a!important;font-weight:600}
 /* Cabecera del diseño nuevo: pestañas en pastillas, la activa resaltada */
@@ -1167,10 +1160,10 @@ footer{color:var(--dim2)}
                       Pregunta al repetidor sus contadores por LoRa a través de un WIO. El duty cycle es el % de tiempo emitiendo:
                       la comunidad exige mantenerlo bajo (límite legal habitual 10%).
                     </div>
-                  </details>
-                  <a class="gvinculo" href="#gestion" data-ir="gestion">Cambiar el repetidor, abrir una sesión o comprobar que es legal <span>Gestión →</span></a>
                   <div class="k" style="margin:14px 0 0">Respuestas del repetidor</div>
                   <pre class="loglet" id="rak-log">Aquí salen las respuestas al leer o cambiar el repetidor.</pre>
+                  </details>
+                  <a class="gvinculo" href="#gestion" data-ir="gestion">Cambiar el repetidor, abrir una sesión o comprobar que es legal <span>Gestión →</span></a>
       
           </div>
         </div>
@@ -1362,36 +1355,14 @@ footer{color:var(--dim2)}
 
   <section class="tabview" id="tab-red">
   <div class="redWrap">
-    <div class="redSidebar">
-      <div class="sidebarLabel">Red y notas</div>
-      <button class="layer-toggle red-nav" data-target="red-top">Resumen</button>
-      <button class="layer-toggle red-nav" data-target="red-wiki">Cómo funciona MeshCore</button>
-      <button class="layer-toggle red-nav" data-target="red-notas" id="nav-red-notas" hidden>Mis notas</button>
-      <button class="layer-toggle red-nav" data-target="red-normas">Normas</button>
-      <button class="layer-toggle red-nav" data-target="red-herramientas">Herramientas</button>
-    </div>
     <div class="redContent">
     <div class="statsHead redHead">
       <div>
         <div class="statsTitle">Red y notas</div>
-        <div class="statsSub">Contexto, normas y recursos de la comunidad.</div>
+        <div class="statsSub">Cómo funciona la red, normas de la comunidad y enlaces útiles. El estado en vivo está en el Panel.</div>
       </div>
     </div>
     <div class="grid">
-
-    <div class="card rescard" id="red-top" style="grid-column:1/-1">
-      <div class="cardhead">
-        <div class="icon">📻</div>
-        <div>
-          <div class="cardtitle">Red y comunidad</div>
-          <div class="cardsub">contexto, tareas pendientes y recursos — no controla nada, es documentación</div>
-        </div>
-      </div>
-      <div class="lead">
-        No es estado de red en vivo (eso está en el Panel): son notas técnicas y recursos.
-        Primero cómo funciona MeshCore, luego normas y herramientas de la comunidad.
-      </div>
-    </div>
 
     <div class="card rescard" id="red-wiki" style="grid-column:1/-1">
       <div class="cardhead">
@@ -1834,7 +1805,7 @@ footer{color:var(--dim2)}
       </div>
 
       <!-- ===== Equipos ===== -->
-      <div class="card statcard" data-g="equipos" aria-labelledby="g-t-disp">
+      <div class="card statcard" data-g="equipos" data-ancho="2" style="order:1" aria-labelledby="g-t-disp">
         <div class="gtit"><span class="n" id="g-t-disp">Dispositivos</span><span class="gchip off" id="g-disp-chip">hasta 4</span></div>
         <p class="gsub">Los equipos MeshCore que el PC busca por Bluetooth. Cada uno tiene su pestaña, su sitio en el mapa y su color. Se guardan en la Raspberry y valen para todos tus navegadores.</p>
         <div id="disp-lista"></div>
@@ -1860,7 +1831,6 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w1-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w1-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w1-place">Colocar en mapa</button></div>
-        <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w1-export" data-wio-clave="1">Exportar clave</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w1-aj"><summary class="t" id="g-w1-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj1-modelo"></div>
           <div class="gform">
@@ -1889,7 +1859,6 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w2-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w2-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w2-place">Colocar en mapa</button></div>
-        <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w2-export" data-wio-clave="2">Exportar clave</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w2-aj"><summary class="t" id="g-w2-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj2-modelo"></div>
           <div class="gform">
@@ -1917,7 +1886,6 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w3-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w3-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w3-place">Colocar en mapa</button></div>
-        <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w3-export" data-wio-clave="3">Exportar clave</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w3-aj"><summary class="t" id="g-w3-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj3-modelo"></div>
           <div class="gform">
@@ -1945,7 +1913,6 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w4-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w4-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w4-place">Colocar en mapa</button></div>
-        <div class="gfilak"><div><div class="t">Copia de la clave</div><div class="d">Guarda la clave privada del WIO para poder recuperarlo si se estropea. Guárdala en un sitio seguro.</div></div><button id="btn-w4-export" data-wio-clave="4">Exportar clave</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w4-aj"><summary class="t" id="g-w4-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj4-modelo"></div>
           <div class="gform">
@@ -1965,7 +1932,7 @@ footer{color:var(--dim2)}
         </details></div></div>
       </div>
 
-      <div class="card statcard" data-g="equipos" data-ancho="2" aria-labelledby="g-t-relay">
+      <div class="card statcard" data-g="equipos" data-ancho="2" style="order:2" aria-labelledby="g-t-relay">
         <div class="gtit"><span class="n" id="g-t-relay">Relay del PC</span><span class="gchip off" id="g-relay-chip" role="status">—</span></div>
         <p class="gsub">El PC con Bluetooth que habla con tus WIO y los enlaza con la Raspberry.</p>
         <div class="gfilak"><div><div class="t">Enlace con la Raspberry</div><div class="d" id="g-relay-txt">—</div></div></div>
@@ -1977,6 +1944,13 @@ footer{color:var(--dim2)}
         <div class="gtit"><span class="n" id="g-t-ses">Tu sesión</span><span class="gchip off" id="g-ses-chip" role="status">—</span></div>
         <p class="gsub" id="g-sesion-txt">Comprobando la sesión…</p>
         <div class="gfilak"><div><div class="t">Cerrar sesión</div><div class="d">En este navegador. Tendrás que volver a poner la contraseña.</div></div><button id="g-logout">Cerrar sesión</button></div>
+        <div class="gfilak"><div><div class="t">Cerrar todas las sesiones</div><div class="d">Echa a todos los navegadores a la vez, también a este. Para un móvil perdido o un PC que no es tuyo.</div></div><button class="peligro" id="g-logout-todas">Cerrar todas…</button></div>
+      </div>
+
+      <div class="card statcard" data-g="acceso" aria-labelledby="g-t-acc">
+        <div class="gtit"><span class="n" id="g-t-acc">Últimas entradas</span></div>
+        <p class="gsub">Quién ha entrado o lo ha intentado. Si ves algo que no eres tú, cierra todas las sesiones y cambia la contraseña.</p>
+        <div id="g-accesos"></div>
       </div>
 
       <div class="card statcard" data-g="acceso" id="g-terminal-card" aria-labelledby="g-t-term" hidden>

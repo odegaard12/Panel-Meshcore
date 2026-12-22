@@ -14,7 +14,7 @@ if (!m) { console.error('no encuentro activeChatNode'); process.exit(1); }
 const nodo = on => ({ device: { gatt: { connected: on } }, _hydrated: on });
 const prueba = (w1, w2, ult) => {
   const wNodes = [null, nodo(w1), nodo(w2)], window = { _chatUltimoWio: ult };
-  const n = new Function('wNodes', 'window', m[0] + ';return activeChatNode()')(wNodes, window);
+  const n = new Function('wNodes', 'window', 'const WIOS=[1,2];' + m[0] + ';return activeChatNode()')(wNodes, window);
   return n ? wNodes.indexOf(n) : 0;
 };
 const casos = [[true, true, 1, 1], [true, true, 2, 2], [true, true, undefined, 2], [true, false, 2, 1],

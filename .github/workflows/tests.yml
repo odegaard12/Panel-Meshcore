@@ -49,3 +49,4 @@ jobs:
       - run: python tools/e2e/test_iphone.py
       - run: python tools/e2e/test_zonas.py
       - run: python tools/e2e/test_chat_raro.py
+      - run: python tools/e2e/test_apagados.py

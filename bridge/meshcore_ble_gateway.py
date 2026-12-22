@@ -100,7 +100,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.46.8'
+PANEL_VERSION = '1.47.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -243,6 +243,13 @@ async def cuerpo(req) -> dict:
     if not isinstance(body, dict):
         raise web.HTTPBadRequest(text='el cuerpo tiene que ser un objeto JSON')
     return body
+
+
+def lista(body: dict, clave: str) -> list:
+    v = body.get(clave) or []
+    if not isinstance(v, list):
+        raise web.HTTPBadRequest(text=f'{clave} tiene que ser una lista')
+    return v
 
 
 def trama(texto) -> bytes:
@@ -512,6 +519,7 @@ class Monitor:
             self.target = new
             with contextlib.suppress(Exception):
                 self.target_file.write_text(json.dumps(new))
+                _privado(self.target_file)
 
     def append(self, sample: dict):
         line = json.dumps(sample, separators=(',', ':'))
@@ -645,6 +653,7 @@ class Avisos:
         if ahora_mal != self.activos:
             with contextlib.suppress(Exception):
                 self.estado.write_text(json.dumps(ahora_mal))
+                _privado(self.estado)
         self.activos = ahora_mal
 
     async def _enviar(self, texto: str, etiqueta: str):
@@ -747,6 +756,8 @@ async def wio_login(req):
     except ValueError as exc:
         raise web.HTTPBadRequest(text=str(exc))
     password = str(body.get('password', ''))
+    if len(password.encode('utf-8')) > 15:   # tope del firmware: más largo se recortaría sin avisar
+        raise web.HTTPBadRequest(text='la contraseña del repetidor tiene como mucho 15 caracteres')
     frame = bytes([26]) + dst + password.encode('utf-8')
     try:
         out = await g.command(idx, frame)
@@ -828,7 +839,7 @@ async def elevation(req):
             async with sess.get(url, timeout=aiohttp.ClientTimeout(total=20)) as resp:
                 data = await resp.json()
     except Exception as exc:
-        raise web.HTTPBadGateway(text=f'servicio de altitudes no disponible: {exc}')
+        raise web.HTTPBadGateway(text='el servicio de altitudes no responde; prueba en un rato')
     return web.json_response(data)
 
 
@@ -931,7 +942,7 @@ async def chat_post(req):
     """Anade mensajes nuevos sin duplicar los que ya estan."""
     await guard(req)
     body = await cuerpo(req)
-    nuevos = [m for m in (_msg_limpio(e) for e in (body.get('entries') or [])[:CHAT_MAX]) if m]
+    nuevos = [m for m in (_msg_limpio(e) for e in lista(body, 'entries')[:CHAT_MAX]) if m]
     log = _leer_json(CHAT_FILE, [])
     vistos = {_clave_msg(m) for m in log}
     for m in nuevos:
@@ -947,7 +958,7 @@ async def chat_put(req):
     """Sustituye el chat entero (cuando el usuario borra mensajes)."""
     await guard(req)
     body = await cuerpo(req)
-    log = [m for m in (_msg_limpio(e) for e in (body.get('log') or [])[:CHAT_MAX]) if m]
+    log = [m for m in (_msg_limpio(e) for e in lista(body, 'log')[:CHAT_MAX]) if m]
     log.sort(key=lambda m: m['at'])
     _escribir_json(CHAT_FILE, log)
     return web.json_response({'ok': True, 'n': len(log)})
@@ -975,7 +986,7 @@ async def vecinos_put(req):
     await guard(req)
     idx = int(req.match_info['idx'])
     body = await cuerpo(req)
-    contactos = [c for c in (_contacto_limpio(c) for c in (body.get('contacts') or [])[:VEC_MAX]) if c]
+    contactos = [c for c in (_contacto_limpio(c) for c in lista(body, 'contacts')[:VEC_MAX]) if c]
     ts = body.get('ts')
     datos = _leer_json(VEC_FILE, {})
     datos[str(idx)] = {'ts': int(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) else int(time.time() * 1000),
@@ -1381,6 +1392,7 @@ async def auth_login(req):
     # openssl/htpasswd tardan: en un hilo para no parar el bucle (y el relay).
     async with _verificando():
         ok = await asyncio.to_thread(auth_mod.check_password, user, str(body.get('password', ''))[:64], ip)
+    auth_mod.anotar_acceso(user, ip, ok)
     if not ok:
         print(f'auth: intento fallido usuario={user[:64]!r} ip={ip}', flush=True)
         return web.json_response({'error': 'Usuario o contrasena incorrectos.'}, status=401)
@@ -1410,7 +1422,13 @@ async def auth_verify(req):
 
 async def auth_logout(req):
     # La cookie robada dejaba de valer solo a los 7 días: ahora queda anulada al salir.
-    auth_mod.revoke(req.cookies.get(auth_mod.COOKIE_NAME))
+    cookie = req.cookies.get(auth_mod.COOKIE_NAME)
+    if req.query.get('todas') == '1':
+        # «Cerrar todas las sesiones»: solo quien tiene una sesión válida puede echar a las demás.
+        if not auth_mod.read_session(cookie):
+            raise web.HTTPUnauthorized(text='sesión requerida')
+        auth_mod.cerrar_todas()
+    auth_mod.revoke(cookie)
     resp = web.json_response({'ok': True})
     resp.del_cookie(auth_mod.COOKIE_NAME, path='/')
     return resp
@@ -1420,7 +1438,7 @@ async def auth_whoami(req):
     info = auth_mod.session_info(req.cookies.get(auth_mod.COOKIE_NAME))
     if not info:
         return web.json_response({'ok': False, 'user': None})
-    return web.json_response({'ok': True, **info})
+    return web.json_response({'ok': True, **info, 'accesos': auth_mod.accesos()[-10:][::-1]})
 
 
 async def rxlog_horas(req):

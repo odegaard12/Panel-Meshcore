@@ -115,7 +115,9 @@ class Manejador(http.server.BaseHTTPRequestHandler):
         if ruta == '/api/ble/caja':
             return self._json({'ok': True, 'temp': '23.4', 'usb': 'on'})
         if ruta == '/api/auth/whoami':
-            return self._json({'ok': True, 'user': 'ejemplo', 'abierta': int(ahora) - 3600, 'caduca': int(ahora) + 6 * 86400})
+            return self._json({'ok': True, 'user': 'ejemplo', 'abierta': int(ahora) - 3600, 'caduca': int(ahora) + 6 * 86400,
+                               'accesos': [{'at': int(ahora) - 3600, 'user': 'ejemplo', 'ip': '192.0.2.10', 'ok': True},
+                                           {'at': int(ahora) - 90000, 'user': '(usuario desconocido)', 'ip': '198.51.100.7', 'ok': False}]})
         if ruta.startswith('/api/'):
             return self._json({'error': 'ejemplo: no disponible'}, 503)
         return self._enviar(b'no encontrado', 'text/plain', 404)
@@ -124,9 +126,14 @@ class Manejador(http.server.BaseHTTPRequestHandler):
         self._json({'error': 'ejemplo: solo lectura'}, 503)
 
 
+class Servidor(http.server.ThreadingHTTPServer):
+    # Con la cola de serie (5), una página que pide 10 ficheros a la vez perdía alguno con el PC cargado.
+    request_queue_size = 128
+
+
 def crear_servidor(puerto=0):
     """Devuelve (servidor, puerto). Con puerto 0 elige uno libre."""
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', puerto), Manejador)
+    srv = Servidor(('127.0.0.1', puerto), Manejador)
     return srv, srv.server_address[1]
 
 

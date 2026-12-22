@@ -1,0 +1,68 @@
+"""Con todos los WIO apagados el panel se entiende: sin inglés, sin direcciones Bluetooth, sin filas vacías."""
+import os
+import sys
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import servidor_ejemplo as S  # noqa: E402
+
+for w in S.ESTADO['wios']:
+    w['error'] = w['last_failure'] = 'Device with address AA:BB:CC:DD:EE:0%d was not found.' % w['idx']
+srv, puerto = S.crear_servidor(0)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+DATOS = (AQUI / 'datos_ejemplo.js').read_text(encoding='utf-8')
+fallos = []
+
+
+def exige(ok, msg):
+    if not ok:
+        fallos.append(msg)
+        print('FALLO', msg)
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch(channel=os.environ.get('E2E_CANAL') or None)
+    for ancho, alto in ((1440, 900), (390, 844)):
+        pg = b.new_page(viewport={'width': ancho, 'height': alto})
+        errores = []
+        pg.on('pageerror', lambda e: errores.append(str(e)))
+        pg.add_init_script(DATOS)
+        for intento in range(3):
+            try:
+                pg.goto('http://127.0.0.1:%d/' % puerto, wait_until='domcontentloaded', timeout=20000)
+                break
+            except Exception:
+                if intento == 2:
+                    raise
+        pg.locator('#status-w1', has_text='apagado').wait_for(state='attached', timeout=20000)
+        pg.wait_for_timeout(2500)
+        pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
+        t = pg.inner_text('#devpanel-w1')
+        exige('apagado o fuera del alcance' in t, '%d: el WIO no dice por qué no conecta: %r' % (ancho, t))
+        exige(not pg.is_visible('#devpanel-w1 .metrics'), '%d: tabla del WIO llena de rayas' % ancho)
+        pg.evaluate("showTab('gestion'); gestionIr('equipos')")
+        pg.wait_for_timeout(1800)
+        t = pg.inner_text('#tab-gestion')
+        for malo in ('was not found', 'AA:BB:CC:DD:EE:01', 'al conectar', 'Copia de la clave'):
+            exige(malo not in t, '%d: en Gestión sale %r' % (ancho, malo))
+        pg.evaluate("gestionIr('repetidor')")
+        exige('no hay ningún WIO encendido' in pg.inner_text('#g-sesion-estado'), '%d: no avisa de que no se puede abrir sesión' % ancho)
+        pg.evaluate("gestionIr('acceso')")
+        pg.wait_for_timeout(500)
+        exige('Intento fallido' in pg.inner_text('#g-accesos') and '198.51.100.7' in pg.inner_text('#g-accesos'), '%d: faltan los últimos accesos' % ancho)
+        # El título de cada sección no queda debajo del menú.
+        for tab in ('gestion', 'stats', 'red'):
+            pg.evaluate("showTab('%s')" % tab)
+            pg.wait_for_timeout(300)
+            y = pg.evaluate("[document.querySelector('#tab-%s .statsTitle').getBoundingClientRect().top, document.querySelector('nav.tabs').getBoundingClientRect().bottom]" % tab)
+            exige(y[0] >= y[1], '%d: el título de %s queda a la altura del menú %s' % (ancho, tab, y))
+        exige(not errores, '%d: errores de JavaScript %s' % (ancho, errores))
+        pg.close()
+    b.close()
+if fallos:
+    sys.exit(1)
+print('OK con los WIO apagados')

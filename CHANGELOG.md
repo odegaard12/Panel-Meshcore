@@ -3,6 +3,26 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.47.0] - 2026-12-22
+
+### Seguridad
+- **Cerrar todas las sesiones** (Gestión → Acceso): echa a todos los navegadores a la vez, para un móvil perdido o un PC ajeno.
+- **Últimas entradas** (Gestión → Acceso): quién ha entrado o lo ha intentado, cuándo y desde qué IP. Un usuario que no existe no se guarda (a veces se teclea ahí la contraseña).
+- nginx: la configuración generada, que lleva el token interno, ya solo la lee root. Con `MESHCORE_PROXY_IP` se toma la IP real del visitante detrás de Cloudflare; antes todos compartían la del túnel y el freno a intentos los contaba juntos.
+- Listas mal formadas en el chat y los vecinos dan 400 (antes, error 500). La contraseña del repetidor se limita a los 15 caracteres del firmware.
+
+### Cambiado
+- **WIO apagado:** «apagado o fuera del alcance del PC» en vez del error en inglés con la dirección Bluetooth. Sin datos no sale la tabla de rayas, ni en Gestión las filas «Se lee al conectar».
+- **Abrir sesión** avisa antes de escribir la contraseña si no hay ningún WIO encendido.
+- **Red y notas:** fuera el menú lateral, que repetía los apartados, y la tarjeta que solo decía de qué iba la página.
+- **Panel:** «Respuestas del repetidor» va dentro de «Leer el repetidor», junto a los botones que las producen.
+- Coma decimal en todas las medidas (antes convivían «4.04 V» y «23,4 °C»).
+
+### Corregido
+- El título de Gestión quedaba a la altura del menú en escritorio.
+- Gestión → Equipos tenía una fila «Copia de la clave» sin botón: la exportación está desactivada desde la 1.4.1.
+- `test_chat_envio.js` fallaba desde que hay hasta 4 WIO. Pruebas nuevas: `test_sesiones_accesos.py` y `test_apagados.py`.
+
 ## [1.46.8] - 2026-12-15
 
 ### Cambiado

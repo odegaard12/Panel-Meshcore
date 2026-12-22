@@ -204,9 +204,12 @@
         // verdad de si el WIO esta enlazado es este /status: lo pisamos aqui
         // para que no se quede colgado en "No detectado".
         if(typeof setWDeviceStatus==='function') {
-          const motivo=st&&(st.last_failure||st.error);
+          const motivo=st&&motivoWio(st.last_failure||st.error);
           if(st&&st.pausado) setWDeviceStatus(idx,'En pausa: no se busca (lo marcaste como apagado)');
           else setWDeviceStatus(idx, st&&st.connected ? 'Conectado por el PC' : (!st ? 'No configurado en el relay' : 'Sin conectar'+(motivo?': '+motivo:'')), !!(st&&st.connected));
+          // Seis rayas no dicen nada: la tabla sale cuando hay algún dato (en vivo o guardado).
+          const mt=document.querySelector('#devpanel-w'+idx+' .metrics');
+          if(mt) mt.hidden=[...mt.querySelectorAll('.v')].every(v=>/^\s*—?\s*$/.test(v.textContent));
           const bp=document.querySelector('#btn-w'+idx+'-pausa');
           if(bp&&st){ bp.hidden=false; bp.textContent=st.pausado?'Volver a buscarlo':'Dejar de buscarlo'; bp.dataset.on=st.pausado?'0':'1'; }
         }
@@ -227,7 +230,7 @@
               $('#w'+idx+'-radio').textContent=info.bw+' / SF'+info.sf+' / CR'+info.cr;
               $('#w'+idx+'-name').textContent=info.name||'(sin nombre)';
               $('#w'+idx+'-tx').textContent=info.tx_power+' dBm';
-              $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2)+'V)';
+              $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2).replace('.',',')+'V)';
               if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
             }
             // Antes solo se guardaba al pulsar «Conectar»: al recargar volvía el
@@ -254,7 +257,7 @@
           try{
             const mv=await n.battery();
             n._batOk=true; n._batFallos=0;
-            $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2)+'V)';
+            $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2).replace('.',',')+'V)';
             if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
             if(typeof saveNodeState==='function') saveNodeState(idx,{batt:pct(mv),mv});
           }catch(e){
@@ -309,7 +312,7 @@
       $('#w'+idx+'-name').textContent=info.name||'(sin nombre)';
       $('#w'+idx+'-tx').textContent=info.tx_power+' dBm';
       const mv=await n.battery();
-      $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2)+'V)';
+      $('#w'+idx+'-batt').textContent=pct(mv)+'% ('+(mv/1000).toFixed(2).replace('.',',')+'V)';
       setBattBar(idx,pct(mv));
       saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power,batt:pct(mv),mv});
       if(typeof refreshMarkers==='function') refreshMarkers();

@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.46.8';
+const PANEL_VERSION='1.47.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -46,7 +46,7 @@ const esMio=n=>{ n=String(n||'').toLowerCase(); return MIOS.some(m=>m && (n===m 
   $('#cfg-coords').textContent=REPEATER_POS[0].toFixed(5)+', '+REPEATER_POS[1].toFixed(5);
   if(CFG.repetidor.antena) $('#mapAnt').textContent=CFG.repetidor.antena;
   if(CFG.comunidadHtml) $('#cfg-comunidad').innerHTML=CFG.comunidadHtml;
-  if(CFG.notasHtml){ $('#red-notas').innerHTML=CFG.notasHtml; $('#nav-red-notas').hidden=false; }
+  if(CFG.notasHtml){ $('#red-notas').innerHTML=CFG.notasHtml; }
 })();
 
 // Distancia en km entre dos puntos (haversine)
@@ -98,12 +98,6 @@ function showTab(name){
 window.addEventListener('load',()=>{
   const t=(location.hash||'').slice(1);
   if(t && document.querySelector('nav.tabs button[data-tab="'+t+'"]')) showTab(t);
-});
-$$('.red-nav').forEach(btn=>{
-  btn.onclick=()=>{
-    const el=document.getElementById(btn.dataset.target);
-    if(el) el.scrollIntoView({block:'start'});
-  };
 });
 function fitChatCardToViewport(){
   const card=$('.chatcard');
@@ -271,14 +265,14 @@ function markerPopup(idx,aprox){
   let h='<b>'+esc(st.name||('WIO'+idx))+'</b><br>';   // el nombre viene del nodo y de localStorage
   h+= online ? '<span style="color:#3fd67a">● conectado ahora</span><br>'
              : '<span style="color:#8b98a8">○ visto '+humanAgo(st.seen)+'</span><br>';
-  if(st.batt!=null) h+='Batería: <b>'+st.batt+'%</b> ('+(st.mv/1000).toFixed(2)+'V)<br>';
+  if(st.batt!=null) h+='Batería: <b>'+st.batt+'%</b> ('+(st.mv/1000).toFixed(2).replace('.',',')+'V)<br>';
   if(st.freq)      h+='Radio: '+st.freq.toFixed(3)+' MHz · SF'+st.sf+'<br>';
   if(st.tx!=null)  h+='TX: '+st.tx+' dBm';
   h+='<br><span style="color:#8b98a8">'+esc(NODE_SITES[idx].label)+'</span>';
   const pos=wMarkers[idx];
   if(pos){
     const d=distKm([pos.getLatLng().lat,pos.getLatLng().lng],REPEATER_POS);
-    h+='<br>A '+d.toFixed(2)+' km del repetidor';
+    h+='<br>A '+d.toFixed(2).replace('.',',')+' km del repetidor';
   }
   if(aprox) h+='<br><i style="color:#f0b429">Posición aproximada (centro del municipio).<br>Arrástrala al portal exacto.</i>';
   return h;
@@ -309,7 +303,7 @@ function drawLink(idx,pos,online){
   const d=distKm(pos,REPEATER_POS);
   links[idx]=L.polyline([pos,REPEATER_POS],{
     color: online?'#3fd67a':'#4a5666', weight:2, dashArray:'6,6', opacity:.8, className: online?'enlace-flujo':''
-  }).addTo(layerWio).bindTooltip(d.toFixed(2)+' km al repetidor',{permanent:false});
+  }).addTo(layerWio).bindTooltip(d.toFixed(2).replace('.',',')+' km al repetidor',{permanent:false});
 }
 WIOS.forEach(idx=>{
   const b=document.getElementById('btn-w'+idx+'-place');
@@ -345,7 +339,7 @@ WIOS.forEach(idx=>{
   // Rellenar tarjeta con lo último que supimos, sin necesidad de conectar
   const st=loadNodeState(idx);
   if(st){
-    if(st.batt!=null){ $('#w'+idx+'-batt').textContent=st.batt+'% ('+(st.mv/1000).toFixed(2)+'V)'; setBattBar(idx,st.batt); }
+    if(st.batt!=null){ $('#w'+idx+'-batt').textContent=st.batt+'% ('+(st.mv/1000).toFixed(2).replace('.',',')+'V)'; setBattBar(idx,st.batt); }
     if(st.freq)     $('#w'+idx+'-freq').textContent=st.freq.toFixed(4)+' MHz';
     if(st.sf)       $('#w'+idx+'-radio').textContent=st.bw+' / SF'+st.sf+' / CR'+st.cr;
     if(st.name)     $('#w'+idx+'-name').textContent=st.name;
@@ -380,12 +374,12 @@ INFRA.forEach(n=>{
     const visto=hit?(hit.lastAdvert?'<b>'+humanAgo(hit.lastAdvert*1000)+'</b> · vía '+via+(hit.hops==null?'':hit.hops===0?' · directo':' · '+hit.hops+' salto'+(hit.hops===1?'':'s')):'está en la lista de '+via+', sin hora anotada')
       :'<span style="color:#f0b429">ningún WIO lo tiene en su lista todavía</span> (no se ha oído su anuncio)';
     return '<b>'+esc(n.name)+'</b><br><span style="color:#8b98a8">'+esc(n.tipo)+' · ajeno</span><br>'+
-      esc(n.radio)+'<br><b>A '+d.toFixed(2)+' km</b> · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')<br>'+
+      esc(n.radio)+'<br><b>A '+d.toFixed(2).replace('.',',')+' km</b> · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')<br>'+
       '<span style="color:#8b98a8">Última vez visto:</span> '+visto+'<br>'+
       '<i style="color:#8b98a8">'+esc(n.nota)+'</i>';
   });
   L.polyline([REPEATER_POS,pos],{color:'#5eb3f5',weight:2.5,opacity:.7})
-    .addTo(layerInfra).bindTooltip(n.name+' · '+d.toFixed(2)+' km',{permanent:false});
+    .addTo(layerInfra).bindTooltip(n.name+' · '+d.toFixed(2).replace('.',',')+' km',{permanent:false});
 });
 
 refreshMarkers();
@@ -486,7 +480,7 @@ function plotNeighborsInto(idx,contacts,maxKm){
       '<b>'+esc(c.name||'(sin nombre)')+'</b><br>'+
       '<span style="color:#8b98a8">'+tipo+' · visto vía WIO'+idx+'</span>'+
       '<table style="margin-top:6px;font-size:12px;border-collapse:collapse">'+
-      '<tr><td style="color:#8b98a8;padding-right:8px">Distancia</td><td><b>'+d.toFixed(2)+' km</b></td></tr>'+
+      '<tr><td style="color:#8b98a8;padding-right:8px">Distancia</td><td><b>'+d.toFixed(2).replace('.',',')+' km</b></td></tr>'+
       '<tr><td style="color:#8b98a8;padding-right:8px">Saltos</td><td>'+hopsTxt+'</td></tr>'+
       '<tr><td style="color:#8b98a8;padding-right:8px">Última vez visto</td><td>'+visto+'</td></tr>'+
       '</table>';
@@ -738,7 +732,7 @@ function renderNeighborsList(){
     let d;
     if(f.dist==null) d='—';
     else if(f.dist>DIST_INCREIBLE) d='<span style="color:var(--warn)" title="Posición anunciada poco creíble para esta malla">'+f.dist.toFixed(0)+' km (poco creíble)</span>';
-    else d=f.dist.toFixed(1)+' km';
+    else d=f.dist.toFixed(1).replace('.',',')+' km';
     const via = f.via.size>1 ? '<span style="color:var(--info)">'+(f.via.size===2?'los dos':'varios')+'</span>' : 'WIO'+[...f.via][0];
     const mio = esMio(f.name) ? ' <span class="nlMine">tuyo</span>' : '';
     const enMapa=f.pubkey && marcadorVecino.has(f.pubkey);
@@ -799,7 +793,7 @@ function rellenarDestinosEnlace(){
       vistos[c.pubkey]=1;
       const d=distKm(REPEATER_POS,[c.lat,c.lon]);
       if(d<0.2 || d>120) continue; // ni el propio nodo ni cosas absurdamente lejos
-      opts.push('<option value="'+esc(c.pubkey)+'">→ '+esc(c.name||'repetidor')+' ('+d.toFixed(1)+' km'+
+      opts.push('<option value="'+esc(c.pubkey)+'">→ '+esc(c.name||'repetidor')+' ('+d.toFixed(1).replace('.',',')+' km'+
         (c.hops===0?' · directo':c.hops!=null?' · '+c.hops+' saltos':'')+')</option>');
     }
   }
@@ -891,15 +885,15 @@ $('#btn-link-analyze').onclick=async()=>{
     layerFresnel.eachLayer(l=>{ if(l._fresnelDst===dst.name) layerFresnel.removeLayer(l); });
     const line=L.polyline([A,B],{color,weight:3,opacity:.85,dashArray:ok?null:'8,6'})
       .addTo(layerFresnel)
-      .bindTooltip((ok?'✅ Despejado':'❌ Obstruido')+' · '+esc(dst.name)+' · '+D.toFixed(1)+' km',{sticky:true});
+      .bindTooltip((ok?'✅ Despejado':'❌ Obstruido')+' · '+esc(dst.name)+' · '+D.toFixed(1).replace('.',',')+' km',{sticky:true});
     line._fresnelDst=dst.name;
     if(peorMargen>=0){
-      verdict.innerHTML='<b style="color:var(--acc)">Despejado</b> · '+D.toFixed(2)+' km · margen mínimo '+
+      verdict.innerHTML='<b style="color:var(--acc)">Despejado</b> · '+D.toFixed(2).replace('.',',')+' km · margen mínimo '+
         peorMargen.toFixed(0)+' m sobre la zona de Fresnel';
     }else{
       const subir=Math.ceil(-peorMargen);
-      verdict.innerHTML='<b style="color:var(--err)">Obstruido</b> · '+D.toFixed(2)+' km · el terreno invade '+
-        subir+' m la zona de Fresnel a '+peorKm.toFixed(1)+' km (cota '+peorObst.toFixed(0)+' m). '+
+      verdict.innerHTML='<b style="color:var(--err)">Obstruido</b> · '+D.toFixed(2).replace('.',',')+' km · el terreno invade '+
+        subir+' m la zona de Fresnel a '+peorKm.toFixed(1).replace('.',',')+' km (cota '+peorObst.toFixed(0)+' m). '+
         'Harían falta ~'+subir+' m más de altura repartidos entre las dos antenas.';
     }
   }catch(e){ verdict.textContent='Error: '+e.message; }
@@ -920,7 +914,7 @@ function dibujarPerfil(terreno,los,fres,D,nombre){
     '<polyline fill="none" stroke="#3fd67a" stroke-width="2" points="'+pl(los)+'"/>'+
     '<text x="'+(P+4)+'" y="16" fill="#8b98a8" font-size="11">'+esc(REP_NOMBRE)+'</text>'+
     '<text x="'+(W-P-4)+'" y="16" fill="#8b98a8" font-size="11" text-anchor="end">'+
-      nombre.replace(/[<>&]/g,'')+' · '+D.toFixed(1)+' km</text>';
+      nombre.replace(/[<>&]/g,'')+' · '+D.toFixed(1).replace('.',',')+' km</text>';
 }
 
 // Grafo de malla: pregunta a cada repetidor conocido a quien oye DIRECTAMENTE
@@ -1046,8 +1040,8 @@ map.on('click',(e)=>{
       const b=bearingDeg(measurePts[0],measurePts[1]);
       if(measureLine) map.removeLayer(measureLine);
       measureLine=L.polyline(measurePts,{color:'#f0b429',weight:2,dashArray:'6,4'}).addTo(map)
-        .bindTooltip(d.toFixed(2)+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')',{permanent:true,direction:'center'}).openTooltip();
-      $('#mapHint').textContent='Distancia: '+d.toFixed(2)+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+'). Clic para medir otra vez.';
+        .bindTooltip(d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')',{permanent:true,direction:'center'}).openTooltip();
+      $('#mapHint').textContent='Distancia: '+d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+'). Clic para medir otra vez.';
       measurePts=[]; measureMarkers.forEach(m=>map.removeLayer(m)); measureMarkers=[];
     }
     return;
@@ -1151,17 +1145,17 @@ function veredictoLegal(radio,tx,af,dutyMedido){
   if(tx!=null){
     const pra=tx+ANTENA_DBI-PERDIDA_CABLE_DB-2.15, mw=Math.pow(10,pra/10), bien=pra<=27+1e-9;
     ok=ok&&bien;
-    lineas.push((bien?'✅':'❌')+' Potencia '+tx+' dBm: con antena de '+ANTENA_DBI+' dBi ≈ '+pra.toFixed(1)+' dBm PRA ('+mw.toFixed(0)+' mW, límite 500 mW)');
+    lineas.push((bien?'✅':'❌')+' Potencia '+tx+' dBm: con antena de '+ANTENA_DBI+' dBi ≈ '+pra.toFixed(1).replace('.',',')+' dBm PRA ('+mw.toFixed(0)+' mW, límite 500 mW)');
   }
   if(af!=null){
     const max=100/(1+af);
     // El limite legal es el ciclo real; af solo pone el techo que permite el firmware.
-    lineas.push((max<=10+1e-9?'Bien:':'Ojo:')+' Airtime factor '+af+': el firmware permitiría hasta '+max.toFixed(1)+' % de emisión'+
+    lineas.push((max<=10+1e-9?'Bien:':'Ojo:')+' Airtime factor '+af+': el firmware permitiría hasta '+max.toFixed(1).replace('.',',')+' % de emisión'+
       (max<=10+1e-9?'':' (con mucho tráfico podría pasar del 10 %; recomendado «set af 9»)'));
   }
   if(dutyMedido!=null){
     const bien=dutyMedido<=10; ok=ok&&bien;
-    lineas.push((bien?'✅':'❌')+' Ciclo de trabajo medido: '+dutyMedido.toFixed(2)+' % (límite 10 %)');
+    lineas.push((bien?'✅':'❌')+' Ciclo de trabajo medido: '+dutyMedido.toFixed(2).replace('.',',')+' % (límite 10 %)');
   }
   return {ok:ok&&!faltan.length,lineas,faltan};
 }
@@ -1287,10 +1281,10 @@ $('#btn-rak-status').onclick=async()=>{
     rlog('Pidiendo estado a '+(target.name||'el repetidor')+' por LoRa...');
     const s=await rakRequestStatus(via,target.pubkey);
     const horas=(s.uptime/3600);
-    $('#rs-bat').textContent=(s.bat_mv/1000).toFixed(2)+' V';
-    $('#rs-uptime').textContent= horas>48 ? (horas/24).toFixed(1)+' días' : horas.toFixed(1)+' h';
+    $('#rs-bat').textContent=(s.bat_mv/1000).toFixed(2).replace('.',',')+' V';
+    $('#rs-uptime').textContent= horas>48 ? (horas/24).toFixed(1).replace('.',',')+' días' : horas.toFixed(1).replace('.',',')+' h';
     const duty=s.uptime>=3600 ? s.duty_cycle : null; // recien reiniciado: duty sin sentido
-    $('#rs-duty').textContent= duty==null ? '—' : duty.toFixed(2)+' %';
+    $('#rs-duty').textContent= duty==null ? '—' : duty.toFixed(2).replace('.',',')+' %';
     $('#rs-duty').className='v '+(duty==null?'':(duty>10?'bad':duty>5?'mid':'ok'));
     $('#rs-queue').textContent=s.tx_queue;
     $('#rs-recv').textContent=s.nb_recv.toLocaleString();
@@ -1307,7 +1301,7 @@ $('#btn-rak-status').onclick=async()=>{
 
 // Estado de «Abrir sesión» justo debajo del botón (antes solo salía en la caja «Respuestas», al final de la tarjeta Consola).
 let viaTocado=false;
-function est(t,tipo){ rlog(t); const e=$('#g-sesion-estado'); if(!e) return; e.hidden=false; e.className='gsub gestado'+(tipo?' '+tipo:''); e.textContent=t; }
+function est(t,tipo){ rlog(t); const e=$('#g-sesion-estado'); if(!e) return; delete e.dataset.previo; e.hidden=false; e.className='gsub gestado'+(tipo?' '+tipo:''); e.textContent=t; }
 $('#rak-remote-via').addEventListener('change',()=>{ viaTocado=true; });
 // Mientras no lo cambies tú, el desplegable apunta al primer WIO que está conectado (no a un WIO1 apagado).
 setInterval(()=>{ if(viaTocado) return; const k=WIOS.find(q=>{ const n=wNodes[q]; return n&&n.device&&n.device.gatt.connected&&n._hydrated; }); const sel=$('#rak-remote-via'); if(k&&sel&&sel.value!==String(k)) sel.value=String(k); },2000);
@@ -1732,7 +1726,7 @@ async function renderStats(forzar,silencioso){
     const span=(ahoraS-desde)/3600;
     if(span>=0.25){
       porHora=Math.round(muestras.length/span)+'/h';
-      if(horas>0 && span<horas*0.9) ritmoSub='en las '+(span<1?Math.round(span*60)+' min':span.toFixed(1)+' h')+' con datos';
+      if(horas>0 && span<horas*0.9) ritmoSub='en las '+(span<1?Math.round(span*60)+' min':span.toFixed(1).replace('.',',')+' h')+' con datos';
     }
   }
   // Periodo anterior (mismo largo, justo antes): solo si el registro llega hasta entonces.
@@ -1761,7 +1755,7 @@ async function renderStats(forzar,silencioso){
     kpi('Paquetes oídos',muestras.length.toLocaleString(),horas>0?('en '+horas+' h · '+total.toLocaleString()+' guardados'):(total.toLocaleString()+' guardados'),null,
         prev?deltaKpi(100*(muestras.length-prev.n)/prev.n,' %',null,1,0):'')+
     kpi('Ritmo',porHora,ritmoSub)+
-    kpi('SNR mediana',medSnr==null?'—':medSnr.toFixed(1)+' dB',
+    kpi('SNR mediana',medSnr==null?'—':medSnr.toFixed(1).replace('.',',')+' dB',
         medSnr==null?'':(medSnr>5?'buena':medSnr>0?'aceptable':'al límite'),
         medSnr==null?null:(medSnr>5?'#3fd67a':medSnr>0?'#f0b429':'#ff6b6b'),
         prev&&medSnr!=null&&prev.snr!=null?deltaKpi(medSnr-prev.snr,' dB',true,0.5,1):'')+
@@ -1772,7 +1766,7 @@ async function renderStats(forzar,silencioso){
         ruidoAhora!=null&&ruidoAntes!=null?deltaKpi(ruidoAhora-ruidoAntes,' dB',false,1,0):'')+
     kpi('Duplicados',dupAhora==null?'—':Math.round(dupAhora)+' %','de lo que recibe el repetidor',null,
         dupAhora!=null&&dupAntes!=null?deltaKpi(dupAhora-dupAntes,' pts',null,2,0):'')+
-    kpi('Batería',batU?(batU.bat_mv/1000).toFixed(2)+' V':'—',batU?'última medida '+humanAgo(batU.at*1000):'del repetidor',batU&&batU.bat_mv<3800?'#ff6b6b':null)+
+    kpi('Batería',batU?(batU.bat_mv/1000).toFixed(2).replace('.',',')+' V':'—',batU?'última medida '+humanAgo(batU.at*1000):'del repetidor',batU&&batU.bat_mv<3800?'#ff6b6b':null)+
     kpi('Emisión',dutyU?dutyU.duty_cycle.toFixed(2).replace('.',',')+' %':'—','del tiempo · límite legal 10 %',dutyU?(dutyU.duty_cycle<=10?'#3fd67a':'#ff6b6b'):null);
   [...$('#statsKpis').children].forEach((k,i)=>{ k.dataset.g=KPI_G[i]||''; });
   pintarAlertas({muestras,hist,snr:snr.length,pctDebil});
@@ -2299,6 +2293,8 @@ function gestionSync(){
     const chip=$('#g-w'+i+'-chip'); chip.className='gchip '+cls; chip.textContent=t;
     $('#g-w'+i+'-estado').textContent=pausa?'En pausa: lo marcaste como apagado y el PC no lo busca.':(txt||'Sin datos todavía.');
     const gb=$('#g-w'+i+'-conectar'); gb.textContent=cb.textContent; gb.disabled=cb.disabled||pausa; gb.classList.toggle('p',/Conectar/.test(cb.textContent));
+    // Lo que solo se sabe al conectar no ocupa una fila vacía mientras tanto.
+    ['fw','hash','rev'].forEach(k=>{ const d=$('#g-w'+i+'-'+k); d.closest('.gfilak').hidden=/^Se (lee|hace) al conectar/.test(d.textContent); });
     const pb=$('#btn-w'+i+'-pausa'), fila=pb.closest('.gfilak');
     if(fila){
       fila.hidden=pb.hidden;
@@ -2312,6 +2308,10 @@ function gestionSync(){
   const ok=/activo/i.test(rel);
   rc.className='gchip '+(ok?'ok':(rel==='—'?'off':'warn')); rc.textContent=ok?'● Conectado':(rel==='—'?'—':'● Sin enlace');
   gestionRepetidorEstado();
+  // Sin ningún WIO no se puede abrir sesión: se dice antes de escribir la contraseña.
+  const e=$('#g-sesion-estado'), hay=WIOS.some(i=>$('#devpanel-w'+i).classList.contains('online'));
+  if(!hay && (e.hidden||!e.textContent)){ e.hidden=false; e.className='gsub gestado'; e.dataset.previo='1'; e.textContent='Ahora no hay ningún WIO encendido: enciende uno para poder abrir la sesión.'; }
+  else if(hay && e.dataset.previo){ delete e.dataset.previo; e.hidden=true; e.textContent=''; }
 }
 function gestionDatos(){
   const log=loadChatLog();
@@ -2340,6 +2340,10 @@ async function gestionAcceso(){
     t.textContent='No se pudo comprobar la sesión (puede que estés usando el panel sin pasar por el acceso).';
     chip.className='gchip off'; chip.textContent='Sin datos';
   }
+  const acc=(gSesion&&gSesion.accesos)||[];
+  $('#g-accesos').innerHTML=acc.length ? acc.map(a=>'<div class="gfilak"><div><div class="t">'+(a.ok?'Entrada correcta':'<span style="color:var(--warn)">Intento fallido</span>')+
+    '</div><div class="d">'+esc(a.user)+' · '+esc(new Date(a.at*1000).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+' · '+esc(a.ip)+'</div></div></div>').join('')
+    : '<p class="gsub">Se apuntan desde esta versión: la próxima entrada saldrá aquí.</p>';
   // Terminal: solo si está configurada; y avisa si tu sesión es demasiado vieja para abrirla.
   if(typeof CFG!=='undefined' && window.terminalAccesible()){
     card.hidden=false; $('#g-terminal').href=CFG.terminalUrl;
@@ -2361,12 +2365,18 @@ $('#g-chat-descargar').onclick=()=>$('#chatDownload').click();
 $('#g-chat-borrar').onclick=()=>abrirBorrado(true);
 $('#g-csv').onclick=()=>$('#btn-export-contacts').click();
 $('#g-recargar').onclick=()=>location.reload();
-$('#g-logout').onclick=async()=>{
-  const b=$('#g-logout'); b.disabled=true;
-  try{ await fetch('/api/auth/logout',{method:'POST'}); }catch(e){}
+async function salir(todas){
+  try{
+    const r=await fetch('/api/auth/logout'+(todas?'?todas=1':''),{method:'POST'});
+    if(todas&&!r.ok) throw new Error('HTTP '+r.status);
+  }catch(e){ if(todas){ $('#g-sesion-txt').textContent='No se pudieron cerrar las sesiones ('+e.message+'). Inténtalo otra vez.'; return; } }
   // en un PC compartido no deben quedar chat, posiciones ni vecinos del nodo
   try{ Object.keys(localStorage).filter(k=>/^(meshcore|mc)-/.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
   location.href='/login.html';
+}
+$('#g-logout').onclick=()=>{ $('#g-logout').disabled=true; salir(false); };
+$('#g-logout-todas').onclick=async()=>{
+  if(await preguntar('¿Cerrar todas las sesiones?','Todos los navegadores, también este, tendrán que volver a poner la contraseña.','Cerrar todas')) salir(true);
 };
 $('#g-olvidar').onclick=async()=>{
   if(!await preguntar('¿Olvidar tus preferencias?','Se olvidan la sección que tenías abierta, el fondo del mapa y la marca de «mensajes nuevos». No se borran el chat, las notas ni las posiciones. El panel se recargará.','Olvidar y recargar')) return;
@@ -2392,8 +2402,8 @@ async function pintarHistoricoRak(){
   dibujarHistoricoRak();
   if(s.length>=2){
     const bat=s.map(x=>x.bat_mv/1000), maxDuty=Math.max(...s.map(x=>x.duty_cycle));
-    $('#repHistInfo').innerHTML='<b>'+s.length+'</b> medidas · batería '+Math.min(...bat).toFixed(2)+'–'+Math.max(...bat).toFixed(2)+
-      ' V · emisión máxima <b style="color:'+(maxDuty<=10?'#3fd67a':'#ff6b6b')+'">'+maxDuty.toFixed(2)+' %</b> '+
+    $('#repHistInfo').innerHTML='<b>'+s.length+'</b> medidas · batería '+Math.min(...bat).toFixed(2).replace('.',',')+'–'+Math.max(...bat).toFixed(2).replace('.',',')+
+      ' V · emisión máxima <b style="color:'+(maxDuty<=10?'#3fd67a':'#ff6b6b')+'">'+maxDuty.toFixed(2).replace('.',',')+' %</b> '+
       (maxDuty<=10?'(dentro del 10 % legal)':'(¡por encima del 10 % legal!)')+
       (Date.now()/1000-s[s.length-1].at>3600?' · <b style="color:#e0b04a">última medida '+humanAgo(s[s.length-1].at*1000)+'</b>':'');
   }
@@ -2442,11 +2452,11 @@ function dibujarHistoricoRak(){
   // Rejilla de cada panel
   for(let v=bLo;v<=bHi+1e-9;v+=bPaso){
     svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YB(v))+'" y2="'+f(YB(v))+'" stroke="'+G_GRID+'" stroke-dasharray="3,4"/>'+
-         txt(L-8,YB(v)+3.5,v.toFixed(2)+' V','end','#6fcf97');
+         txt(L-8,YB(v)+3.5,v.toFixed(2).replace('.',',')+' V','end','#6fcf97');
   }
   for(let v=0;v<=dHi+1e-9;v+=dPaso){
     svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YD(v))+'" y2="'+f(YD(v))+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
-         txt(L-8,YD(v)+3.5,(+v.toFixed(2))+' %','end','#e0b04a');
+         txt(L-8,YD(v)+3.5,String(+v.toFixed(2)).replace('.',',')+' %','end','#e0b04a');
   }
   if(dHi>=10) svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YD(10))+'" y2="'+f(YD(10))+'" stroke="#ff6b6b" stroke-dasharray="6,4"/>'+
                    txt(W-R-4,YD(10)-4,'límite legal 10 %','end','#ff6b6b');
@@ -2509,7 +2519,7 @@ function dibujarHistoricoRak(){
     if(at>ultima+1800){ capa.innerHTML=''; return; }
     const p=s[k], px=X(p.at);
     const cuando=new Date(p.at*1000).toLocaleString([], {weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
-    const l1=cuando, l2=(p.bat_mv/1000).toFixed(2)+' V · '+p.duty_cycle.toFixed(2)+' % emisión';
+    const l1=cuando, l2=(p.bat_mv/1000).toFixed(2).replace('.',',')+' V · '+p.duty_cycle.toFixed(2).replace('.',',')+' % emisión';
     const bw=Math.max(l1.length,l2.length)*6.4+18, bx=Math.min(Math.max(px+10,L),W-R-bw), by=T+4;
     capa.innerHTML='<line x1="'+f(px)+'" x2="'+f(px)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#e8eef4" stroke-opacity=".35"/>'+
       '<circle cx="'+f(px)+'" cy="'+f(YB(bat[k]))+'" r="4" fill="#3fd67a" stroke="#0b1017" stroke-width="2"/>'+
@@ -2936,7 +2946,7 @@ WIOS.forEach(i=>{
       dt.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); t(); } });
     });
   });
-  // 3. Red y notas: cada apartado plegado (salvo el primero); el índice abre el suyo
+  // 3. Red y notas: cada apartado plegado (salvo el primero)
   document.querySelectorAll('#tab-red .redContent .card').forEach((c,k)=>{
     const head=c.querySelector(':scope > .cardhead'); if(!head) return;
     const cuerpo=document.createElement('div'); cuerpo.className='redCuerpo';
@@ -2947,10 +2957,6 @@ WIOS.forEach(i=>{
     head.addEventListener('click',()=>abrir(cuerpo.hidden));
     head.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); abrir(cuerpo.hidden); } });
   });
-  document.querySelectorAll('.red-nav').forEach(b=>b.addEventListener('click',()=>{
-    const c=document.getElementById(b.dataset.target), h=c&&c.querySelector('.redPliega');
-    if(h && c.querySelector('.redCuerpo').hidden) h.click();
-  }));
 })();
 
 let avisoRak=null;
@@ -3051,7 +3057,7 @@ $('#chatBox').addEventListener('click',e=>{
   map.flyTo(map.unproject(map.project([c.lat,c.lon],z).add(off),z),z,{duration:.8});
   const saltos=c.hops==null?'sin ruta fija':c.hops===0?'directo':c.hops+(c.hops===1?' salto':' saltos');
   L.popup({className:'popChat',autoPan:false}).setLatLng([c.lat,c.lon])
-    .setContent('<b>'+esc(nombre)+'</b><br>'+saltos+' · '+distKm(REPEATER_POS,[c.lat,c.lon]).toFixed(1)+' km de tu repetidor').openOn(map);
+    .setContent('<b>'+esc(nombre)+'</b><br>'+saltos+' · '+distKm(REPEATER_POS,[c.lat,c.lon]).toFixed(1).replace('.',',')+' km de tu repetidor').openOn(map);
 });
 $('#chatChan').addEventListener('change',()=>{
   const v=$('#chatChan').value;
@@ -3122,10 +3128,10 @@ async function updateStatusBar(){
       const bateria = st.batt!=null && st.batt<BATERIA_BAJA ? '🔋 '+st.batt+' %' : '';
       let txt, color;
       if(w.connected){ txt='conectado'; color='var(--acc)'; }
-      else if(w.last_failure){ txt='no responde'; color='var(--warn)'; }
+      else if(w.last_failure){ txt=/apagado o fuera/.test(motivoWio(w.last_failure))?'apagado o lejos':'no responde'; color='var(--warn)'; }
       else { txt = w.last_push_at ? 'visto '+humanAgo(w.last_push_at*1000) : 'desconectado'; color='var(--dim)'; }
       if(bateria){ txt+=' · '+bateria; if(!w.connected) color='var(--warn)'; }
-      return {txt, color, bateria, motivo:w.last_failure||''};
+      return {txt, color, bateria, motivo:motivoWio(w.last_failure)};
     };
     const R=Object.fromEntries(WIOS.map(i=>[i,resumenWio(W[i],i)]));
     WIOS.forEach(i=>{ const w=W[i], rr=R[i]; if(w.pausado){ rr.txt='en pausa'; rr.color='var(--dim)'; rr.motivo='Marcado como apagado: el relay no lo busca'; } });
@@ -3191,12 +3197,12 @@ async function pintarRakVivo(){
     const hace24=todas.reduce((a,x)=>Math.abs(x.at-(s.at-86400))<Math.abs(a.at-(s.at-86400))?x:a,todas[0]);
     const dV=(Math.abs(hace24.at-(s.at-86400))<3*3600) ? v-hace24.bat_mv/1000 : null;
     const tend = dV==null ? '' : Math.abs(dV)<0.02 ? ' <span class="tend">= 24 h</span>'
-               : ' <span class="tend '+(dV>0?'sube':'baja')+'">'+(dV>0?'▲':'▼')+' '+Math.abs(dV).toFixed(2)+' V</span>';
-    $('#rl-bat').innerHTML=v.toFixed(2)+' V <span class="pctBat">'+pctBat+' %</span>'+tend;
+               : ' <span class="tend '+(dV>0?'sube':'baja')+'">'+(dV>0?'▲':'▼')+' '+Math.abs(dV).toFixed(2).replace('.',',')+' V</span>';
+    $('#rl-bat').innerHTML=v.toFixed(2).replace('.',',')+' V <span class="pctBat">'+pctBat+' %</span>'+tend;
     $('#rl-bat').className='v '+(v<3.5?'bad':v<3.7?'mid':'ok');
     pintarSparkRak(todas.filter(x=>x.at>=s.at-48*3600), s.at);
-    $('#rl-uptime').textContent= horas>48 ? (horas/24).toFixed(1)+' días' : horas.toFixed(1)+' h';
-    $('#rl-duty').textContent= duty==null ? '—' : duty.toFixed(2)+' %';
+    $('#rl-uptime').textContent= horas>48 ? (horas/24).toFixed(1).replace('.',',')+' días' : horas.toFixed(1).replace('.',',')+' h';
+    $('#rl-duty').textContent= duty==null ? '—' : duty.toFixed(2).replace('.',',')+' %';
     $('#rl-duty').className='v '+(duty==null?'':(duty>10?'bad':duty>5?'mid':'ok'));
     $('#rl-noise').textContent=s.noise_floor+' dBm';
     $('#rl-pkts').textContent=s.nb_recv.toLocaleString()+' / '+s.nb_sent.toLocaleString();
@@ -3217,11 +3223,16 @@ async function pintarRakVivo(){
       ? 'Sin medidas nuevas desde '+humanAgo(s.at*1000).replace(/^hace /,'hace ')+': '+motivoSinMedidas(h.last_error)
       : 'Medido por radio desde la Raspberry cada '+Math.round((h.every_seconds||900)/60)+' min. Límite legal del duty cycle: 10 %.';
     $('#rl-note').classList.toggle('avisoViejo',vieja);
-    rakResumen='por LoRa · '+(s.bat_mv/1000).toFixed(2)+' V · duty '+(duty==null?'—':duty.toFixed(1)+' %')+' · '+humanAgo(s.at*1000);
+    rakResumen='por LoRa · '+(s.bat_mv/1000).toFixed(2).replace('.',',')+' V · duty '+(duty==null?'—':duty.toFixed(1).replace('.',',')+' %')+' · '+humanAgo(s.at*1000);
     rakResumenColor = vieja ? 'var(--warn)' : 'var(--acc)';
     rakVivo = !vieja;
     updateStatusBar();
   }catch(e){ $('#rl-note').textContent='No se pudo leer el histórico: '+e.message; }
+}
+// Bleak (Bluetooth del PC) da el fallo en inglés y con la dirección del aparato: se dice claro.
+function motivoWio(m){
+  m=String(m||'');
+  return /was not found/i.test(m)&&!/6e4000/i.test(m) ? 'apagado o fuera del alcance del PC' : m;
 }
 // El gateway explica el fallo en texto tecnico y sin tildes: se traduce.
 function motivoSinMedidas(err){
@@ -3272,8 +3283,8 @@ function pintarSparkRak(ms,ultimaAt){
   el.setAttribute('viewBox','0 0 '+W+' '+H); el.setAttribute('preserveAspectRatio','xMidYMid meet');
   el.innerHTML=g;
   const ultV=vs[vs.length-1], pct=Math.round(Math.max(0,Math.min(100,(ultV-3.3)/0.9*100)));
-  $('#rak-spark-rango').textContent='entre '+Math.min(...vs).toFixed(2)+' y '+Math.max(...vs).toFixed(2)+' V';
-  $('#rak-spark-wrap .rakSparkHead span').innerHTML='Batería <b>'+ultV.toFixed(2)+' V · '+pct+' %</b> · '+(vieja?'hasta la última medida':'últimas '+ventana+' h'+(ventana<48?' (desde que empezó a medir)':''));
+  $('#rak-spark-rango').textContent='entre '+Math.min(...vs).toFixed(2).replace('.',',')+' y '+Math.max(...vs).toFixed(2).replace('.',',')+' V';
+  $('#rak-spark-wrap .rakSparkHead span').innerHTML='Batería <b>'+ultV.toFixed(2).replace('.',',')+' V · '+pct+' %</b> · '+(vieja?'hasta la última medida':'últimas '+ventana+' h'+(ventana<48?' (desde que empezó a medir)':''));
   // Al pasar el ratón (o tocar) enseña el valor de la medida más cercana y a qué hora fue.
   const tip=$('#rak-tip'), cruz=$('#rkCruz'), punto=$('#rkPunto');
   const fuera=()=>{ tip.hidden=true; cruz.setAttribute('visibility','hidden'); punto.setAttribute('visibility','hidden'); };
@@ -3284,7 +3295,7 @@ function pintarSparkRak(ms,ultimaAt){
     cruz.setAttribute('x1',cx); cruz.setAttribute('x2',cx); cruz.setAttribute('visibility','visible');
     punto.setAttribute('cx',cx); punto.setAttribute('cy',cy); punto.setAttribute('visibility','visible');
     const f=new Date(x.at*1000), hace=Math.round((Date.now()/1000-x.at)/3600);
-    tip.innerHTML='<b>'+vs[k].toFixed(2)+' V</b> · '+Math.round(Math.max(0,Math.min(100,(vs[k]-3.3)/0.9*100)))+' %<br>'+
+    tip.innerHTML='<b>'+vs[k].toFixed(2).replace('.',',')+' V</b> · '+Math.round(Math.max(0,Math.min(100,(vs[k]-3.3)/0.9*100)))+' %<br>'+
       f.toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})+' '+f.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+(hace>=1?' · hace '+hace+' h':' · ahora');
     tip.hidden=false;
     const w=tip.offsetWidth, lado=(cx/sc)+w+14>r.width;

@@ -24,14 +24,19 @@ trap 'rm -f "$TMP"' EXIT
 TOKEN=$(tr -d '\n' < "$TOKEN_FILE")
 
 # Sustitucion con python: sed se rompe con las barras y comillas del token.
-python3 - "$SRC" "$TMP" "$PI_IP" "$TOKEN" "$RELAY_IP" <<'PY'
+python3 - "$SRC" "$TMP" "$PI_IP" "$TOKEN" "$RELAY_IP" "${MESHCORE_PROXY_IP:-}" <<'PY'
 import ipaddress, sys
-src, dst, ip, token, relay = sys.argv[1:6]
+src, dst, ip, token, relay, proxy = sys.argv[1:7]
 for r in relay.split(','):
     ipaddress.ip_address(r.strip())   # solo IP: nada que se pueda colar en nginx
 text = open(src, encoding='utf-8').read()
 allow = ''.join('allow %s;\n        ' % r.strip() for r in relay.split(',')).rstrip()
 text = text.replace('allow __RELAY_IP__;', allow)
+real = ''
+if proxy:
+    ipaddress.ip_address(proxy)
+    real = 'set_real_ip_from %s;\nreal_ip_header CF-Connecting-IP;' % proxy
+text = text.replace('__REAL_IP__', real)
 text = text.replace('__PI_IP__', ip).replace('__GATEWAY_TOKEN__', '"%s"' % token)
 open(dst, 'w', encoding='utf-8').write(text)
 PY
@@ -40,13 +45,13 @@ PY
 for needed in 'listen 443 ssl' 'location /' 'proxy_pass'; do
   grep -q "$needed" "$TMP" || { echo "ERROR: la config generada no contiene '$needed'" >&2; exit 1; }
 done
-grep -q '__PI_IP__\|__GATEWAY_TOKEN__\|__RELAY_IP__' "$TMP" && { echo "ERROR: quedan placeholders sin sustituir" >&2; exit 1; }
+grep -q '__PI_IP__\|__GATEWAY_TOKEN__\|__RELAY_IP__\|__REAL_IP__' "$TMP" && { echo "ERROR: quedan placeholders sin sustituir" >&2; exit 1; }
 [ "$(wc -l < "$TMP")" -ge 20 ] || { echo "ERROR: config sospechosamente corta" >&2; exit 1; }
 
 BACKUP=/etc/nginx/meshcore-panel.conf.$(date +%Y%m%d-%H%M%S).bak
-[ -f "$DST" ] && sudo cp "$DST" "$BACKUP" && echo "backup: $BACKUP"
+[ -f "$DST" ] && sudo cp "$DST" "$BACKUP" && sudo chmod 600 "$BACKUP" && echo "backup: $BACKUP"
 
-sudo cp "$TMP" "$DST"
+sudo install -m 600 -o root -g root "$TMP" "$DST"   # lleva el token interno: solo root
 sudo ln -sf "$DST" "$LINK"
 
 rollback() {

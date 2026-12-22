@@ -217,6 +217,42 @@ def revoke(cookie: str | None) -> None:
     os.replace(tmp, REVOKED_FILE)
 
 
+def cerrar_todas() -> None:
+    """Invalida TODAS las sesiones abiertas (móvil perdido, PC ajeno): secreto de firma nuevo."""
+    tmp = SECRET_FILE.with_suffix('.tmp')
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'wb') as fh:
+        fh.write(secrets.token_bytes(32).hex().encode('ascii'))
+    os.replace(tmp, SECRET_FILE)
+
+
+ACCESOS_FILE = Path(os.getenv('MESHCORE_ACCESOS_FILE', str(Path.home() / '.meshcore-accesos.json')))
+ACCESOS_MAX = 50
+
+
+def accesos() -> list:
+    try:
+        d = json.loads(ACCESOS_FILE.read_text())
+        return d if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def anotar_acceso(user: str, ip: str, ok: bool) -> None:
+    """Últimos intentos de entrada, para enseñarlos en Gestión → Acceso."""
+    # Un usuario que no existe no se guarda: a veces se teclea ahí la contraseña.
+    quien = user if _stored_hash(user) else '(usuario desconocido)'
+    datos = (accesos() + [{'at': int(time.time()), 'user': quien, 'ip': ip[:45], 'ok': bool(ok)}])[-ACCESOS_MAX:]
+    tmp = ACCESOS_FILE.with_suffix('.tmp')
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as fh:
+            json.dump(datos, fh)
+        os.replace(tmp, ACCESOS_FILE)
+    except OSError as exc:
+        print(f'auth: no se pudo anotar el acceso ({exc})', flush=True)
+
+
 def make_session(user: str) -> str:
     expiry = int(time.time() + SESSION_HOURS * 3600)
     payload = f'{user}|{expiry}'

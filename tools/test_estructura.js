@@ -13,11 +13,10 @@ exige(!repetidos.length, 'ids repetidos: ' + repetidos.join(', '));
 
 const gestion = cuerpo.slice(cuerpo.indexOf('id="tab-gestion"'), cuerpo.indexOf('<footer>'));
 for (const id of ['rak-remote-via', 'rak-remote-pass', 'btn-rak-remote-login', 'rak-remote-cmd', 'btn-rak-remote-send',
-                  'btn-rak-legal', 'rak-legal-out', 'btn-w1-pausa', 'btn-w2-pausa', 'btn-w1-place', 'btn-w2-place',
-                  'btn-w1-export', 'btn-w2-export'])
+                  'btn-rak-legal', 'rak-legal-out', 'btn-w1-pausa', 'btn-w2-pausa', 'btn-w1-place', 'btn-w2-place'])
   exige(gestion.includes('id="' + id + '"'), '«' + id + '» debe estar en Gestión');
 const panel = cuerpo.slice(cuerpo.indexOf('id="devpanel-rak"'), cuerpo.indexOf('id="tab-mapa"'));
-for (const id of ['btn-rak-remote-login', 'btn-w1-pausa', 'btn-w1-place', 'btn-w1-export'])
+for (const id of ['btn-rak-remote-login', 'btn-w1-pausa', 'btn-w1-place'])
   exige(!panel.includes('id="' + id + '"'), '«' + id + '» ya no debe estar en el Panel');
 exige(/data-tab="gestion"/.test(cuerpo), 'falta la pestaña Gestión');
 exige(['repetidor', 'equipos', 'acceso', 'datos'].every(s => gestion.includes('data-sub="' + s + '"')), 'faltan secciones de Gestión');
