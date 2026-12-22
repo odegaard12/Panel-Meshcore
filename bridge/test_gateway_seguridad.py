@@ -81,7 +81,7 @@ async def main():
 
         # 2. Allowlist de opcodes en /command.
         assert await st('/api/ble/wio/1/command', json={'frame': b64(bytes([0x14]))}) == 200
-        assert await st('/api/ble/wio/1/command', json={'frame': b64(bytes([0x0A]))}) == 200
+        assert await st('/api/ble/wio/1/command', json={'frame': b64(bytes([0x14]))}) == 200
         assert await st('/api/ble/wio/1/command', json={'frame': b64(bytes([0x20, 1]))}) == 403
         assert await st('/api/ble/wio/1/command', json={'frame': b64(bytes([0x33]))}) == 403
         assert await st('/api/ble/wio/1/command', json={'frame': b64(bytes([0x17]))}) == 403  # clave privada: apagado

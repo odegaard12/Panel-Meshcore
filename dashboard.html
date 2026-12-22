@@ -287,12 +287,9 @@ footer{text-align:center;color:var(--dim2);font-size:11px;padding:24px}
 .msg{max-width:min(640px,68%);padding:9px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;word-break:break-word;animation:msgIn .18s ease-out}
 
 .msg.in{margin-left:44px;position:relative}
-.msg.in::before{content:attr(data-ini);position:absolute;left:-44px;bottom:0;width:34px;height:34px;border-radius:50%;background:var(--avc,#2a3748);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--bg)}
 .msg.in.priv{background:#1d1a2c;border-color:#3b3161}
 .msg .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .msg .who b{color:#e8eef4;font-weight:700}
-.msg .chip{font-size:9px;font-weight:800;padding:1px 7px;border-radius:10px;background:#0e141d;color:var(--dim);border:1px solid var(--brd);text-transform:uppercase;letter-spacing:.05em}
-.msg.priv .chip{color:var(--viol);border-color:#3b3161}
 .msg.out .meta{color:#a9d9bd;opacity:.8}
 .msg.daysep{align-self:stretch;max-width:none;display:flex;align-items:center;gap:12px;font-style:normal;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--dim2);margin:6px 0;animation:none}
 .msg.daysep::before,.msg.daysep::after{content:'';flex:1;height:1px;background:var(--brd)}
@@ -308,23 +305,19 @@ footer{text-align:center;color:var(--dim2);font-size:11px;padding:24px}
 .chatCount{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:10.5px;color:var(--dim2);font-family:var(--mono);pointer-events:none}
 .chatCount.lleno{color:var(--warn)}
 #chatSend{height:44px;border-radius:22px;padding:0 22px}
-#chatPull{height:44px;width:44px;border-radius:50%;padding:0;font-size:17px}
 .chatcard.chat-full{position:fixed;inset:0;z-index:1200;margin:0;width:100vw;height:100dvh!important;border-radius:0}
 .chatcard.chat-full #chatBox{padding:20px max(20px,calc(50vw - 520px))}
 .msg .meta{font-size:10px;color:var(--dim2);margin-top:4px;font-family:var(--mono)}
+.acuse.si{color:var(--ok)}
 .msg.in{align-self:flex-start;background:#1b2430;border:1px solid var(--brd);border-bottom-left-radius:4px}
 .msg.out{align-self:flex-end;background:linear-gradient(180deg,#2a6b47,#215639);border-bottom-right-radius:4px}
 .msg.sys{align-self:center;background:transparent;color:var(--dim2);font-style:italic;font-size:11.5px;max-width:100%}
 .msg .who{font-size:11px;font-weight:700;color:var(--acc);margin-bottom:3px}
-.chatbar{display:flex;gap:8px;margin-top:10px;align-items:center}
-.chatbar input#chatInput{border-radius:22px;padding:12px 18px;font-size:14px}
-.chatbar button#chatSend{border-radius:22px;padding:10px 20px;font-weight:700}
 input[type=text],input[type=password],input[type=number],select{background:var(--sunk);color:var(--fg);border:1px solid var(--brd);border-radius:var(--r1);padding:9px 12px;font:inherit;font-size:13px;transition:border-color var(--t),box-shadow var(--t)}
 input[type=text]:hover,input[type=password]:hover,select:hover{border-color:var(--brd2)}
 input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:var(--ring)}
 input::placeholder{color:var(--dim2)}
 select{padding:9px 10px;font-size:12px}
-.chatbar input{flex:1}
 .chatnote{font-size:11px;color:var(--dim2);margin-top:8px}
 .rescard ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
 .rescard a{color:var(--info)}
@@ -350,7 +343,6 @@ select{padding:9px 10px;font-size:12px}
   .chatComposer select{flex:1;height:40px}
   .chatInWrap{flex-basis:100%;order:3}
   #chatSend{order:4;flex:1}
-  #chatPull{order:5}
   #mapHint{left:50%;max-width:calc(100% - 24px);bottom:34px}
   .mapWrap #map{order:1}
   .mapWrap .mapSidebar{order:2}
@@ -361,8 +353,7 @@ select{padding:9px 10px;font-size:12px}
   .chatComposer{gap:6px;margin-top:8px}
   .chatComposer select{height:36px;font-size:12px}
   .chatInWrap input{height:40px}
-  #chatSend,#chatPull{height:40px}
-  #chatPull{width:40px}
+  #chatSend{height:40px}
 }
 
 .deviceitem{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--brd)}
@@ -487,14 +478,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .msg.in{background:var(--raise);border:none;border-bottom-left-radius:16px}
 .msg.in:not(.cont){border-top-left-radius:6px}
 .msg.in.cont{border-top-left-radius:6px}
-.msg.in.cont::before{display:none}
 .msg.in.cont .who{display:none}
-.msg.in::before{width:32px;height:32px;font-size:11.5px;font-weight:700;top:0;bottom:auto;box-shadow:none}
 .msg.in.priv{background:#1b1730;border:none}
 .msg .who{gap:6px;margin-bottom:2px}
 .msg .who b{font-size:12.5px;font-weight:600;color:var(--fg)}
-.msg .chip{font-size:10px;font-weight:600;padding:0 6px;border:none;border-radius:4px;background:rgba(255,255,255,.05);color:var(--dim);letter-spacing:.02em;text-transform:none}
-.msg.priv .chip{background:rgba(164,140,245,.14);color:var(--viol)}
 .msg.out{background:#1f7a49;color:#f2fff7;border-bottom-right-radius:16px;border-top-right-radius:6px}
 .msg.out .who{color:#bdf2d3}
 .msg .meta{font-family:var(--sans);font-size:11px;color:var(--dim2);margin-top:2px;font-variant-numeric:tabular-nums}
@@ -509,7 +496,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .chatInWrap input:focus{box-shadow:none}
 .chatComposer:focus-within{border-color:rgba(63,214,122,.5)}
 #chatSend{height:36px;border-radius:10px;padding:0 16px}
-#chatPull{height:36px;width:36px;border-radius:10px;background:transparent;border-color:transparent;color:var(--dim)}
 .chatnote{text-align:center}
 .chatcard.chat-full #chatBox{padding:16px max(16px,calc(50vw - 440px))}
 @media (prefers-reduced-motion:reduce){.msg{animation:none}}
@@ -582,10 +568,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .chatHead{padding-bottom:8px;border-bottom:1px solid var(--brd)}
 .chatTools button{border-color:var(--brd2);font-size:12px}
 .chatComposer{border-radius:var(--r2)}
-.msg.in::before{display:none}
 .msg.in{margin-left:0}  /* sin el círculo de la inicial, el recibido va pegado a la izquierda */
 .msg{border-radius:var(--r2)!important}
-.msg.in.priv{cursor:pointer}
 .chatBody{flex:1;min-height:0;display:flex;gap:16px;margin-top:8px}
 .chatBody #chatBox{flex:1;min-width:0;margin-top:0}
 #chatContacts{width:230px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--brd);padding-right:12px;min-height:0}
@@ -598,10 +582,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .ccItem .ccTop{display:flex;width:100%;gap:6px;align-items:baseline;color:var(--fg);font-size:13px}
 .ccItem .ccTop b{flex:1;overflow:hidden;text-overflow:ellipsis}
 .ccItem .ccTop i{font-style:normal;font-size:10.5px;color:var(--dim2)}
-.ccItem.conv span:last-child{color:var(--dim)}
 .ccVacio{font-size:12px;color:var(--dim2);padding:8px}
 .ccSec{font-size:11px;font-weight:600;color:var(--dim2);padding:10px 10px 4px}
-@media (min-width:861px){#chatFilter{display:none}}
 /* Sin recuadros de 1 px: las superficies se separan por tono, no por línea */
 .card,.kpi,.statcard,.rakBox,.rakSpark,.metrics,.devWrap,#statusBar,.alcanceReg,.coord{border:none!important}
 .metrics{gap:2px;background:var(--bg)}
@@ -621,7 +603,6 @@ pre.loglet{margin:10px 0 0;font-size:12.5px}
 pre.loglet:empty{display:none}
 .cardsub,.devPanelSub,.metric .v,.kpi .kpiV,.alcanceReg .n,.coord,.chatCount,.msg .meta,.posrow input{font-family:var(--sans)!important}
 .cardsub,.devTabSub,.devPanelSub,.metric .k,.kpi .kpiS,.kpi .kpiK,.statHint,.msg .meta,.ccItem span,.ccSec,.chatnote,#statusBar .k,.rakSparkHead,.fieldlabel,.sidebarLabel,.statsNote,.layer-toggle,.mapGroup>summary{font-size:13px!important}
-.msg .chip{font-size:11px}
 p,.statsNote{max-width:75ch}
 .device-status{font-weight:500;font-size:13px;color:var(--dim);display:inline-block;max-width:60ch;vertical-align:middle;line-height:1.35}
 .device-status.mal{color:var(--warn)}
@@ -643,6 +624,7 @@ p,.statsNote{max-width:75ch}
 #tab-equipos .devTab .devTabSub{display:none}
 #tab-equipos .devMain{flex:1;overflow:auto;padding:8px 18px 18px}
 #tab-equipos .metrics{grid-template-columns:repeat(3,1fr)!important}
+#rl-caja-m[hidden]~.metric:has(#rl-pkts){grid-column:span 2}   /* sin la caja quedaba un hueco */
 #tab-equipos .metric{padding:10px 12px}
 #tab-equipos .metric .v{font-size:17px}
 #tab-equipos #cfgAviso{position:absolute;z-index:600;bottom:16px;left:452px;margin:0!important;max-width:420px}
@@ -687,6 +669,9 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .saltar{position:fixed;left:12px;top:-60px;z-index:9999;background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:var(--r1);font-weight:600;font-size:13px;text-decoration:none;transition:top .15s}
 .saltar:focus{top:10px}
 #mapHint[hidden]{display:none}
+/* Aviso flotante: con left:50% solo disponía de media pantalla y en el móvil salía un óvalo sobre «Enviar» */
+#mapHint{position:fixed;width:max-content;max-width:min(440px,calc(100vw - 24px));border-radius:14px}
+@media (max-width:760px){#mapHint{top:calc(62px + env(safe-area-inset-top));bottom:auto!important}}
 #contenido:focus{outline:none}
 /* cinco pestañas en pantallas de 360 px: relleno más estrecho para que quepan todas */
 @media (max-width:400px){header nav.tabs button{padding:0 8px!important;font-size:12.5px!important}}
@@ -721,6 +706,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .gfilak{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--brd);flex-wrap:wrap}
 .gfilak:last-child{border-bottom:0;padding-bottom:0}
 .gfilak[hidden]{display:none}
+.gfilak>div:first-child{flex:1 1 200px}
 .gconex>div:first-child{flex:1 1 170px;min-width:0}.gconex>button{flex:none}   /* el botón se queda a la derecha aunque el texto sea largo */
 .gfilak details>summary{cursor:pointer;list-style:none}.gfilak details>summary::-webkit-details-marker{display:none}
 .gfilak details>summary::after{content:" ›";color:var(--dim)}.gfilak details[open]>summary::after{content:" ⌄"}
@@ -800,7 +786,6 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .kpiD{font-size:12px;font-weight:600;margin-top:5px;color:var(--dim)}
 .kpiD.up{color:#3fd67a}.kpiD.dn{color:#f26b6b}.kpiD span{font-weight:400;color:var(--dim2)}
 .statFoot{color:var(--dim2);font-size:12px;margin-top:6px;line-height:1.4}
-.canalUnico .msg .who .chip{display:none}
 @media (hover:hover){.msg .meta .resp{opacity:0}.msg:hover .meta .resp,.msg .meta .resp:focus-visible{opacity:.85}}
 .msg .meta .resp{margin-left:10px;padding:2px 10px;border-radius:999px;border:0;background:rgba(255,255,255,.07);color:var(--fg,#e6ebf1);font:600 11.5px var(--sans,system-ui);cursor:pointer;opacity:.75}
 .msg .meta .resp:hover,.msg .meta .resp:focus-visible{opacity:1;background:rgba(63,214,122,.18);color:#3fd67a}
@@ -911,10 +896,8 @@ body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
 @media (max-width:860px){
   /* Escribir en una sola fila: canal corto, texto y Enviar */
   #tab-chat .chatComposer{flex-wrap:nowrap!important;gap:6px!important;padding:6px!important}
-  #tab-chat .chatComposer select{flex:0 0 92px!important;width:92px!important;min-width:0}
   #tab-chat .chatInWrap{flex:1 1 auto!important;order:0!important;flex-basis:auto!important;min-width:0}
   #tab-chat .chatInWrap input{padding-right:8px!important}
-  #tab-chat .chatCount,#tab-chat #chatPull{display:none!important}
   #tab-chat #chatSend{flex:0 0 auto!important;width:auto!important;padding:0 14px!important}
   /* Analítica: la cifra impar no se queda a media anchura */
   .statsKpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
@@ -924,7 +907,7 @@ body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
   .devTab[data-dev="mapa"] .devTabName::after{content:'Mapa';font-size:13px}
   .redWrap{flex-direction:column;width:auto!important;margin:-28px -14px -28px!important}
 }
-body.sin-w2 .devTab[data-dev="w2"],body.sin-w2 #devpanel-w2,body.sin-w2 .fila-w2,body.sin-w2 #chatNode option[value="2"],body.sin-w2 #chatViaFilter option[value="2"]{display:none!important}
+body.sin-w2 .devTab[data-dev="w2"],body.sin-w2 #devpanel-w2,body.sin-w2 .fila-w2{display:none!important}
 body.sin-w3 .devTab[data-dev="w3"],body.sin-w3 #devpanel-w3,body.sin-w3 .fila-w3{display:none!important}
 body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4{display:none!important}
 #rak-live .metric:last-child:nth-child(3n+1){grid-column:1/-1}
@@ -972,12 +955,11 @@ nav.tabs button .badge2{margin-left:6px}
 #tab-chat .chatComposer{margin:8px 0 0!important}
 #tab-chat .eqLeyenda{right:auto;left:16px}
 #tab-chat #chatContacts{background:transparent!important;padding:0 12px 0 0!important}
-#tab-chat .chatHeadTxt .cardsub{display:none}
 @media (max-width:860px){
   #tab-chat.on{height:calc(100dvh - 96px)}
   #tab-chat #chatBox{min-height:0!important}   /* con la hoja baja, la lista de mensajes se encoge en vez de tapar el cuadro de escribir */
   #tab-chat .chatcard:not(.chat-full) .chatnote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;line-height:1.3}
-  #tab-chat .chatcard{top:auto;left:0;right:0;bottom:0;width:auto!important;height:46%!important;background:var(--panel,#0d1116)!important;border-radius:20px 20px 0 0!important}
+  #tab-chat .chatcard{top:auto;left:0;right:0;bottom:0;width:auto!important;height:56%!important;background:var(--panel,#0d1116)!important;border-radius:20px 20px 0 0!important}
   #tab-chat .chatcard.chat-full{top:0!important;left:0!important;right:0;bottom:0;width:100vw!important;height:100dvh!important;max-height:none!important;border-radius:0!important;padding-top:calc(66px + env(safe-area-inset-top))!important}
   nav.tabs{border-radius:999px!important;margin:4px 0 8px!important;width:auto!important}
   nav.tabs button{height:34px!important;padding:0 12px!important;flex:0 0 auto!important}
@@ -991,8 +973,6 @@ nav.tabs button .badge2{margin-left:6px}
 }
 .sub,#cfgAviso,.pctBat,dt,dd,pre.loglet,button,.quick-rak-cmd,footer,#panelVersion,.linklike{font-size:13px!important}
 @media (max-width:860px){nav.tabs{border-top:none!important;background:var(--bg)} .devSidebar{border-bottom:none!important} #statusBar>div:not(#keyReminder){border-bottom:2px solid var(--bg)!important;border-right:none!important}}
-@media (max-width:860px){#chatContacts{display:none}}
-.msg.in.priv:hover{outline:1px solid #3b3161}
 footer{color:var(--dim2)}
 
 @media (max-width:860px){
@@ -1007,8 +987,7 @@ footer{color:var(--dim2)}
   .chatComposer select{flex:1;height:34px}
   .chatInWrap{flex-basis:100%;order:3}
   .chatInWrap input{height:38px;padding-left:8px}
-  #chatSend,#chatPull{height:34px}
-  #chatPull{width:34px}
+  #chatSend{height:34px}
   .mapSidebar{width:100%}
   .metric .v{font-size:18px}
   .kpi .kpiV{font-size:24px}
@@ -1016,6 +995,78 @@ footer{color:var(--dim2)}
   #statusBar>div:nth-child(2n){border-right:none}
   #statusBar>div:nth-child(2n+1){border-right:1px solid var(--brd)}
 }
+/* ===== Chat (1.48): conversaciones a la izquierda (pestañas en el móvil); a la derecha, la que está abierta ===== */
+#tab-chat .chatHead{flex-wrap:nowrap;padding:0 28px 8px 0;gap:12px}
+#tab-chat .chatHead .statusdot{position:absolute;top:22px;right:18px}
+#tab-chat .chatHeadTxt{min-width:0}
+#chatTitulo{margin:0;font-size:17px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatSub{margin:0;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab-chat .chatTools{flex-wrap:nowrap;width:auto;gap:2px}
+#tab-chat .chatTools button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 9px;border-color:transparent}
+#tab-chat .chatTools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#chatBuscarB[aria-expanded=true]{background:var(--hover);color:var(--fg)}
+.chatBuscar{display:flex;align-items:center;gap:12px;padding-bottom:8px}.chatBuscar[hidden]{display:none}
+.chatBuscar input{flex:1;min-width:0;height:36px}.chatBuscar span{font-size:13px;color:var(--dim);white-space:nowrap}
+.msg mark{background:#f2b23a;color:#14181f;border-radius:3px;padding:0 1px}
+.vacio{margin:auto;text-align:center;color:var(--dim);font-size:14px;line-height:1.5;padding:16px}
+.verMas{align-self:center;margin:4px 0 8px;border-color:var(--brd2);background:transparent;color:var(--dim)}
+.msg.in .who b{color:var(--autor,var(--fg))}
+.msg .meta{gap:2px 8px;color:var(--dim)}
+.msg.out .meta{justify-content:flex-end}
+.dato{white-space:nowrap}
+#tab-chat .chatcard:not(.chat-full) .chatTools button{width:36px;padding:0;justify-content:center}
+#tab-chat .chatcard:not(.chat-full) .chatTools button span,.msg .meta .resp span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* Responder y Ruta: con ratón aparecen sobre la esquina al pasar; con el dedo, dos iconos a la derecha de los datos */
+.msg .meta .acc{flex:none!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;gap:0}
+.msg .meta .resp{width:30px;height:26px;padding:0!important;justify-content:center;flex:none!important}
+@media (hover:hover) and (pointer:fine){.msg .meta .acc{position:absolute;right:6px;top:5px;background:var(--raise);border-radius:7px}.msg.in.priv .acc{background:#1b1730}}
+@media (pointer:coarse){.msg .meta .resp{width:42px;min-height:0!important;height:38px;margin:-9px 0!important}.msg .meta .acc{margin-right:-8px!important}}
+.msg.in .dato{background:rgba(255,255,255,.055);border-radius:5px;padding:0 6px}
+.dato.bien{color:var(--ok)}.dato.justo{color:var(--warn)}.dato.mal{color:#ff9a9a}
+.msg.out .acuse.si{color:#fff}
+.ccItem .ccSub{display:flex;width:100%;gap:8px;align-items:center}
+.ccSub>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccItem em{font:600 11px/18px var(--sans);min-width:18px;padding:0 5px;border-radius:9px;background:var(--ok);color:#06210f;text-align:center;font-variant-numeric:tabular-nums}
+@media (min-width:861px){
+  #tab-chat .chatcard{display:grid!important;grid-template:auto auto minmax(0,1fr) auto auto/220px minmax(0,1fr);column-gap:16px}
+  #tab-chat .chatcard>*{grid-column:2}
+  #tab-chat .chatBody{display:contents}
+  #tab-chat #chatContacts{grid-column:1;grid-row:1/-1;width:auto;border-right:1px solid var(--brd)!important;border-radius:0}
+  #tab-chat .chatHead{grid-row:1}#tab-chat .chatBuscar{grid-row:2}#tab-chat .chatComposer{grid-row:4}#tab-chat .chatnote{grid-row:5}
+  #tab-chat #chatBox{grid-column:2;grid-row:3;min-height:0}
+  #tab-chat .chatcard.chat-full{grid-template-columns:280px minmax(0,1fr)}
+  #tab-chat .sheetAsa,.ccNuevo{display:none}
+}
+@media (max-width:860px){
+  #tab-chat .chatHead{padding:0 14px 6px 0}
+  #tab-chat .chatHead .statusdot{top:6px;right:0}
+  #tab-chat .chatTools button{width:38px!important;height:38px;padding:0;justify-content:center}
+  #tab-chat .chatTools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #tab-chat .chatnote:not(.mal),#tab-chat .dato.via{display:none!important}   /* el WIO que lo oyó sale en «Ruta» */
+  #tab-chat .chatBody{flex-direction:column;gap:6px;margin-top:0}
+  #tab-chat #chatContacts{display:flex;width:auto;border:0;padding:0!important;flex:none}
+  #ccBuscar{display:none}
+  #ccLista{flex-direction:row;gap:6px;overflow-x:auto;scrollbar-width:none}
+  #ccLista::-webkit-scrollbar{display:none}
+  #chatContacts:not(.buscando) .ccItem{flex:none;flex-direction:row;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:999px;background:var(--raise);max-width:200px}
+  #chatContacts:not(.buscando) .ccItem.on{background:var(--fg)}
+  #chatContacts:not(.buscando) .ccItem.on b{color:var(--bg)}
+  #chatContacts:not(.buscando) :is(.ccSec,.ccVacio,.ccTop i,.ccSub>span){display:none}
+  #chatContacts:not(.buscando) :is(.ccTop,.ccSub){width:auto}
+  #chatContacts:not(.buscando) .ccSub:not(:has(em)){display:none}
+  #chatContacts:not(.buscando) .ccNuevo{background:transparent;color:var(--dim)}
+  #tab-chat #chatContacts.buscando{flex:1;min-height:0}
+  #chatContacts.buscando #ccBuscar{display:block}
+  #chatContacts.buscando #ccLista{flex-direction:column;overflow:auto}
+  #chatContacts.buscando .ccItem{min-height:42px;flex:none}
+  #chatContacts.buscando~#chatBox{display:none}
+  #tab-chat .chatCount:not(.lleno){display:none}
+}
+.dlgBorrar fieldset{border:0;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:2px}
+.dlgBorrar legend{font-size:13px;color:var(--dim);padding:0;margin-bottom:4px}
+.dlgBorrar label{display:flex;gap:10px;align-items:baseline;padding:6px 0;cursor:pointer;font-size:14px}
+.dlgBorrar label small{display:block;font-size:13px;color:var(--dim)}
+.dlgBorrar input[type=radio]{accent-color:var(--ok);width:auto;margin:0}
 </style>
 </head>
 <body>
@@ -1293,59 +1344,33 @@ footer{color:var(--dim2)}
   <div class="grid">
     <div class="card chatcard" id="card-chat">
       <div class="chatHead">
-        <div class="icon">💬</div>
         <div class="chatHeadTxt">
-          <div class="cardtitle">Chat de la malla</div>
-          <div class="cardsub">a través del WIO conectado al puente</div>
+          <h2 class="cardtitle" id="chatTitulo">Public</h2>
+          <div class="cardsub" id="chatSub">Canal</div>
         </div>
         <div class="chatTools">
-          <select id="chatFilter" title="Qué mensajes ver" aria-label="Qué mensajes ver">
-            <option value="chan0">Canal Public</option>
-            <option value="chan1">Canal 1</option>
-            <option value="chan2">Canal 2</option>
-            <option value="priv">Privados</option>
-          </select>
-          <select id="chatViaFilter" hidden title="Por qué WIO llegaron" aria-label="Por qué WIO llegaron">
-            <option value="all">Cualquier WIO</option>
-            <option value="1">Solo WIO1</option>
-            <option value="2">Solo WIO2</option>
-            <option value="3" hidden>Solo WIO3</option>
-            <option value="4" hidden>Solo WIO4</option>
-          </select>
-          <button id="chatDownload" title="Descargar historial">Descargar</button>
-          <button id="chatClear" title="Borrar historial (navegador y Raspberry)">Borrar</button>
-          <button id="btn-chat-full" title="Pantalla completa (Esc para salir)">Ampliar</button>
+          <button id="chatBuscarB" title="Buscar en esta conversación" aria-expanded="false" aria-controls="chatBuscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Buscar</span></button>
+          <button id="chatDownload" title="Exportar a texto, Excel o JSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Exportar</span></button>
+          <button id="chatClear" title="Borrar esta conversación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/></svg><span>Borrar</span></button>
+          <button id="btn-chat-full" title="Pantalla completa (Esc para salir)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>Ampliar</span></button>
         </div>
         <div class="statusdot" id="dot-chat"></div>
       </div>
+      <div class="chatBuscar" id="chatBuscar" hidden><input type="text" id="chatBuscarT" placeholder="Buscar en esta conversación" aria-label="Buscar en esta conversación" autocomplete="off"><span id="chatBuscarN" role="status"></span></div>
       <div class="chatBody">
-      <aside id="chatContacts" aria-label="Contactos">
-        <input type="text" id="ccBuscar" placeholder="Buscar contacto" autocomplete="off">
+      <aside id="chatContacts" aria-label="Conversaciones">
+        <input type="text" id="ccBuscar" placeholder="Escribir a…" aria-label="Buscar un contacto para escribirle" autocomplete="off">
         <div id="ccLista"></div>
       </aside>
-      <div id="chatBox">
-        <div class="msg sys">Conecta un WIO (pestaña Panel) para leer y enviar mensajes.</div>
-      </div>
+      <div id="chatBox" role="log" aria-label="Mensajes"></div>
       </div>
       <button id="chatAlFinal" type="button" hidden>↓ Ir al final</button>
       <div class="chatComposer">
-        <select id="chatNode" hidden aria-label="WIO por el que se envía" title="El chat siempre muestra los mensajes de ambos WIO; esto solo elige por cuál se envía">
-          <option value="1">WIO1</option>
-          <option value="2" selected>WIO2</option>
-          <option value="3" hidden>WIO3</option>
-          <option value="4" hidden>WIO4</option>
-        </select>
-        <select id="chatChan" title="Canal por el que se envía" aria-label="Canal por el que se envía">
-          <option value="0">Public</option>
-          <option value="1">Canal 1</option>
-          <option value="2">Canal 2</option>
-        </select>
         <div class="chatInWrap">
-          <input type="text" id="chatInput" placeholder="Escribe un mensaje..." maxlength="130" disabled>
+          <input type="text" id="chatInput" aria-label="Mensaje" placeholder="Escribe un mensaje…" maxlength="130" disabled>
           <span class="chatCount" id="chatCount">0/130</span>
         </div>
         <button class="p" id="chatSend" disabled>Enviar</button>
-        <button id="chatPull" aria-label="Leer mensajes ahora" title="Leer mensajes ahora">↻</button>
       </div>
       <div class="chatnote" id="chatNote">Sin nodo conectado.</div>
     </div>
@@ -1829,6 +1854,7 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w1-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w1-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w1-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w1-rev">Se hace al conectar.</div></div></div>
+        <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w1-agenda"></div></div><button id="g-w1-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w1-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w1-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w1-aj"><summary class="t" id="g-w1-aj-t">Ajustes del dispositivo</summary>
@@ -1857,6 +1883,7 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w2-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w2-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w2-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w2-rev">Se hace al conectar.</div></div></div>
+        <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w2-agenda"></div></div><button id="g-w2-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w2-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w2-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w2-aj"><summary class="t" id="g-w2-aj-t">Ajustes del dispositivo</summary>
@@ -1884,6 +1911,7 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w3-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w3-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w3-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w3-rev">Se hace al conectar.</div></div></div>
+        <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w3-agenda"></div></div><button id="g-w3-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w3-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w3-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w3-aj"><summary class="t" id="g-w3-aj-t">Ajustes del dispositivo</summary>
@@ -1911,6 +1939,7 @@ footer{color:var(--dim2)}
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w4-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w4-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w4-hash">Se lee al conectar.</div></div></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w4-rev">Se hace al conectar.</div></div></div>
+        <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w4-agenda"></div></div><button id="g-w4-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w4-pausa" hidden>Dejar de buscarlo</button></div>
         <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está esta casa. Te lleva al mapa para marcarla.</div></div><button id="btn-w4-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w4-aj"><summary class="t" id="g-w4-aj-t">Ajustes del dispositivo</summary>

@@ -3,6 +3,31 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.48.0] - 2026-12-22
+
+### Añadido
+- **La Raspberry recoge los mensajes sola**, haya o no un navegador abierto, y pone en hora a cada WIO al conectar y cada 6 h (al apagarse pierden el reloj).
+- **Acuse de los privados:** «✓ entregado en 1,2 s» cuando el equipo del destinatario lo confirma.
+- **Chat por conversaciones:** cada canal y cada privado con su último mensaje, la hora y cuántos faltan por leer; en el móvil, en pestañas. La cabecera dice qué conversación es, cuánta gente habla y cuántos mensajes hay.
+- **Nombres de los canales** leídos del WIO (antes «Canal 1» y «Canal 2» fijos). La clave del canal no sale de la Raspberry.
+- **Buscar** en la conversación, con o sin tildes, y «Ver anteriores» para llegar a todo el historial.
+- **Exportar** la conversación o todo el chat, en texto, Excel (CSV) o JSON, desde el historial completo.
+- Gestión → Equipos → **Agenda:** cuántos contactos lleva el WIO y si, llena, deja sitio a los nuevos quitando al que lleva más tiempo sin oírse. Al activarlo, tu repetidor queda de favorito.
+
+### Cambiado
+- Cada mensaje enseña los saltos, la señal (en verde, ámbar o rojo) y el WIO que lo oyó; el nombre lleva color propio.
+- Se guardan 2000 mensajes de canales y, aparte, 1000 privados: un canal con mucho tráfico ya no los echa.
+- El destino de lo que escribes es la conversación abierta; fuera el desplegable de canales.
+- Analítica pide sus tres lecturas a la vez.
+
+### Corregido
+- Con dos navegadores abiertos cada mensaje salía solo en uno, y lo borrado volvía desde el otro.
+- Borrar un canal recortaba el historial de la Raspberry a los 300 mensajes del navegador.
+- Con el WIO apagado, el relé deshacía el emparejamiento bueno de Windows y al encenderlo tardaba más de un minuto en volver.
+- En el móvil los avisos largos salían como un óvalo encima de «Enviar».
+- Reiniciar el servicio de la Raspberry tardaba 90 s y podía perder lo último del registro de radio; ahora, un par de segundos.
+- `GET /api/ble/chat` va comprimido. La cola de mensajes del WIO ya no se puede vaciar desde el navegador.
+
 ## [1.47.0] - 2026-12-22
 
 ### Seguridad

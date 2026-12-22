@@ -159,7 +159,10 @@ async def pair_with_pin(address: str, label: str, forzar: bool = False) -> None:
             | DevicePairingKinds.CONFIRM_PIN_MATCH | DevicePairingKinds.DISPLAY_PIN)
     finally:
         custom.remove_pairing_requested(token)
-    log.info('%s: emparejado con PIN -> estado %s', label, int(result.status))
+    estado = int(result.status)
+    if estado not in (0, 3):   # PAIRED y ALREADY_PAIRED; todo lo demás es un fallo
+        raise RuntimeError(f'Windows no lo empareja (código {estado})')
+    log.info('%s: emparejado con PIN', label)
 
 
 def _escanear(addr: str, names: tuple[str, ...], segundos: float) -> tuple[str, str] | None:
@@ -199,6 +202,9 @@ class Wio:
         # (scanning/connecting) de cada reintento, hasta que conecte.
         self.last_failure = ''
         self.rehacer_vinculo = False
+        # ¿El último escaneo lo oyó? Con el WIO apagado no se toca su vínculo:
+        # se deshacía el bueno y ya no se podía rehacer (22/12/2026).
+        self.visto = True
         self.responses: asyncio.Queue[bytes] = asyncio.Queue()
         # Con tope: sin gateway la cola crecia sin fin y al reconectar
         # soltaba avisos de hace horas.
@@ -267,7 +273,9 @@ class Wio:
             hallado = await asyncio.wait_for(
                 asyncio.to_thread(_escanear, addr, self.names, SCAN_SECONDS), SCAN_SECONDS * 3 + 20)
             if hallado:
+                self.visto = True
                 return BLEDevice(hallado[0], hallado[1], None)
+        self.visto = False
         # Si Windows ya tiene el nodo conectado, este deja de anunciarse y
         # ningun escaneo lo ve: por direccion WinRT lo alcanza igual.
         if addr:
@@ -275,11 +283,13 @@ class Wio:
         return None
 
     async def connect(self) -> None:
-        # Se arregla solo: cada 3 fallos seguidos se rehace el emparejamiento
-        # con Windows (quitar y volver a emparejar con el PIN), sin tocar nada.
+        # Se arregla solo: cada 3 fallos seguidos con el WIO a la vista se rehace
+        # el emparejamiento con Windows. Si no se le oye está apagado o lejos.
         try:
             await self._conectar()
         except Exception:
+            if not self.visto:
+                raise
             self.fallos_seguidos = getattr(self, 'fallos_seguidos', 0) + 1
             if self.fallos_seguidos % 3 == 0:
                 self.rehacer_vinculo = True
@@ -297,7 +307,9 @@ class Wio:
                 raise RuntimeError(f'{self.label} no encontrado')
             self.set_state(CONNECTING)
             log.info('%s: %s (%s)', self.label, device.name, getattr(device, 'address', '?'))
-            if PAIR:
+            self.pair_fallido = False
+            # rehacer_vinculo sin verlo: contestó hace nada y pidió autenticarse.
+            if PAIR and (self.visto or self.rehacer_vinculo):
                 try:
                     # Sin tope, un pair_async de Windows que no termina dejaba
                     # este lock cogido para siempre y el relay entero colgado
@@ -305,7 +317,6 @@ class Wio:
                     await asyncio.wait_for(
                         pair_with_pin(device.address, self.label, forzar=self.rehacer_vinculo),
                         PAIR_TIMEOUT)
-                    self.pair_fallido = False
                 except Exception as exc:
                     self.pair_fallido = True
                     log.warning('%s: emparejamiento con PIN fallido: %s', self.label, exc or 'sin respuesta')

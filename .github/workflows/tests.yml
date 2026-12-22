@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-      - run: pip install playwright==1.63.0
+      - run: pip install playwright==1.63.0 -r bridge/requirements.txt
       - run: python -m playwright install --with-deps chromium
       - run: npm ci --prefix tools/e2e
       - run: python tools/e2e/test_e2e.py
@@ -50,3 +50,4 @@ jobs:
       - run: python tools/e2e/test_zonas.py
       - run: python tools/e2e/test_chat_raro.py
       - run: python tools/e2e/test_apagados.py
+      - run: python tools/e2e/test_wio_vivo.py

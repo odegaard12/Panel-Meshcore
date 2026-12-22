@@ -123,6 +123,8 @@ class Manejador(http.server.BaseHTTPRequestHandler):
         return self._enviar(b'no encontrado', 'text/plain', 404)
 
     def do_POST(self):
+        if self.path == '/api/ble/chat/borrar':
+            return self._json({'ok': True, 'borrados': 0})
         self._json({'error': 'ejemplo: solo lectura'}, 503)
 
 

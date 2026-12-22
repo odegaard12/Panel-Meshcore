@@ -20,7 +20,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.47.0';
+const PANEL_VERSION='1.48.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -75,13 +75,11 @@ const wNodes={1:null,2:null,3:null,4:null};
 // ============ Pestañas ============
 let unreadChat=0;
 function showTab(name){
-  const venia=document.querySelector('.tabview.on')?.id;   // pestaña de la que se sale
   if(name==='mapa'){ name='equipos'; setTimeout(()=>document.querySelector('.devTab[data-dev="mapa"]')?.click(),0); }
   document.querySelectorAll('nav.tabs button').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('on',on); b.setAttribute('aria-current',on?'page':'false'); });
   document.querySelectorAll('.tabview').forEach(v=>v.classList.toggle('on',v.id==='tab-'+name));
   document.body.dataset.tab=name;
-  if(venia==='tab-chat' && name!=='chat') marcarChatVisto();
-  if(name==='chat'){ unreadChat=0; updateChatBadge(); fitChatCardToViewport(); requestAnimationFrame(()=>posicionarChat()); }
+  if(name==='chat'){ fitChatCardToViewport(); requestAnimationFrame(()=>rehacerChat()); }
   if(name==='mapa') fitMapWrapToViewport();
   // Un solo mapa (el completo, con sus capas y herramientas): vive en el
   // Panel y se lleva al Chat cuando se abre.
@@ -124,7 +122,7 @@ function updateChatBadge(){
   // Con la pestaña del navegador en segundo plano, el numero se ve en el titulo.
   document.title=(unreadChat>0?'('+unreadChat+') ':'')+TITULO_BASE;
   const b=$('#chatBadge');
-  if(unreadChat>0){ b.style.display='inline-block'; b.textContent=unreadChat; }
+  if(unreadChat>0){ b.style.display='inline-block'; b.textContent=unreadChat>99?'99+':unreadChat; }
   else b.style.display='none';
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
@@ -1356,13 +1354,11 @@ $('#btn-rak-remote-send').onclick=async()=>{
 $('#rak-remote-cmd').onkeydown=e=>{ if(e.key==='Enter') $('#btn-rak-remote-send').click(); };
 
 // ==================== CHAT ====================
-const seenMsgs=new Set();
-
 // El chat vivia solo en memoria: recargar la pagina (o que el kiosko de la Pi
 // se reinicie) lo borraba entero aunque los mensajes siguieran en el nodo.
 // Se guarda en localStorage de este navegador para que sobreviva a recargas.
 const CHAT_LOG_KEY='meshcore-chat-log';
-const CHAT_LOG_MAX=300;
+const CHAT_LOG_MAX=3000;
 function loadChatLog(){
   try{ return JSON.parse(localStorage.getItem(CHAT_LOG_KEY))||[]; }
   catch(e){ return []; }
@@ -1371,13 +1367,40 @@ function saveChatLog(log){
   try{ localStorage.setItem(CHAT_LOG_KEY, JSON.stringify(log.slice(-CHAT_LOG_MAX))); }
   catch(e){ /* localStorage lleno o bloqueado: el chat sigue funcionando, solo no persiste */ }
 }
-const CANAL_NOMBRE={chan0:'Public',chan1:'Canal 1',chan2:'Canal 2',priv:'Privado'};
-function colorDe(t){ let h=0; for(const c of String(t)) h=(h*31+c.charCodeAt(0))>>>0; return 'hsl('+(h%360)+',52%,40%)'; }
-function inicialesDe(t){
-  const p=String(t).replace(/[^\p{L}\p{N} _.-]/gu,'').trim().split(/[\s_.-]+/).filter(Boolean);
-  if(!p.length) return '?';
-  return (p[0][0]+(p[1]?p[1][0]:(p[0][1]||''))).toUpperCase();
+// Una conversación es un canal ('chan0'…) o un privado ('p:Nombre').
+let convSel=null, convPk=null, canalSel='0';   // privado abierto (nombre y clave) o canal
+const leeLocal=k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
+const guardaLocal=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+// «… · a Nombre» al final del meta: a quién iba un privado mío. Entero: «a Ana» no es «a Anabel».
+function destinoDe(meta){ const m=String(meta||''), i=m.lastIndexOf('· a '); return i<0?'':m.slice(i+4).trim(); }
+function convDe(e){ return e.kind==='priv'?'p:'+(e.cls==='in'?e.who:destinoDe(e.meta)):e.kind; }
+function convActual(){ return convSel?'p:'+convSel:'chan'+canalSel; }
+// Los nombres de los canales los da cada WIO. ponytail: si dos WIO tienen canales distintos en el mismo
+// hueco, manda el primero; para separarlos habría que guardar el WIO en cada mensaje.
+function nombreCanal(kind){
+  const n=String(kind).replace('chan',''), cs=leeLocal('meshcore-canales')||{};
+  for(const i of WIOS) if(cs[i]&&cs[i][n]) return cs[i][n];
+  return n==='0'?'Public':'Canal '+n;
 }
+function nombreConv(k){ return k.startsWith('p:')?k.slice(2):nombreCanal(k); }
+// Hasta dónde has leído cada conversación, con la hora de llegada que pone la Raspberry.
+function leidos(){
+  let l=leeLocal('meshcore-chat-leido');
+  if(!l||!l.base){ l={base:+localStorage.getItem('meshcore-chat-visto')||Date.now()}; guardaLocal('meshcore-chat-leido',l); }
+  return l;
+}
+const llegada=e=>e.rxat||e.at||0;
+function sinLeer(log){
+  const l=leidos(), n={};
+  for(const e of log) if(e.cls==='in'){ const k=convDe(e); if(llegada(e)>(l[k]||l.base)) n[k]=(n[k]||0)+1; }
+  return n;
+}
+function marcarLeida(k){
+  const l=leidos(), u=Math.max(0,...loadChatLog().filter(e=>e.cls==='in'&&convDe(e)===k).map(llegada));
+  if(u>(l[k]||l.base)){ l[k]=u; guardaLocal('meshcore-chat-leido',l); }
+}
+function viendoChat(){ return $('#tab-chat').classList.contains('on')&&document.visibilityState==='visible'; }
+function colorDe(t){ let h=0; for(const c of String(t)) h=(h*31+c.charCodeAt(0))>>>0; return 'hsl('+(h%360)+',58%,74%)'; }
 function etiquetaDia(at){
   const d=new Date(at), x=new Date(at), hoy=new Date();
   x.setHours(0,0,0,0); hoy.setHours(0,0,0,0);
@@ -1403,155 +1426,195 @@ function cuerpoHtml(t){
 }
 const IC_RESP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
 const IC_RUTA='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>';
-function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null,extra=null){
-  const box=$('#chatBox');
-  const first=box.querySelector('.msg.sys');
-  if(first && first.textContent.startsWith('Conecta un WIO')) first.remove();
-  if(at==null) at=persist?Date.now():atDesdeMeta(meta);
-  // Separador de dia: con el historial de varios dias ya no hace falta la
-  // fecha entera en cada burbuja.
-  if(at){
-    const dia=new Date(at).toDateString();
-    if(box.dataset.lastDay!==dia){
-      box.dataset.lastDay=dia;
-      const sep=document.createElement('div');
-      sep.className='msg sys daysep'; sep.dataset.kind='sys';
-      sep.innerHTML='<span>'+esc(etiquetaDia(at))+'</span>';
-      box.appendChild(sep);
-    }
+const textoSaltos=n=>n==null?'':n===0?'directo':n+(n===1?' salto':' saltos');
+const horaCorta=at=>new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+// En un canal MeshCore el texto llega como «Nombre: mensaje».
+function autorYTexto(e){
+  const m=e.cls==='in'&&String(e.kind).startsWith('chan')&&String(e.text).match(/^([^:\n]{1,32}):\s*([\s\S]*)$/);
+  return m?[m[1],m[2]]:[e.cls==='in'?e.who||'?':null,e.text];
+}
+function datosHtml(e,at){
+  const chip=(t,c,ti)=>'<span class="dato'+(c?' '+c:'')+'"'+(ti?' title="'+esc(ti)+'"':'')+'>'+esc(t)+'</span>', m=String(e.meta||'');
+  let h=at?'<time>'+horaCorta(at)+'</time>':'';
+  if(e.cls==='in'){
+    const snr=e.snr!=null?e.snr:(m.match(/SNR (-?\d+(?:[.,]\d+)?)/)||[])[1], via=(m.match(/· vía (.+)$/)||[])[1];
+    if(e.hops!=null) h+=chip(textoSaltos(e.hops),'','Repetidores por los que pasó');
+    if(snr!=null){ const v=+String(snr).replace(',','.'); h+=chip(String(v).replace('.',',')+' dB',v>=5?'bien':v>=0?'justo':'mal','Señal sobre ruido (SNR) con la que lo oyó tu WIO'); }
+    if(via) h+=chip(via,'via','WIO que lo oyó');
+  }else{
+    const por=(m.match(/enviado por ([^·]+)/)||[])[1];
+    if(por) h+=chip('por '+por.trim());
+    if(e.ack) h+='<span class="acuse'+(e.entregado!=null?' si':'')+'" data-ack="'+esc(e.ack)+'" title="El equipo del destinatario confirma cuando lo recibe">'+textoAcuse(e.entregado)+'</span>';
   }
-  const pegado=box.scrollHeight-box.scrollTop-box.clientHeight<140;   // si estabas leyendo arriba, no te arrastra
-  const d=document.createElement('div');
-  d.className='msg '+cls+(kind==='priv'&&cls!=='sys'?' priv':'')+(persist&&cls!=='sys'?' nuevo':'');
-  d.dataset.kind=kind;
-  const m=String(meta||'');
-  d.dataset.via=WIOS.find(i=>m.includes(CFG.wios[i].nombre.replace(/^MeshCore-/,'')))||'';
-  // En un canal MeshCore el texto llega como "Nombre: mensaje"; el nombre va
-  // arriba en la burbuja y a su inicial en el circulo, no mezclado en el texto.
-  let quien=who, cuerpo=text;
-  if(cls==='in' && String(kind).startsWith('chan')){
-    const m=String(text).match(/^([^:\n]{1,32}):\s*([\s\S]*)$/);
-    if(m){ quien=m[1]; cuerpo=m[2]; }
-  }
-  let html='';
-  if(cls==='in'){
-    d.dataset.ini=inicialesDe(quien||'?');
-    d.style.setProperty('--avc',colorDe(quien||'?'));
-    html+='<div class="who"><b>'+esc(quien||'?')+'</b><span class="chip">'+esc(CANAL_NOMBRE[kind]||kind)+'</span></div>';
-  }else if(who) html+='<div class="who">'+esc(who)+'</div>';
-  html+='<div class="body">'+cuerpoHtml(cuerpo)+'</div>';
-  if(meta){
-    const corta=String(meta).replace(/^\d{1,2}\/\d{1,2}\/\d{4},?\s*/,'').replace(/(\d{1,2}:\d{2}):\d{2}/,'$1');
-    html+='<div class="meta">'+esc(corta)+(cls==='out'&&CANAL_NOMBRE[kind]&&!corta.includes(CANAL_NOMBRE[kind])?' · '+esc(CANAL_NOMBRE[kind]):'')+
-      (cls==='in'?'<span class="acc"><button type="button" class="resp" title="Responder a '+esc(quien||'')+'">'+IC_RESP+'Responder</button>'+
-      (extra&&extra.rxat?'<button type="button" class="resp ruta" title="Por dónde llegó este mensaje">'+IC_RUTA+'Ruta</button>':'')+'</span>':'')+'</div>';
-  }
-  d.innerHTML=html;
-  // Mensajes seguidos del mismo remitente (menos de 5 min): sin repetir avatar ni nombre.
-  const prev=box.lastElementChild;
-  if(cls==='in' && prev && prev.classList.contains('in') && prev.dataset.quien===String(quien) &&
-     prev.dataset.kind===String(kind) && at && prev.dataset.at && at-prev.dataset.at<300000) d.classList.add('cont');
-  d.dataset.quien=String(quien); if(at) d.dataset.at=at;
-  if(extra&&extra.rxat){ d.dataset.rxat=extra.rxat; if(extra.hops!=null) d.dataset.hops=extra.hops; if(extra.snr!=null) d.dataset.snr=extra.snr; }
-  applyChatFilterTo(d);
+  return h;
+}
+function separarDia(at){
+  const box=$('#chatBox'), dia=at&&new Date(at).toDateString(); if(!dia||box.dataset.lastDay===dia) return;
+  box.dataset.lastDay=dia;
+  box.insertAdjacentHTML('beforeend','<div class="msg sys daysep"><span>'+esc(etiquetaDia(at))+'</span></div>');
+}
+// Añade una burbuja (o un aviso) al final de la conversación abierta.
+function burbuja(e,nuevo){
+  const box=$('#chatBox'), at=e.at||atDesdeMeta(e.meta), d=document.createElement('div');
+  if(e.cls==='sys'){ d.className='msg sys'; d.textContent=e.text; box.appendChild(d); return d; }
+  separarDia(at);
+  const [quien,cuerpo]=autorYTexto(e), prev=box.lastElementChild;
+  d.className='msg '+e.cls+(e.kind==='priv'?' priv':'')+(nuevo?' nuevo':'');
+  d.dataset.kind=e.kind; d.dataset.quien=quien||''; if(at) d.dataset.at=at;
+  if(e.rxat){ d.dataset.rxat=e.rxat; if(e.hops!=null) d.dataset.hops=e.hops; if(e.snr!=null) d.dataset.snr=e.snr; }
+  // Mensajes seguidos del mismo remitente (menos de 5 min): sin repetir el nombre.
+  if(prev&&prev.classList.contains(e.cls)&&prev.dataset.quien===d.dataset.quien&&at&&at-prev.dataset.at<300000) d.classList.add('cont');
+  if(quien) d.style.setProperty('--autor',colorDe(quien));
+  d.innerHTML=(quien?'<div class="who"><b>'+esc(quien)+'</b></div>':'')+'<div class="body">'+cuerpoHtml(cuerpo)+'</div><div class="meta">'+datosHtml(e,at)+
+    (e.cls==='in'?'<span class="acc"><button type="button" class="resp" title="Responder a '+esc(quien)+'">'+IC_RESP+'<span>Responder</span></button>'+
+      (e.rxat?'<button type="button" class="resp ruta" title="Por dónde llegó este mensaje">'+IC_RUTA+'<span>Ruta</span></button>':'')+'</span>':'')+'</div>';
+  if(chatBusca) resaltar(d,plano(chatBusca));
   box.appendChild(d);
-  // Con dias de chat abierto el DOM crecia sin limite y el scroll se arrastraba.
-  while(box.children.length>600) box.firstElementChild.remove();
-  if(pegado||cls==='out') box.scrollTop=box.scrollHeight;
-  if(persist){
-    const log=loadChatLog();
-    log.push({cls,who,text,meta,dedupKey,kind,at,...(extra||{})});
-    saveChatLog(log);
-    srv('/chat','POST',{entries:[log[log.length-1]]});
+  return d;
+}
+function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null,extra=null,subir=true){
+  if(at==null&&persist) at=Date.now();
+  const box=$('#chatBox'), e={cls,who,text,meta,dedupKey,kind,at,...(extra||{})};
+  if(persist&&cls!=='sys'){
+    const log=loadChatLog(); log.push(e); saveChatLog(log);
+    if(subir) srv('/chat','POST',{entries:[e]});
+  }
+  if(cls==='sys'||(convDe(e)===convActual()&&!chatBusca)){
+    box.querySelector('.vacio')?.remove();
+    const pegado=box.scrollHeight-box.scrollTop-box.clientHeight<140;   // si estabas leyendo arriba, no te arrastra
+    burbuja(e,persist);
+    while(box.children.length>600) box.firstElementChild.remove();   // días de chat abierto
+    if(pegado||cls!=='in') box.scrollTop=box.scrollHeight;
+    actualizarAlFinal();
+    if(cls==='in'&&viendoChat()) marcarLeida(convActual());
+    if(cls!=='sys'&&persist) pintarCabecera(loadChatLog().filter(x=>convDe(x)===convActual()));
+  }
+  if(cls!=='sys'&&persist) pintarContactos();
+}
+// Pinta la conversación abierta: lo último, con una línea donde empieza lo que no habías leído.
+const VER_DE_GOLPE=150;
+let chatVer=VER_DE_GOLPE, chatBusca='';
+const plano=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function resaltar(el,q){
+  const w=document.createTreeWalker(el.querySelector('.body'),NodeFilter.SHOW_TEXT), ns=[]; while(w.nextNode()) ns.push(w.currentNode);
+  for(const n of ns){
+    const i=plano(n.data).indexOf(q); if(i<0||i+q.length>n.length) continue;
+    const r=n.splitText(i), m=document.createElement('mark'); r.splitText(q.length); r.replaceWith(m); m.append(r);
   }
 }
-// «Última vez que vi el chat»: al abrirlo se coloca en lo primero que no habías visto
-// (con una línea «N mensajes nuevos») o, si no hay nada nuevo, al final.
-function marcarChatVisto(){ try{ localStorage.setItem('meshcore-chat-visto',String(Date.now())); }catch(e){} }
-function posicionarChat(){
-  const box=$('#chatBox'); if(!box) return;
-  box.querySelector('#chatNuevos')?.remove();
-  let visto=0; try{ visto=+localStorage.getItem('meshcore-chat-visto')||0; }catch(e){}
-  const nuevos=visto?[...box.querySelectorAll('.msg.in')].filter(m=>+m.dataset.at>visto&&m.style.display!=='none'):[];
-  if(nuevos.length){
-    const l=document.createElement('div'); l.id='chatNuevos'; l.className='msg sys daysep'; l.dataset.kind='sys';
-    l.innerHTML='<span>'+nuevos.length+(nuevos.length===1?' mensaje nuevo':' mensajes nuevos')+'</span>';
-    nuevos[0].before(l); box.scrollTop=Math.max(0,l.offsetTop-box.offsetTop-16);
-  }else box.scrollTop=box.scrollHeight;
-  actualizarAlFinal();
+// Cabecera: qué conversación es y qué hay en ella.
+function pintarCabecera(todos){
+  const gente=new Set(todos.filter(e=>e.cls==='in').map(e=>autorYTexto(e)[0])).size, c=convSel&&contactoSel();
+  $('#chatTitulo').textContent=nombreConv(convActual());
+  $('#chatSub').textContent=convSel?'Privado'+(c?' · '+(textoSaltos(c.hops)||'sin ruta fija'):''):
+    !todos.length?'Canal':(gente?gente+(gente===1?' persona':' personas')+' · ':'')+todos.length+(todos.length===1?' mensaje':' mensajes');
+  $('#chatDownload').disabled=$('#chatClear').disabled=!todos.length;
 }
+function rehacerChat(){
+  const box=$('#chatBox'), k=convActual(), todos=loadChatLog().filter(e=>convDe(e)===k), l=leidos(), q=plano(chatBusca);
+  const nuevos=q?[]:todos.filter(e=>e.cls==='in'&&llegada(e)>(l[k]||l.base));
+  const casan=q?todos.filter(e=>plano(e.text).includes(q)||plano(e.who||'').includes(q)):todos;
+  const log=casan.slice(-Math.max(chatVer,nuevos.length+20));
+  box.innerHTML=''; delete box.dataset.lastDay;
+  if(casan.length>log.length) box.innerHTML='<button type="button" class="verMas">Ver '+Math.min(VER_DE_GOLPE,casan.length-log.length)+' anteriores</button>';
+  if(!log.length) box.innerHTML='<div class="vacio">'+(q?'Nada con «'+esc(chatBusca)+'» en esta conversación.':
+    convSel?'Aún no habéis hablado. Escribe abajo para empezar.':'Aún no ha llegado nada a este canal.<br>Los mensajes se recogen solos, también con el panel cerrado.')+'</div>';
+  let linea=null;
+  for(const e of log){
+    if(e===nuevos[0]&&viendoChat()){
+      separarDia(e.at);
+      box.insertAdjacentHTML('beforeend','<div id="chatNuevos" class="msg sys daysep"><span>'+nuevos.length+(nuevos.length===1?' mensaje nuevo':' mensajes nuevos')+'</span></div>');
+      linea=box.lastElementChild;
+    }
+    burbuja(e);
+  }
+  box.scrollTop=linea?Math.max(0,linea.offsetTop-box.offsetTop-16):box.scrollHeight;
+  actualizarAlFinal();
+  if(viendoChat()) marcarLeida(k);
+  pintarCabecera(todos);
+  $('#chatBuscarN').textContent=q?casan.length+(casan.length===1?' mensaje':' mensajes'):'';
+  pintarContactos(); refreshChatUI();
+}
+$('#chatBox').addEventListener('click',e=>{
+  if(!e.target.closest('.verMas')) return;
+  const box=$('#chatBox'), abajo=box.scrollHeight-box.scrollTop;
+  chatVer+=VER_DE_GOLPE; rehacerChat(); box.scrollTop=box.scrollHeight-abajo;   // sin moverte de donde leías
+});
+// Buscar dentro de la conversación.
+function buscarEnChat(abrir){
+  $('#chatBuscar').hidden=!abrir; $('#chatBuscarB').setAttribute('aria-expanded',String(abrir));
+  const habia=chatBusca; if(abrir) $('#chatBuscarT').focus(); else{ $('#chatBuscarT').value=''; chatBusca=''; if(habia) rehacerChat(); }
+}
+$('#chatBuscarB').onclick=()=>buscarEnChat($('#chatBuscar').hidden);
+$('#chatBuscarT').oninput=()=>{ chatBusca=$('#chatBuscarT').value.trim(); rehacerChat(); };
+$('#chatBuscarT').onkeydown=e=>{ if(e.key==='Escape'){ e.stopPropagation(); buscarEnChat(false); $('#chatBuscarB').focus(); } };
 // Botón «Ir al final» cuando estás leyendo mensajes antiguos.
 function actualizarAlFinal(){
   const box=$('#chatBox'), b=$('#chatAlFinal'); if(!box||!b) return;
   b.hidden = box.scrollHeight-box.scrollTop-box.clientHeight<260;
 }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&$('#tab-chat').classList.contains('on')) marcarChatVisto(); });
-window.addEventListener('pagehide',()=>{ if($('#tab-chat').classList.contains('on')) marcarChatVisto(); });
+// Al volver a la ventana con el chat abierto, lo que llegó mientras tanto queda señalado y leído.
+document.addEventListener('visibilitychange',()=>{ if(viendoChat()&&!chatBusca&&sinLeer(loadChatLog())[convActual()]) rehacerChat(); });
 function chatAviso(t){
   document.getElementById('chatAvisoUno')?.remove();
   chatAdd('sys',null,t,'',false);
   const l=$('#chatBox').lastElementChild; if(l) l.id='chatAvisoUno';
 }
-// Días sin ningún mensaje visible (al mirar una conversación): fuera el separador.
-function ocultarDiasVacios(){
-  let sep=null, hay=false;
-  const cierra=()=>{ if(sep) sep.style.display=hay?'':'none'; };
-  for(const el of $('#chatBox').children){
-    if(el.classList.contains('daysep')&&el.id!=='chatNuevos'){ cierra(); sep=el; hay=false; }
-    else if(el.style.display!=='none'&&!el.classList.contains('sys')) hay=true;
+// ---- Exportar: la conversación abierta o todo, para leer (texto), para Excel (CSV) o para otro programa (JSON). ----
+function chatATexto(log){
+  let conv=null, dia=null, s='';
+  const orden=[...new Set(log.map(convDe))];
+  for(const e of orden.flatMap(k=>log.filter(x=>convDe(x)===k))){
+    const k=convDe(e), d=new Date(e.at).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}), [quien,cuerpo]=autorYTexto(e);
+    if(k!==conv){ s+=(s?'\n\n':'')+'== '+(k.startsWith('p:')?'Privado con ':'Canal ')+nombreConv(k)+' ==\n'; conv=k; dia=null; }
+    if(d!==dia){ s+='\n'+d+'\n'; dia=d; }
+    s+='['+horaCorta(e.at)+'] '+(quien||'Yo')+': '+cuerpo+'\n';
   }
-  cierra();
+  return s;
 }
-function applyChatFilterTo(el){
-  const f=$('#chatFilter')?.value||'all';
-  const via=$('#chatViaFilter')?.value||'all';
-  let passKind = f==='all' || el.classList.contains('sys') || el.dataset.kind===f;
-  if(typeof convSel!=='undefined' && convSel && !el.classList.contains('sys')){
-    const quien=el.querySelector('.who b')?.textContent||'';
-    const meta=el.querySelector('.meta')?.textContent||'';
-    passKind = el.dataset.kind==='priv' && (quien===convSel || metaEsA(meta,convSel));
-  }
-  const passVia = via==='all' || el.classList.contains('sys') || el.dataset.via==='' || String(el.dataset.via)===via;
-  el.style.display = (passKind && passVia) ? '' : 'none';
-}
-$('#chatFilter').onchange=$('#chatViaFilter').onchange=()=>{
-  $('#chatBox').querySelectorAll('.msg').forEach(applyChatFilterTo); ocultarDiasVacios();
-};
-$('#chatDownload').onclick=()=>{
-  const log=loadChatLog();
-  const lines=log.map(e=>{
-    const who=e.who?('['+e.who+'] '):'';
-    const meta=e.meta?(' ('+e.meta+')'):'';
-    return who+e.text+meta;
+function chatACsv(log){
+  // Un texto que empiece por = + - @ lo ejecutaría Excel como fórmula, y lo escribe cualquiera de la malla.
+  const c=v=>{ const s=String(v??''); return '"'+(/^[=+\-@\t\r]/.test(s)&&!/^-?\d+(,\d+)?$/.test(s)?"'":'')+s.replace(/"/g,'""')+'"'; };
+  const num=v=>v==null?'':String(v).replace('.',',');
+  const filas=log.map(e=>{
+    const d=new Date(e.at), [quien,cuerpo]=autorYTexto(e);
+    return [d.toLocaleDateString('es-ES'),d.toLocaleTimeString('es-ES'),nombreConv(convDe(e)),quien||'Yo',cuerpo,e.hops,num(e.snr),num(e.entregado==null?null:e.entregado/1000)].map(c).join(';');
   });
-  const blob=new Blob([lines.join('\n')],{type:'text/plain'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='meshcore-chat-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.txt';
-  a.click();
-};
-// «… · a Nombre» al final: comparación exacta, no por trozo (Ana ≠ Anabel).
-function metaEsA(meta,n){ const m=String(meta||''), i=m.lastIndexOf('· a '); return i>=0 && m.slice(i+4).trim()===n; }
+  return '\ufeff'+['Fecha;Hora;Conversación;Quién;Mensaje;Saltos;SNR (dB);Entregado en (s)',...filas].join('\r\n');
+}
+function abrirExportar(todo){
+  let dlg=document.getElementById('dlgExportar');
+  if(!dlg){
+    dlg=document.createElement('dialog'); dlg.id='dlgExportar'; dlg.className='dlgBorrar'; dlg.setAttribute('aria-labelledby','dlgExpT');
+    const op=(n,v,txt,sub)=>'<label><input type="radio" name="'+n+'" value="'+v+'"><span>'+txt+(sub?'<small>'+sub+'</small>':'')+'</span></label>';
+    dlg.innerHTML='<h3 id="dlgExpT">Exportar el chat</h3><form method="dialog"><fieldset><legend>Qué</legend>'+op('que','conv','Solo «<b id="expConv"></b>»')+op('que','todo','Todo el chat')+
+      '</fieldset><fieldset><legend>Formato</legend>'+op('fmt','txt','Texto','para leer o compartir')+op('fmt','csv','Excel (CSV)','una fila por mensaje, con saltos y señal')+op('fmt','json','JSON','todos los datos, para otro programa')+
+      '</fieldset><div class="dlgBt"><button type="button" id="expNo">Cancelar</button><button type="button" id="expSi" class="p">Descargar</button></div></form>';
+    document.body.appendChild(dlg);
+    dlg.querySelector('[name=fmt]').checked=true;
+    dlg.querySelector('#expNo').onclick=()=>dlg.close();
+    dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
+    dlg.querySelector('#expSi').onclick=async()=>{
+      const f=dlg.querySelector('form'), k=convActual(), que=f.que.value, fmt=f.fmt.value; dlg.close();
+      const r=await srv('/chat','GET');   // el historial entero está en la Raspberry
+      const log=((r&&r.log)||loadChatLog()).filter(e=>que==='todo'||convDe(e)===k);
+      const datos=fmt==='txt'?chatATexto(log):fmt==='csv'?chatACsv(log):JSON.stringify(log,null,1);
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([datos],{type:{txt:'text/plain',csv:'text/csv',json:'application/json'}[fmt]+';charset=utf-8'}));
+      a.download='meshcore-'+(que==='todo'?'chat':plano(nombreConv(k)).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chat')+'-'+new Date().toISOString().slice(0,10)+'.'+fmt;
+      a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    };
+  }
+  dlg.querySelector('#expConv').textContent=nombreConv(convActual());
+  dlg.querySelector('[name=que][value='+(todo?'todo':'conv')+']').checked=true;
+  dlg.showModal();
+}
+$('#chatDownload').onclick=()=>abrirExportar(false);
 function alcanceBorrado(){
-  const log=loadChatLog();
-  const deConv=n=>e=>e.kind==='priv'&&(e.who===n||metaEsA(e.meta,n));
-  if(convSel){ const n=convSel, f=deConv(n); return {titulo:'«'+n+'»', cuantos:log.filter(f), resto:e=>!f(e), conv:true}; }
-  if(canalSel!=='all'){ const k='chan'+canalSel, nom=CANAL_NOMBRE[k]||('Canal '+canalSel); return {titulo:'el canal «'+nom+'»', cuantos:log.filter(e=>e.kind===k), resto:e=>e.kind!==k}; }
-  return {titulo:'todo el chat', cuantos:log, resto:()=>false};
+  const k=convActual();
+  return {titulo:(convSel?'':'el canal ')+'«'+nombreConv(k)+'»', cuantos:loadChatLog().filter(e=>convDe(e)===k), resto:e=>convDe(e)!==k, conv:!!convSel, que:convSel?{conv:convSel}:{canal:k}};
 }
-function etiquetaBorrar(){
-  const b=$('#chatClear'); if(!b) return;
-  const a=convSel?'Borrar chat':(canalSel!=='all'?'Borrar canal':'Borrar todo'); b.textContent=a; b.title=a+' (navegador y Raspberry)';
-}
-function rehacerChat(){
-  const box=$('#chatBox'); box.innerHTML=''; delete box.dataset.lastDay; seenMsgs.clear();
-  const log=loadChatLog();
-  if(!log.length) box.innerHTML='<div class="msg sys">Conecta un WIO (pestaña Panel) para leer y enviar mensajes.</div>';
-  for(const e of log){ chatAdd(e.cls,e.who,e.text,e.meta,false,null,e.kind||'out',e.at||null,e); if(e.dedupKey) seenMsgs.add(e.dedupKey); }
-  if(typeof pintarContactos==='function') pintarContactos();
-  posicionarChat();
-}
-function alcanceTodo(){ return {titulo:'todo el chat', cuantos:loadChatLog(), resto:()=>false}; }
+function alcanceTodo(){ return {titulo:'todo el chat', cuantos:loadChatLog(), resto:()=>false, que:{todo:true}}; }
 function abrirBorrado(todo){
   const a=todo?alcanceTodo():alcanceBorrado(), n=a.cuantos.length;
   let dlg=document.getElementById('dlgBorrar');
@@ -1565,14 +1628,12 @@ function abrirBorrado(todo){
   dlg.querySelector('h3').textContent=n?('¿Borrar '+a.titulo+'?'):'No hay nada que borrar';
   dlg.querySelector('p').textContent=n?(n+(n===1?' mensaje guardado':' mensajes guardados')+' (en este navegador y en la Raspberry). No se borra nada de los nodos: si llegan de nuevo, volverán a aparecer.'):'En esta vista no hay mensajes guardados.';
   const si=dlg.querySelector('#dlgSi'); si.textContent=n?'Borrar mensajes':'Cerrar';
-  si.onclick=()=>{
+  si.onclick=async()=>{
     dlg.close();
     if(!n) return;
+    if(!await srv('/chat/borrar','POST',a.que)){ chatAviso('No se ha borrado: la Raspberry no contesta. Inténtalo otra vez.'); return; }
     saveChatLog(loadChatLog().filter(a.resto));
-    srv('/chat','PUT',{log:loadChatLog()});
-    if(a.conv) convSel=null;
-    rehacerChat();
-    if(a.conv&&typeof elegirCanal==='function') elegirCanal('0');
+    if(a.conv) elegirCanal('0'); else rehacerChat();
   };
   dlg.showModal();
 }
@@ -1690,19 +1751,12 @@ async function renderStats(forzar,silencioso){
   else{
     // Esqueleto brillante mientras llegan los datos (solo en las gráficas aún vacías).
     document.querySelectorAll('#tab-stats .statSvg').forEach(s=>{ if(!s.firstChild) s.classList.add('cargando'); });
-    if(typeof rakRxLog==='function'){
-      try{
-        const r=await rakRxLog(4000);
-        if(mi!==renderStatsSeq) return;
-        muestras=r.samples||[]; total=r.total||muestras.length;
-      }catch(e){ fallo=true; sub.textContent='No se pudo leer el registro de radio: '+e.message; }
-    }else{
-      fallo=true; sub.textContent='Puente no cargado: no hay acceso al registro de radio.';
-    }
-    // Historial del repetidor (ruido, tráfico, aire) y paquetes por hora (mapa de calor).
-    try{ if(typeof rakHistory==='function') hist=((await rakHistory(1500)).samples||[]); }catch(e){}
-    try{ if(typeof rakRxHoras==='function') horasRx=await rakRxHoras(7); }catch(e){}
+    // A la vez: registro de radio, historial del repetidor (ruido, tráfico, aire) y paquetes por hora (mapa de calor).
+    const [rx,hi,ho]=await Promise.allSettled([rakRxLog(4000),rakHistory(1500),rakRxHoras(7)]);
     if(mi!==renderStatsSeq) return;
+    if(rx.value){ muestras=rx.value.samples||[]; total=rx.value.total||muestras.length; }
+    else{ fallo=true; sub.textContent='No se pudo leer el registro de radio: '+rx.reason.message; }
+    hist=(hi.value&&hi.value.samples)||[]; horasRx=ho.value||null;
     if(!fallo) statsCache={t:Date.now(),muestras,total,hist,horasRx};
   }
   const ahoraS=Date.now()/1000;
@@ -2215,7 +2269,7 @@ document.querySelectorAll('#statsTabs button').forEach(b=>{
 // ===== Gestión (1.33): lo que cambia cosas, separado de lo que solo mira =====
 const GEST_SUBS=['repetidor','equipos','acceso','datos'];
 const TERMINAL_MAX_H=2;   // la terminal (nginx) solo deja pasar una sesión abierta hace menos de 2 h
-const PREFS_UI=['meshcore-chat-visto','meshcore-devtab','meshcore-map-fondo','meshcore-stats-sub','meshcore-gestion-sub'];
+const PREFS_UI=['meshcore-chat-visto','meshcore-chat-leido','meshcore-devtab','meshcore-map-fondo','meshcore-stats-sub','meshcore-gestion-sub'];
 let gSesion=null;
 
 // Pregunta con nombre (en vez del confirm() del navegador): devuelve true si se acepta.
@@ -2295,6 +2349,7 @@ function gestionSync(){
     const gb=$('#g-w'+i+'-conectar'); gb.textContent=cb.textContent; gb.disabled=cb.disabled||pausa; gb.classList.toggle('p',/Conectar/.test(cb.textContent));
     // Lo que solo se sabe al conectar no ocupa una fila vacía mientras tanto.
     ['fw','hash','rev'].forEach(k=>{ const d=$('#g-w'+i+'-'+k); d.closest('.gfilak').hidden=/^Se (lee|hace) al conectar/.test(d.textContent); });
+    if(!online) $('#g-w'+i+'-agenda').closest('.gfilak').hidden=true;
     const pb=$('#btn-w'+i+'-pausa'), fila=pb.closest('.gfilak');
     if(fila){
       fila.hidden=pb.hidden;
@@ -2361,7 +2416,7 @@ async function gestionAcceso(){
 function gestionAlAbrir(){ gestionSync(); gestionDatos(); gestionAcceso(); }
 
 WIOS.forEach(i=>{ $('#g-w'+i+'-conectar').onclick=()=>$('#btn-w'+i+'-connect').click(); });
-$('#g-chat-descargar').onclick=()=>$('#chatDownload').click();
+$('#g-chat-descargar').onclick=()=>abrirExportar(true);
 $('#g-chat-borrar').onclick=()=>abrirBorrado(true);
 $('#g-csv').onclick=()=>$('#btn-export-contacts').click();
 $('#g-recargar').onclick=()=>location.reload();
@@ -2544,7 +2599,7 @@ $('#statsRange').onchange=()=>renderStats();
 $('#btn-chat-full').onclick=()=>{
   const c=$('#card-chat'); c.classList.toggle('chat-full');
   const on=c.classList.contains('chat-full');
-  $('#btn-chat-full').textContent=on?'Cerrar':'Ampliar';
+  $('#btn-chat-full span').textContent=on?'Reducir':'Ampliar';
   $('#btn-chat-full').title=on?'Salir de pantalla completa (Esc)':'Pantalla completa (Esc para salir)';
   document.body.style.overflow=on?'hidden':'';
   const b=$('#chatBox'); b.scrollTop=b.scrollHeight;
@@ -2559,14 +2614,6 @@ $('#chatInput').addEventListener('input',()=>{
   $('#chatCount').classList.toggle('lleno',n>=120);
 });
 
-// Restaurar lo guardado antes de que llegue nada nuevo por Bluetooth.
-(function restoreChatLog(){
-  const log=loadChatLog();
-  for(const e of log){
-    chatAdd(e.cls,e.who,e.text,e.meta,false,null,e.kind||'out',e.at||null,e);
-    if(e.dedupKey) seenMsgs.add(e.dedupKey);
-  }
-})();
 // «Ruta»: por qué repetidores pasó un mensaje. El nodo solo da nº de saltos y SNR; los
 // repetidores salen del registro de paquetes de la Pi (hash de 1 byte por salto),
 // casando el paquete por hora, SNR y nº de saltos, y buscando sus copias por otras rutas.
@@ -2615,16 +2662,53 @@ async function rutaMensaje(d){
   }
   cuerpo.innerHTML=h;
 }
-// Al abrir: traer de la Pi lo que este navegador no tenga (union, sin borrar nada local).
-(async function sincronizarServidor(){
+// El historial manda en la Raspberry: aquí solo hay una copia. Lo único que sube este navegador
+// son los envíos que no llegaron a guardarse; lo borrado desde otro sitio no se vuelve a subir.
+let msgSeq=null;
+const claveMsg=e=>[e.at,e.kind,e.who,e.text].join('|');
+async function sincronizarChat(){
   const c=await srv('/chat','GET');
-  if(c&&Array.isArray(c.log)){
-    const loc=loadChatLog(), k=e=>[e.at,e.kind,e.who,e.text].join('|'), v=new Set(loc.map(k));
-    const nuevos=c.log.filter(e=>!v.has(k(e))), sv=new Set(c.log.map(k));
-    const faltan=loc.filter(e=>!sv.has(k(e)));
-    if(nuevos.length){ saveChatLog(loc.concat(nuevos).sort((x,y)=>(x.at||0)-(y.at||0))); rehacerChat(); }
-    if(faltan.length) srv('/chat','POST',{entries:faltan});
-  }
+  if(!c||!Array.isArray(c.log)) return;
+  guardaLocal('meshcore-canales',c.canales||{});
+  const sv=new Set(c.log.map(claveMsg)), loc=loadChatLog();
+  const faltan=loc.filter(e=>e.cls==='out'&&(e.at||0)>(c.borrado||0)&&!sv.has(claveMsg(e)));
+  const nuevo=c.log.concat(faltan).sort((x,y)=>(x.at||0)-(y.at||0)).slice(-CHAT_LOG_MAX);
+  if(JSON.stringify(nuevo.map(e=>[claveMsg(e),e.entregado]))!==JSON.stringify(loc.map(e=>[claveMsg(e),e.entregado])))saveChatLog(nuevo);
+  if(!chatBusca) rehacerChat();
+  for(let i=0;i<faltan.length;i+=50) srv('/chat','POST',{entries:faltan.slice(i,i+50)});
+  msgSeq=c.seq;
+}
+async function recogerMensajes(seq){
+  if(msgSeq==null||seq==null||seq===msgSeq||recogerMensajes._en) return;
+  recogerMensajes._en=true;
+  try{
+    const r=await srv('/mensajes?desde='+msgSeq,'GET');
+    if(!r) return;
+    if(r.resync){ await sincronizarChat(); return; }
+    msgSeq=r.seq;
+    r.mensajes.forEach(recibirMensaje);
+  }finally{ recogerMensajes._en=false; }
+}
+function recibirMensaje(m){
+  if(m.cli){ respuestaRepetidor({from:m.de,text:m.texto}); return; }
+  if(m.ack){ marcarEntregado(m.ack,m.entregado); return; }
+  const e=m.entrada, k=claveMsg(e);
+  if(loadChatLog().some(x=>claveMsg(x)===k)){ if(e.entregado!=null) marcarEntregado(e.ack,e.entregado); return; }   // lo envié yo desde aquí
+  if(m.idx) window._chatUltimoWio=m.idx;
+  const {rxat,hops,snr,ack,entregado}=e;
+  chatAdd(e.cls,e.who,e.text,e.meta,true,e.dedupKey,e.kind,e.at,{rxat,hops,snr,ack,entregado},false);
+  if(e.cls==='in') notifyNewMessage(e.kind==='priv'?e.who:nombreCanal(e.kind),e.text);
+}
+// Privados: el equipo del destinatario confirma que lo ha recibido.
+function textoAcuse(ms){ return ms==null?'sin confirmar':'✓ entregado'+(ms?' en '+(ms/1000).toFixed(1).replace('.',',')+' s':''); }
+function marcarEntregado(ack,ms){
+  const log=loadChatLog(), e=log.find(x=>x.ack===ack);
+  if(e){ e.entregado=ms; saveChatLog(log); }
+  const s=$('#chatBox .acuse[data-ack="'+CSS.escape(ack)+'"]');
+  if(s){ s.textContent=textoAcuse(ms); s.classList.add('si'); }
+}
+(async function sincronizarServidor(){
+  await sincronizarChat();
   const vv=await srv('/vecinos','GET');
   if(vv&&vv.vecinos){
     let cambio=false;
@@ -2646,51 +2730,16 @@ function activeChatNode(){
 function refreshChatUI(){
   const n=activeChatNode();
   const inp=$('#chatInput');
-  inp.disabled=!n;
-  $('#chatSend').disabled=!n;
-  if(!n) inp.placeholder='Solo lectura';
-  else if(inp.placeholder==='Solo lectura') inp.placeholder=convSel?'Privado a '+convSel+'…':'Escribe un mensaje...';
+  const mudo=convSel&&!contactoSel();   // alguien que ya no está en la agenda: se lee, no se contesta
+  inp.disabled=!n||!!mudo;
+  $('#chatSend').disabled=inp.disabled;
+  inp.placeholder=mudo?convSel+' ya no está en la agenda':!n?'Solo lectura: ningún WIO contesta':convSel?'Privado a '+convSel+'…':'Escribe en '+nombreConv(convActual())+'…';
   const punto=$('#dot-chat');
   punto.classList.toggle('on',!!n);
   punto.setAttribute('role','img');
   punto.setAttribute('aria-label',n?'Hay un WIO listo: puedes enviar':'Ningún WIO conectado: solo puedes leer');
   punto.title=punto.getAttribute('aria-label');
   updateListening();
-}
-$('#chatNode').onchange=refreshChatUI;
-
-async function pullMessages(node){
-  // pullAll (8 s) y refreshGateway (3 s) pueden coincidir: dos vaciados a la
-  // vez se pisan las tramas de la cola y salen mensajes cortados o repetidos.
-  if(node._pulling) return;
-  node._pulling=true;
-  let msgs=[];
-  try{ msgs=await node.drainMessages(); }
-  catch(e){ return; }
-  finally{ node._pulling=false; }
-  for(const m of msgs){
-    const key=m.kind+'|'+m.ts+'|'+m.text;
-    // El mismo mensaje largo llegado por dos caminos (segundos de diferencia) se cuenta una vez.
-    if(String(m.text||'').length>=12){
-      const ult=window._ultimoMsg||(window._ultimoMsg=new Map()), nk=m.kind+'|'+(m.from||'')+'|'+m.text;
-      if(ult.has(nk) && Math.abs(m.ts-ult.get(nk))<=90) continue;
-      ult.set(nk,m.ts);
-    }
-    if(seenMsgs.has(key)) continue;
-    seenMsgs.add(key);
-    const wi=WIOS.find(i=>wNodes[i]===node)||0; if(wi>0) window._chatUltimoWio=wi;   // wNodes es un objeto: indexOf lanzaba y se perdía cada mensaje (desde 1.34.5)
-    const when=new Date(m.ts*1000).toLocaleString();
-    const via=node.info?node.info.name:'nodo';
-    const snr=(m.snr!=null)?(' · SNR '+m.snr+' dB'):'';
-    const who = m.kind==='CHAN' ? 'Canal '+m.channel : nombreContacto(m.from);
-    if(m.kind==='CHAN')
-      chatAdd('in',who,m.text,when+snr+' · vía '+via,true,key,'chan'+m.channel,m.ts*1000,{rxat:Date.now(),hops:m.hops??null,snr:m.snr??null});
-    else
-      { chatAdd('in',who,m.text,when+snr+' · vía '+via,true,key,'priv',m.ts*1000,{rxat:Date.now(),hops:m.hops??null,snr:m.snr??null}); pintarContactos(); }
-    if(m.kind!=='CHAN') respuestaRepetidor(m);
-    if(!$('#tab-chat').classList.contains('on')){ unreadChat++; updateChatBadge(); }
-    notifyNewMessage(who,m.text);
-  }
 }
 
 // ============ Notificaciones de escritorio ============
@@ -2715,92 +2764,51 @@ function contactosChat(){
   }
   return [...vistos.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
-function nombreContacto(prefijo){
-  const c=contactosChat().find(x=>x.pubkey.startsWith(prefijo));
-  return c?c.name:prefijo.slice(0,8);
-}
-function rellenarDestinos(){
-  const sel=$('#chatChan'), actual=sel.value;
-  sel.querySelector('optgroup')?.remove();
-  const cs=contactosChat();
-  if(!cs.length) return;
-  const g=document.createElement('optgroup'); g.label='Privado a…';
-  for(const c of cs){ const o=document.createElement('option'); o.value='p:'+c.pubkey.slice(0,12); o.textContent=c.name; g.appendChild(o); }
-  sel.appendChild(g);
-  if([...sel.options].some(o=>o.value===actual)) sel.value=actual;
-}
-$('#chatChan').addEventListener('focus',rellenarDestinos);
-$('#chatChan').addEventListener('pointerdown',rellenarDestinos);
-// Pulsar un mensaje privado recibido = contestarle en privado.
-$('#chatBox').addEventListener('click',e=>{
-  if(e.target.closest('.ruta')) return;
-  const b=e.target.closest('.msg.in.priv'); if(!b) return;
-  const nombre=b.querySelector('.who b')?.textContent||'';
-  const c=contactosChat().find(x=>x.name===nombre||x.pubkey.startsWith(nombre));
-  if(!c){ chatAviso('No tengo a '+nombre+' en los contactos: escanea vecinos en el Mapa.'); return; }
-  elegirDestino(c);
-});
-// Barra lateral del chat: canales arriba, conversaciones privadas debajo y el
-// resto de contactos solo al buscar. Lo elegido filtra el chat y es el destino.
-var convSel=null;            // nombre del contacto cuya conversación se ve
-var canalSel='0';            // '0' | '1' | '2' cuando no hay conversación (Public por defecto)
-function ultimosPrivados(){
-  const ultimo=new Map();
-  for(const e of loadChatLog()){
-    if(e.kind!=='priv') continue;
-    const n=e.cls==='in'?e.who:((String(e.meta||'').match(/· a (.+)$/)||[])[1]);
-    if(n&&(!ultimo.has(n)||(e.at||0)>=(ultimo.get(n).at||0))) ultimo.set(n,e);
-  }
-  return ultimo;
-}
+function contactoSel(){ return contactosChat().find(c=>convPk?c.pubkey===convPk:c.name===convSel); }
+// Lista de conversaciones: canales arriba y privados debajo, con lo último y lo que falta por leer.
+// En el teléfono es una fila de pestañas; «+ Privado» la cambia por el buscador de contactos.
 function pintarContactos(){
-  etiquetaBorrar();
-  const q=$('#ccBuscar').value.trim().toLowerCase();
-  const ultimo=ultimosPrivados();
-  const cs=contactosChat();
-  const hora=at=>{ const d=new Date(at); return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([], {day:'numeric',month:'short'}); };
-  const item=(attrs,on,titulo,sub,derecha)=>'<button class="ccItem'+(on?' on':'')+'" '+attrs+'><span class="ccTop"><b>'+esc(titulo)+'</b>'+(derecha?'<i>'+esc(derecha)+'</i>':'')+'</span>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</button>';
+  const log=loadChatLog(), nuevos=sinLeer(log), ultimo=new Map();
+  for(const e of log) ultimo.set(convDe(e),e);
+  unreadChat=Object.values(nuevos).reduce((a,b)=>a+b,0); updateChatBadge();
+  const caja=$('#chatContacts'), busca=caja.classList.contains('buscando'), q=plano($('#ccBuscar').value.trim()), k=convActual();
+  const hora=at=>new Date(at).toDateString()===new Date().toDateString()?horaCorta(at):new Date(at).toLocaleDateString([], {day:'numeric',month:'short'});
+  const item=(attrs,on,titulo,sub,at,n)=>'<button type="button" class="ccItem'+(on?' on':'')+'"'+(on?' aria-current="true"':'')+' '+attrs+'><span class="ccTop"><b>'+esc(titulo)+'</b>'+(at?'<i>'+esc(hora(at))+'</i>':'')+'</span>'+
+    (sub||n?'<span class="ccSub"><span>'+esc(sub)+'</span>'+(n?'<em aria-label="'+n+' sin leer">'+(n>99?'99+':n)+'</em>':'')+'</span>':'')+'</button>';
+  const conv=x=>{ const u=ultimo.get(x), p=x.startsWith('p:');
+    return item(p?'data-conv="'+esc(x.slice(2))+'"':'data-canal="'+esc(x.slice(4))+'"',x===k,nombreConv(x),u?(u.cls==='out'?'Tú: ':'')+String(u.text).slice(0,60):'',u&&u.at,nuevos[x]); };
   let h='';
-  if(!q){
-    h+='<div class="ccSec">Canales</div>';
-    for(const [v,t] of [['0','Public'],['1','Canal 1'],['2','Canal 2']])
-      h+=item('data-canal="'+v+'"',!convSel&&canalSel===v,t,'',null);
-    const convs=[...ultimo.entries()].sort((x,y)=>(y[1].at||0)-(x[1].at||0));
-    h+='<div class="ccSec">Privados</div>';
-    h+=convs.length?convs.map(([n,u])=>item('data-conv="'+esc(n)+'"',convSel===n,n,(u.cls==='out'?'Tú: ':'')+String(u.text).slice(0,42),u.at?hora(u.at):null)).join('')
-      :'<div class="ccVacio">Sin privados. Busca un contacto para escribirle.</div>';
+  if(!q&&!busca){
+    const cs=leeLocal('meshcore-canales')||{}, canales=new Set(['chan0',...Object.values(cs).flatMap(c=>Object.keys(c).map(n=>'chan'+n)),...[...ultimo.keys()].filter(x=>/^chan\d+$/.test(x)),...(convSel?[]:[k])]);
+    const privs=[...ultimo.keys()].filter(x=>x.startsWith('p:')&&x!=='p:'); if(convSel&&!privs.includes(k)) privs.push(k);
+    const de=x=>(ultimo.get(x)||{at:9e15}).at||0;
+    privs.sort((a,b)=>de(b)-de(a));
+    h='<div class="ccSec">Canales</div>'+[...canales].sort((a,b)=>a.slice(4)-b.slice(4)).map(conv).join('')+'<div class="ccSec">Privados</div>'+
+      (privs.map(conv).join('')||'<div class="ccVacio">Busca un contacto para escribirle.</div>')+'<button type="button" class="ccItem ccNuevo">+ Privado</button>';
   }else{
-    const m=cs.filter(c=>c.name.toLowerCase().includes(q));
-    h+='<div class="ccSec">Contactos</div>';
-    h+=m.length?m.map(c=>item('data-conv="'+esc(c.name)+'"',convSel===c.name,c.name,c.advType===3?'sala':'',null)).join('')
-      :'<div class="ccVacio">Nadie con ese nombre'+(cs.length?'':' (escanea vecinos en el Mapa)')+'</div>';
+    const cs=contactosChat(), m=cs.filter(c=>plano(c.name).includes(q));
+    h=(busca?'<button type="button" class="ccItem ccNuevo">← Volver a las conversaciones</button>':'')+'<div class="ccSec">Contactos</div>'+
+      (m.map(c=>item('data-conv="'+esc(c.name)+'" data-pk="'+esc(c.pubkey)+'"',convSel===c.name,c.name,c.advType===3?'sala':'',null)).join('')||
+      '<div class="ccVacio">'+(cs.length?'Nadie con ese nombre.':'Aún no hay contactos: actualiza los vecinos en Panel → Mapa.')+'</div>');
   }
-  $('#ccLista').innerHTML=h;
+  if($('#ccLista')._h!==h){ $('#ccLista').innerHTML=h; $('#ccLista')._h=h; }
 }
-function filtrarChat(){ $('#chatBox').classList.toggle('canalUnico',($('#chatFilter')?.value||'all')!=='all'&&!convSel); $('#chatBox').querySelectorAll('.msg').forEach(applyChatFilterTo); ocultarDiasVacios(); const b=$('#chatBox'); b.scrollTop=b.scrollHeight; }
-function elegirCanal(v){
-  convSel=null; canalSel=v;
-  $('#chatFilter').value=v==='all'?'all':'chan'+v;
-  $('#chatChan').value=v==='all'?'0':v;
-  $('#chatInput').placeholder='Escribe un mensaje...';
-  filtrarChat(); pintarContactos();
+function elegirConv(nombre,pk,canal){
+  convSel=nombre; convPk=pk||null; if(canal!=null) canalSel=canal;
+  chatVer=VER_DE_GOLPE; chatBusca=''; buscarEnChat(false);
+  $('#ccBuscar').value=''; $('#chatContacts').classList.remove('buscando');
+  rehacerChat();
+  $('#ccLista .on')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-function elegirDestino(c){
-  convSel=c.name;
-  rellenarDestinos(); $('#chatChan').value='p:'+c.pubkey.slice(0,12);
-  $('#chatInput').placeholder='Privado a '+c.name+'…'; $('#chatInput').focus();
-  $('#ccBuscar').value='';
-  filtrarChat(); pintarContactos();
-}
+function elegirCanal(v){ elegirConv(null,null,v); }
+function elegirDestino(c){ elegirConv(c.name,c.pubkey); }
 $('#ccLista').addEventListener('click',e=>{
   const b=e.target.closest('.ccItem'); if(!b) return;
-  if(b.dataset.canal) return elegirCanal(b.dataset.canal);
-  const n=b.dataset.conv;
-  const c=contactosChat().find(x=>x.name===n);
-  if(c) return elegirDestino(c);
-  // Conversación con alguien que ya no está en contactos: se puede leer, no contestar.
-  convSel=n; filtrarChat(); pintarContactos();
-  chatAdd('sys',null,'No tengo a '+n+' en los contactos: escanea vecinos en el Mapa para poder contestarle.','',false);
+  if(b.classList.contains('ccNuevo')){
+    $('#chatContacts').classList.toggle('buscando'); $('#ccBuscar').value=''; pintarContactos();
+    if($('#chatContacts').classList.contains('buscando')) $('#ccBuscar').focus();
+  }else if(b.dataset.canal) elegirCanal(b.dataset.canal);
+  else elegirConv(b.dataset.conv,b.dataset.pk);
 });
 $('#ccBuscar').addEventListener('input',pintarContactos);
 
@@ -2917,7 +2925,7 @@ WIOS.forEach(i=>{
     return {poner,get i(){return i;}};
   };
   const hojaPanel=hoja($('#tab-equipos .devWrap'),[.13,.28,.62,.86],2);
-  const hojaChat=hoja($('#tab-chat .chatcard'),[.16,.46,.7],1,true);
+  const hojaChat=hoja($('#tab-chat .chatcard'),[.16,.56,.8],1,true);
   // «Ampliar» (pantalla completa del chat) manda sobre la altura de la hoja.
   if(hojaChat) $('#btn-chat-full').addEventListener('click',()=>{
     const c=$('#card-chat');
@@ -3032,13 +3040,7 @@ $('#chatBox').addEventListener('click',e=>{
   const bt=e.target.closest('.resp'); if(!bt) return;
   e.stopPropagation();
   const m=bt.closest('.msg'); const quien=m.dataset.quien||m.querySelector('.who b')?.textContent||'';
-  if(m.dataset.kind==='priv'){
-    const c=contactosChat().find(x=>x.name===quien);
-    if(c) elegirDestino(c); else chatAviso('No tengo a '+quien+' en los contactos: escanea vecinos en el Mapa.');
-    return;
-  }
-  const ch=String(m.dataset.kind).replace('chan','');
-  if(convSel) elegirCanal(ch); else $('#chatChan').value=ch;
+  if(m.dataset.kind==='priv'){ $('#chatInput').focus(); return; }
   const inp=$('#chatInput'), tag='@['+quien+'] ';
   if(!inp.value.startsWith(tag)) inp.value=(tag+inp.value).slice(0,130);
   inp.dispatchEvent(new Event('input'));
@@ -3059,37 +3061,26 @@ $('#chatBox').addEventListener('click',e=>{
   L.popup({className:'popChat',autoPan:false}).setLatLng([c.lat,c.lon])
     .setContent('<b>'+esc(nombre)+'</b><br>'+saltos+' · '+distKm(REPEATER_POS,[c.lat,c.lon]).toFixed(1).replace('.',',')+' km de tu repetidor').openOn(map);
 });
-$('#chatChan').addEventListener('change',()=>{
-  const v=$('#chatChan').value;
-  if(v.startsWith('p:')){ const c=contactosChat().find(x=>x.pubkey.startsWith(v.slice(2))); if(c) elegirDestino(c); }
-  else elegirCanal(v);
-});
-document.querySelector('[data-tab="chat"]').addEventListener('click',()=>{ rellenarDestinos(); pintarContactos(); });
-rellenarDestinos(); pintarContactos();
-
 $('#chatSend').onclick=async()=>{
   const n=activeChatNode();
   const txt=$('#chatInput').value.trim();
   if(!n||!txt) return;
   $('#chatSend').disabled=true;
   try{
-    const dest=$('#chatChan').value;
+    if(chatBusca) buscarEnChat(false);
     const meta=new Date().toLocaleTimeString()+' · enviado por '+(n.info?n.info.name:'nodo');
-    if(dest.startsWith('p:')){
-      const c=contactosChat().find(x=>x.pubkey.startsWith(dest.slice(2)));
-      await n.sendTxtMsg(dest.slice(2),txt);
-      chatAdd('out',null,txt,meta+' · a '+(c?c.name:dest.slice(2,10)),true,null,'priv'); pintarContactos();
+    if(convSel){
+      const c=contactoSel(), ack=await n.sendTxtMsg(c.pubkey.slice(0,12),txt);
+      chatAdd('out',null,txt,meta+' · a '+c.name,true,null,'priv',null,ack?{ack}:null);
     }else{
-      await n.sendChannelMsg(+dest,txt);
-      chatAdd('out',null,txt,meta,true,null,'chan'+dest);
+      const canal=canalSel;
+      await n.sendChannelMsg(+canal,txt);
+      chatAdd('out',null,txt,meta,true,null,'chan'+canal);
     }
-    $('#chatInput').value='';
-    // El otro nodo tarda un poco en recibir por radio: sondear pronto y otra vez
-    setTimeout(pullAll,1500);
-    setTimeout(pullAll,5000);
+    $('#chatInput').value=''; $('#chatInput').dispatchEvent(new Event('input'));
   }catch(e){
     chatAdd('sys',null,'No se pudo enviar: '+e.message,'',false);
-  }finally{ $('#chatSend').disabled=false; }
+  }finally{ refreshChatUI(); $('#chatInput').focus(); }
 };
 $('#chatInput').onkeydown=e=>{ if(e.key==='Enter') $('#chatSend').click(); };
 
@@ -3307,31 +3298,13 @@ window.addEventListener('load',pintarRakVivo);
 setInterval(pintarRakVivo,5*60*1000);
 setInterval(updateStatusBar,10000);
 
-// Sondeo periódico de TODOS los nodos conectados.
-// (Antes solo miraba el del desplegable: si enviabas por WIO1, lo que llegaba
-//  al WIO2 no se recogía nunca y parecía que el mensaje se perdía.)
 function connectedNodes(){
   return WIOS.map(i=>wNodes[i]).filter(n=>n&&n.device&&n.device.gatt.connected&&n._hydrated);
 }
-async function pullAll(){
-  for(const n of connectedNodes()) await pullMessages(n);
-}
-setInterval(pullAll,8000);
-
-$('#chatPull').onclick=async()=>{
-  const ns=connectedNodes();
-  if(!ns.length){ chatAdd('sys',null,'Ningún WIO conectado al puente.',''); return; }
-  chatAdd('sys',null,'Consultando cola de '+ns.map(n=>n.info?n.info.name:'nodo').join(' y ')+'...','');
-  const antes=seenMsgs.size;
-  await pullAll();
-  if(seenMsgs.size===antes)
-    chatAdd('sys',null,'Cola vacía. Si el mensaje llegó al nodo, puede que ya lo leyera la app del móvil: quien lee primero se lleva los mensajes.','');
-};
-
 // Refleja en la nota qué nodos están escuchando de verdad
 function updateListening(){
   const ns=connectedNodes();
-  const note=$('#chatNote');
+  const note=$('#chatNote'); note.classList.toggle('mal',!ns.length);
   if(!ns.length){
     const mudo=WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
     note.textContent = mudo
@@ -3339,8 +3312,8 @@ function updateListening(){
       : 'Ningún WIO contesta ahora mismo. El PC lo sigue buscando solo; si está encendido y no vuelve en unos minutos, apágalo y enciéndelo.';
     return;
   }
-  note.textContent='Escuchando en: '+ns.map(n=>n.info?n.info.name:'nodo').join(', ')+
-                   ' · máx. 130 caracteres · envía por '+(()=>{const n=activeChatNode();return n&&n.info?n.info.name:'—';})()+' (el último que oyó)';
+  const nom=n=>n&&n.info?n.info.name:'nodo', envia=nom(activeChatNode());
+  note.textContent=ns.length>1?'Escuchando en '+ns.map(nom).join(' y ')+' · envías por '+envia+', el último que oyó algo':'Escuchas y envías por '+envia;
 }
 setInterval(updateListening,3000);
 
@@ -3365,7 +3338,7 @@ function aplicarDispositivos(devs){
     }
   }
   MIOS.length=0; MIOS.push(String(REP_NOMBRE).toLowerCase(), ...WIOS.map(i=>String(CFG.wios[i].nombre).toLowerCase()));
-  for(const id of ['rak-status-via','chatViaFilter','chatNode','neighbors-via-select','rak-remote-via'])
+  for(const id of ['rak-status-via','neighbors-via-select','rak-remote-via'])
     $$('#'+id+' option').forEach(o=>{ const v=+o.value; if(v>2) o.hidden=!activo(v); });
   pintarDispositivos();
 }
@@ -3398,4 +3371,4 @@ $('#disp-anadir')?.addEventListener('click',async()=>{
 });
 aplicarDispositivos({});   // huecos 3 y 4 ocultos hasta que la Raspberry diga cuáles hay
 
-filtrarChat();   // deja el chat filtrado (y sin la etiqueta repetida del canal) desde el primer momento
+rehacerChat();   // lo guardado en este navegador, mientras contesta la Raspberry

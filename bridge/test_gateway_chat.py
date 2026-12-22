@@ -31,11 +31,12 @@ async def main():
         assert (await r.json())['n'] == 3
         log = (await (await c.get('/api/ble/chat', headers=H)).json())['log']
         assert [e['text'] for e in log] == ['a', 'b', 'c']
-        r = await c.put('/api/ble/chat', headers=H, json={'log': [dict(m(4, 'd'), rxat=1700000000000, hops=2, snr=-3.5)]})
-        e = (await (await c.get('/api/ble/chat', headers=H)).json())['log'][0]
+        await c.post('/api/ble/chat', headers=H, json={'entries': [dict(m(4, 'd'), rxat=1700000000000, hops=2, snr=-3.5)]})
+        e = (await (await c.get('/api/ble/chat', headers=H)).json())['log'][-1]
         assert e['rxat'] == 1700000000000 and e['hops'] == 2 and e['snr'] == -3.5
-        r = await c.put('/api/ble/chat', headers=H, json={'log': [m(3, 'c')]})
-        assert (await r.json())['n'] == 1
+        assert (await c.put('/api/ble/chat', headers=H, json={'log': []})).status == 405   # ya nadie sustituye el historial entero
+        r = await c.post('/api/ble/chat/borrar', headers=H, json={'todo': True})
+        assert (await r.json())['borrados'] == 4
         r = await c.put('/api/ble/vecinos/2', headers=H, json={'ts': 5, 'contacts': [{'name': 'N', 'x': {'a': 1}}, 7]})
         assert (await r.json())['n'] == 1
         assert (await c.put('/api/ble/vecinos/9', headers=H, json={})).status == 404

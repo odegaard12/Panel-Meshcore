@@ -52,7 +52,7 @@ async def main():
         assert am.read_session(b) is None and am.read_session(d) is None
         assert am.read_session(am.make_session('ana')) == 'ana', 'después se puede volver a entrar'
         # Entradas mal formadas.
-        for m, u, k in (('post', '/api/ble/chat', 'entries'), ('put', '/api/ble/chat', 'log'), ('put', '/api/ble/vecinos/1', 'contacts')):
+        for m, u, k in (('post', '/api/ble/chat', 'entries'), ('put', '/api/ble/vecinos/1', 'contacts')):
             r = await getattr(c, m)(u, headers=H, json={k: {'a': 1}})
             assert r.status == 400, (u, r.status)
         r = await c.post('/api/ble/wio/1/login', headers=H, json={'pubkey': 'aa' * 32, 'password': 'x' * 16})

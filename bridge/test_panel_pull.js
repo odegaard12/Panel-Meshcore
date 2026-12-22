@@ -1,36 +1,49 @@
-// node test_panel_pull.js — un mensaje que llega por el puente tiene que acabar en el chat.
-// (Desde la 1.34.5 pullMessages lanzaba «wNodes.indexOf is not a function» y se perdía cada mensaje.)
+// node test_panel_pull.js — lo que recoge la Raspberry acaba en el chat una sola vez, y las respuestas de consola no.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-const src = fs.readFileSync(path.join(__dirname, 'panel-principal.js'), 'utf8');
-const ini = src.indexOf('async function pullMessages(node){');
-assert(ini > 0, 'no encuentro pullMessages');
-let prof = 0, fin = -1;
-for (let i = src.indexOf('{', ini); i < src.length; i++) {
-  if (src[i] === '{') prof++;
-  if (src[i] === '}' && --prof === 0) { fin = i + 1; break; }
-}
-const codigo = src.slice(ini, fin);
+const src = fs.readFileSync(path.join(__dirname, 'panel-principal.js'), 'utf8').replace(/\r\n/g, '\n');
+const trozo = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i > 0 && j > i, 'no encuentro ' + a); return src.slice(i, j); };
+const codigo = trozo('let msgSeq=null;', '(async function sincronizarServidor');
 
-const nodo = { info: { name: 'MeshCore-PRUEBA' }, drainMessages: async () => [
-  { kind: 'CHAN', channel: 0, ts: 1700000000, text: 'hola desde el canal publico', snr: 5 },
-  { kind: 'PLAIN', from: 'abcdef123456', ts: 1700000001, text: 'privado de prueba' }] };
-const chat = [];
-const f = new Function('WIOS', 'wNodes', 'seenMsgs', 'chatAdd', 'nombreContacto', 'pintarContactos',
-  'respuestaRepetidor', '$', 'updateChatBadge', 'notifyNewMessage', 'window', 'unreadChat',
-  codigo + '; return pullMessages;')(
-  [1, 2, 3, 4], { 1: null, 2: nodo, 3: null, 4: null }, new Set(),
-  (...a) => chat.push(a), () => 'Alguien', () => {}, () => {},
-  () => ({ classList: { contains: () => true } }), () => {}, () => {}, {}, 0);
+const crear = (local, servidor, enChat) => {
+  const est = { log: local, chat: [], cli: [], avisos: 0, posts: [], rehecho: 0, entregado: null };
+  const srv = async (ruta, metodo, cuerpo) => { if (metodo === 'POST') { est.posts.push(...cuerpo.entries); return { ok: true }; } return servidor(ruta); };
+  const f = new Function('est', 'srv', '$', 'CSS', 'window',
+    'const chatBusca="", guardaLocal=()=>{}, nombreCanal=k=>k, CHAT_LOG_MAX=300, loadChatLog=()=>est.log.slice(), saveChatLog=l=>{est.log=l;}, rehacerChat=()=>{est.rehecho++;},' +
+    'notifyNewMessage=()=>{est.avisos++;},' +
+    'respuestaRepetidor=m=>est.cli.push(m), chatAdd=(cls,who,text,meta,p,dk,kind,at,extra,subir)=>{est.chat.push(text); est.log.push({cls,who,text,meta,kind,at,...extra}); est.subir=subir;};' +
+    codigo + ';return {sincronizarChat,recogerMensajes};');
+  const acuse = { classList: { add() {} }, set textContent(t) { est.entregado = t; } };
+  return [est, f(est, srv, s => s.includes('acuse') ? acuse : { classList: { contains: () => enChat } }, { escape: x => x }, {})];
+};
+const e = (at, text, mas = {}) => ({ cls: 'in', who: 'Canal 0', kind: 'chan0', at, text, ...mas });
 
 (async () => {
-  await f(nodo);
-  assert.strictEqual(chat.length, 2, 'los dos mensajes tienen que llegar al chat: ' + chat.length);
-  assert.strictEqual(chat[0][6], 'chan0');
-  assert.strictEqual(chat[1][6], 'priv');
-  await f(nodo);   // el mismo mensaje no se duplica
-  assert.strictEqual(chat.length, 2);
-  console.log('OK pullMessages: los mensajes llegan al chat');
-})().catch(e => { console.error(e); process.exit(1); });
+  // Al abrir: manda la Raspberry. Lo borrado allí no vuelve; un envío que no se guardó, sí sube.
+  let [est, p] = crear([e(10, 'borrado en otro sitio'), e(20, 'mío viejo', { cls: 'out', who: null }), e(90, 'mío sin subir', { cls: 'out', who: null })],
+    ruta => ruta === '/chat' ? { log: [e(60, 'nuevo'), e(40, 'ya leído')], seq: 7, borrado: 80 }
+      : { seq: 9, resync: false, mensajes: [{ seq: 8, idx: 2, entrada: e(100, 'recién llegado') }, { seq: 9, cli: true, de: 'ab', texto: '-> ok' }] }, false);
+  await p.sincronizarChat();
+  assert.deepStrictEqual(est.log.map(x => x.text), ['ya leído', 'nuevo', 'mío sin subir']);
+  assert.deepStrictEqual(est.posts.map(x => x.text), ['mío sin subir']);
+  await p.recogerMensajes(9);
+  assert.deepStrictEqual(est.chat, ['recién llegado']);
+  assert.deepStrictEqual(est.cli, [{ from: 'ab', text: '-> ok' }]);
+  assert.strictEqual(est.subir, false, 'no se devuelve a la Raspberry lo que ella ha dado');
+  assert.strictEqual(est.avisos, 1);
+  await p.recogerMensajes(9);
+  assert.strictEqual(est.chat.length, 1, 'sin novedades no se repite');
+
+  // Mi propio envío vuelve como novedad: no se duplica, y el acuse se pinta.
+  const mio = e(95, 'hola', { cls: 'out', who: null, kind: 'priv', ack: '01020304' });
+  [est, p] = crear([mio], ruta => ruta === '/chat' ? { log: [mio], seq: 1, borrado: 0 }
+    : { seq: 3, resync: false, mensajes: [{ seq: 2, entrada: mio }, { seq: 3, ack: '01020304', entregado: 1800 }] }, true);
+  await p.sincronizarChat();
+  await p.recogerMensajes(3);
+  assert.strictEqual(est.chat.length, 0);
+  assert.strictEqual(est.entregado, '✓ entregado en 1,8 s');
+  assert.strictEqual(est.log[0].entregado, 1800);
+  console.log('OK el chat del panel sigue al de la Raspberry');
+})().catch(x => { console.error(x); process.exit(1); });

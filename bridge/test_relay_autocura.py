@@ -21,5 +21,29 @@ async def main():
         assert w.rehacer_vinculo == (n == 3), (n, w.rehacer_vinculo)
     assert w.fallos_seguidos == 3
 
+    # Apagado (el escaneo no lo oye): ni cuenta fallos ni toca el emparejamiento bueno.
+    pares = []
+
+    async def empareja(*_a, **_k):
+        pares.append(1)
+
+    class Cliente:
+        def __init__(self, *_a, **_k): pass
+        async def connect(self): raise RuntimeError('Device with address X was not found.')
+
+    r.PAIR, r.pair_with_pin, r.BleakClient = True, empareja, Cliente
+    r._known_addresses = lambda: {'1': 'AA:BB:CC:DD:EE:FF'}
+    for oido, esperado in ((None, 0), (('AA:BB:CC:DD:EE:FF', 'MeshCore-PRUEBA'), 4)):
+        r._escanear = lambda *_a, _o=oido: _o
+        w = r.Wio(1, ('MeshCore-PRUEBA',))
+        for _ in range(4):
+            try:
+                await w.connect()
+            except RuntimeError:
+                pass
+        assert w.visto == bool(oido)
+        assert getattr(w, 'fallos_seguidos', 0) == esperado, w.fallos_seguidos
+        assert len(pares) == esperado, pares
+
 asyncio.run(main())
 print('autocura OK')

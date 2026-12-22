@@ -31,7 +31,6 @@
       this.base = '/wio/' + idx;
       this.status = status || {};
       this.info = {};
-      this.onMessagesWaiting = null;
       this.device = {
         id: this.status.device_id || ('gateway-' + idx),
         name: this.status.name || ('WIO' + idx),
@@ -100,17 +99,8 @@
       for (const b of new TextEncoder().encode(text)) f.push(b);
       const r = await this._send(f);
       if (r[0] === 1) throw new Error('el nodo rechazó el envío');
-      return true;
-    }
-    async drainMessages(max=25) {
-      const out=[];
-      for(let i=0;i<max;i++){
-        const r=await this._send([0x0a]);
-        if(r[0]===0x0a) break;
-        const m=parseMessage(r);
-        if(m) out.push(m); else break;
-      }
-      return out;
+      // RESP_SENT: 6, inundación, acuse esperado(4), espera(4). Con ese acuse se sabe si llegó.
+      return r[0] === 6 && r.length >= 6 ? hexOf(r.slice(2,6)) : null;
     }
     // GET_CONTACTS (0x04) contesta con varias tramas (START/CONTACT.../END) en
     // vez de una sola respuesta. El endpoint /contacts del gateway ya las
@@ -149,15 +139,6 @@
       lon: d.getInt32(140,true)/1e6
     };
   }
-  function parseMessage(b){
-    const d=dv(b);
-    const sal=n=>n===255?null:(n&63);   // 255 = sin ruta conocida (directo o flood sin contar)
-    if(b[0]===17) return {hops:sal(b[5]),kind:'CHAN',snr:new Int8Array([b[1]])[0]/4,channel:b[4],txtType:b[6],ts:d.getUint32(7,true),text:new TextDecoder().decode(b.slice(11))};
-    if(b[0]===8) return {hops:sal(b[2]),kind:'CHAN',snr:null,channel:b[1],txtType:b[3],ts:d.getUint32(4,true),text:new TextDecoder().decode(b.slice(8)).replace(/\0+$/,'')};
-    if(b[0]===16) {const txtType=b[11],off=txtType===2?20:16;return {hops:sal(b[10]),kind:'PRIV',snr:new Int8Array([b[1]])[0]/4,from:Array.from(b.slice(4,10)).map(x=>x.toString(16).padStart(2,'0')).join(''),txtType,ts:d.getUint32(12,true),text:new TextDecoder().decode(b.slice(off))};}
-    if(b[0]===7) {const txtType=b[8],off=txtType===2?17:13;return {hops:sal(b[7]),kind:'PRIV',snr:null,from:Array.from(b.slice(1,7)).map(x=>x.toString(16).padStart(2,'0')).join(''),txtType,ts:d.getUint32(9,true),text:new TextDecoder().decode(b.slice(off)).replace(/\0+$/,'')};}
-    return null;
-  }
   function hexOf(b){return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');}
   function pct(mv){return Math.round(Math.max(0,Math.min(100,(mv-3300)/900*100)));}
 
@@ -195,6 +176,7 @@
   async function refreshGatewayUnaVez(){
     try{
       const s=await api('/status');
+      if(typeof recogerMensajes==='function') recogerMensajes(s.msg_seq);
       gatewayOnline=true;
       for(const idx of WIOS.filter(activo)){
         const st=(s.wios||[]).find(w=>w&&w.idx===idx);  // con un solo companion ya no van en orden
@@ -216,7 +198,7 @@
         if(st && st.connected && !n._manualOff && (!n.info || !n.info.name || !nodes[idx]._hydrated)){
           try{
             const info=await n.appStart();
-            n.info=info; nodes[idx]._hydrated=true; n._lastPushSeq=st.push_seq;
+            n.info=info; nodes[idx]._hydrated=true;
             const mv=await n.battery();
             if(typeof setWConnectedUI==='function') setWConnectedUI(idx,true);
             // Reemplaza el log en vez de anadir: si no, el aviso de "estado
@@ -238,11 +220,6 @@
             if(typeof saveNodeState==='function') saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power});
             document.querySelector('#devpanel-w'+idx)?.classList.remove('stale');
             n._batAt=0;   // fuerza leer la batería en esta misma vuelta
-            // El conectar "a mano" (connectWisblock) siempre enganchaba esto;
-            // el auto-hidratado de aqui nunca lo hacia, asi que el chat se
-            // quedaba mudo en cuanto el enlace pasaba a depender del puente.
-            n.onMessagesWaiting=()=>pullMessages(n);
-            if(typeof pullMessages==='function') await pullMessages(n);
             if(typeof autoVecinos==='function') autoVecinos(idx);
           }catch(e){
             // Enlazado por Bluetooth no es lo mismo que contestar: sin esto se
@@ -264,14 +241,6 @@
             n._batOk=false; n._batFallos=(n._batFallos||0)+1;
             const b=$('#w'+idx+'-batt'); if(b) b.textContent=b.textContent.replace(/ ?\(sin leer ahora\)$/,'')+' (sin leer ahora)';
           }
-        }
-        // Un mensaje nuevo llega al relay de Windows y sube push_seq en el
-        // gateway, pero eso no empuja nada al navegador: solo lo sabemos al
-        // sondear /status. Si el contador subio desde la ultima vez, hay cola
-        // que vaciar aunque no sea la primera hidratacion.
-        if(st && st.connected && !n._manualOff && n._hydrated && typeof st.push_seq==='number' && st.push_seq!==n._lastPushSeq){
-          n._lastPushSeq=st.push_seq;
-          if(typeof pullMessages==='function') await pullMessages(n);
         }
         if(!st || !st.connected){
           setWConnectedUI(idx,false);
@@ -317,8 +286,6 @@
       saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power,batt:pct(mv),mv});
       if(typeof refreshMarkers==='function') refreshMarkers();
       if(typeof refreshChatUI==='function') refreshChatUI();
-      n.onMessagesWaiting=()=>pullMessages(n);
-      await pullMessages(n);
       logEl.textContent='Conectado por puente: '+info.name;
     }catch(e){
       logEl.textContent='Error del puente: '+e.message;
@@ -673,6 +640,26 @@
     if(info&&info.tx_power>info.max_tx_power) o.push('La potencia ('+info.tx_power+' dBm) supera el máximo del equipo ('+info.max_tx_power+' dBm).');
     return o;
   };
+  // Agenda del WIO: con ella llena, el firmware no guarda a nadie nuevo salvo que se le deje
+  // reemplazar al que lleva más tiempo sin oírse (los favoritos no se tocan).
+  async function pintarAgenda(idx,cambio){
+    const d=document.getElementById('g-w'+idx+'-agenda'), b=document.getElementById('g-w'+idx+'-agenda-b'); if(!d) return;
+    const fila=d.closest('.gfilak');
+    try{
+      const a=await api('/wio/'+idx+'/agenda',cambio==null?undefined:{method:'POST',body:JSON.stringify({reemplazar:cambio})});
+      const sv=typeof loadNeighbors==='function'&&loadNeighbors(idx), n=sv&&sv.contacts?sv.contacts.length:null, max=(window.maxContactos||{})[idx];
+      const llena=n!=null&&max&&n>=max;
+      d.textContent=(n!=null&&max?n+' de '+max+' contactos. ':'')+(a.reemplazar?'Al llenarse, el nuevo ocupa el sitio del que lleva más sin oírse (tu repetidor no se toca).':
+        (llena?'Está llena: los equipos nuevos no se guardan.':'Cuando se llene, los equipos nuevos no se guardarán.'));
+      d.classList.toggle('erp-mal',!!llena&&!a.reemplazar);
+      b.textContent=a.reemplazar?'No reemplazar':'Renovar sola'; b.disabled=false;
+      b.onclick=()=>{ b.disabled=true; pintarAgenda(idx,!a.reemplazar); };
+      fila.hidden=false;
+    }catch(e){
+      if(cambio==null) fila.hidden=true;   // firmware sin ese ajuste, o WIO que no contesta
+      else{ b.disabled=false; aviso(window.wioApodo(idx)+': no se pudo cambiar la agenda ('+e.message+').'); }
+    }
+  }
   window.wioRevisar=async function(idx){
     const n=nodes[idx];
     if(!n||!n.info||!n.info.name||revisados[idx]) return;
@@ -683,7 +670,7 @@
       if(h.ajustada) aviso('WIO'+idx+': reloj corregido (iba '+(min?min+' min ':Math.abs(h.desvio_s)+' s ')+(h.desvio_s<0?'atrasado':'adelantado')+').',1);
       else if(h.motivo) aviso('WIO'+idx+': el reloj va desviado '+min+' min y '+h.motivo+'.');
     }catch(e){}
-    try{ const mo=await modelo(idx); (window.maxContactos=window.maxContactos||{})[idx]=mo.max_contactos; const r=window.pintarFirmware(idx,mo); const rv=window.wioRevision(n.info,mo); try{ const sv=typeof loadNeighbors==='function'&&loadNeighbors(idx); if(sv&&sv.contacts&&mo.max_contactos&&sv.contacts.length>=mo.max_contactos) rv.push('Tabla de contactos llena ('+sv.contacts.length+'/'+mo.max_contactos+'): los repetidores nuevos pueden no guardarse; borra los lejanos que no uses.'); }catch(e){} if(typeof renderAllNeighbors==='function') renderAllNeighbors(); const el=document.getElementById('g-w'+idx+'-rev'); if(el) el.textContent=rv.length?rv.join(' '):'Sin avisos: posición, potencia y firmware correctos.'; if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
+    try{ const mo=await modelo(idx); (window.maxContactos=window.maxContactos||{})[idx]=mo.max_contactos; const r=window.pintarFirmware(idx,mo); const rv=window.wioRevision(n.info,mo); pintarAgenda(idx); if(typeof renderAllNeighbors==='function') renderAllNeighbors(); const el=document.getElementById('g-w'+idx+'-rev'); if(el) el.textContent=rv.length?rv.join(' '):'Sin avisos: posición, potencia y firmware correctos.'; if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
     const a=antena(idx), erp=window.wioErp(n.info.tx_power,a.dbi,a.perdidas), lim=window.limiteErp(n.info.freq);
     if(erp>lim) aviso(window.wioApodo(idx)+' emite '+erp+' dBm ERP y el límite en '+n.info.freq+' MHz es '+lim+' dBm. Baja la potencia en Ajustes del dispositivo.');
     const dif=window.wioDiferencias(n.info,esperado(idx));
