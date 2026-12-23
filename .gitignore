@@ -19,5 +19,4 @@ __pycache__/
 # Dependencias de las pruebas de navegador (se instalan con npm ci)
 node_modules/
 
-# Instrucciones de asistentes: nunca al repo
 _site/

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel MeshCore: tu red de radio, en una pantalla</title>
+<meta name="description" content="Panel web libre para MeshCore: mensajes por radio de monte en monte, mapa, nodos y repetidor desde cualquier navegador. Se instala en una Raspberry de tu casa.">
+<meta name="theme-color" content="#cbd8d1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Panel MeshCore">
+<meta property="og:description" content="Mensajes por radio de monte en monte, sin internet ni operadora. Míralo funcionando con datos inventados.">
+<meta property="og:image" content="https://odegaard12.github.io/Panel-Meshcore/img/panel.webp">
+<link rel="canonical" href="https://odegaard12.github.io/Panel-Meshcore/">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pagina.css">
+</head>
+<body>
+<a class="salto" href="#viaje">Saltar al contenido</a>
+
+<div class="portada">
+  <header>
+    <a class="marca" href="./"><img src="logo.svg" alt="" width="36" height="36">Panel MeshCore</a>
+    <nav aria-label="Principal"><a href="#viaje">Cómo funciona</a><a href="#dentro">Por dentro</a><a href="#instalar">Instalar</a><a href="https://github.com/odegaard12/Panel-Meshcore">Código</a></nav>
+  </header>
+  <main class="dice">
+    <h1>Tu red de radio, en una pantalla</h1>
+    <p>MeshCore lleva mensajes por radio de monte en monte, sin internet ni operadora. Este panel te deja leerlos, contestar y cuidar tus equipos desde cualquier navegador.</p>
+    <p><a class="boton" href="demo/">Abrir la demostración</a></p>
+  </main>
+  <div class="vista">
+    <div class="sierra" id="sierra" aria-hidden="true">
+      <div class="linea">
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path class="onda" id="onda1"/><path class="onda" id="onda2"/><path id="tierra"/></svg>
+        <b class="pulso" id="pulso"></b>
+        <div class="punto izq" id="madrid"><i></i><span>Madrid</span></div>
+        <div class="punto" id="rep"><span>Tu repetidor</span><i></i></div>
+        <div class="punto der" id="segovia"><p id="llega" hidden></p><i></i><span>Segovia</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="mandos">
+    <input type="range" id="sitio" min="1" max="179" value="123" aria-label="Sitio del repetidor entre Madrid y Segovia">
+    <div class="fila">
+      <form id="manda"><input id="texto" maxlength="130" value="¿Subimos el sábado?" autocomplete="off" aria-label="Mensaje de prueba"><button class="boton">Enviar</button></form>
+      <p id="dicho" role="status">Desde la Bola del Mundo se ven Madrid y Segovia. Mueve el repetidor y prueba en otro sitio.</p>
+    </div>
+    <p class="nota">Terreno real de los 69 km que hay entre las dos ciudades. Se calcula aquí mismo: no se envía nada.</p>
+  </div>
+</div>
+
+<section class="viaje" id="viaje" aria-label="El viaje de un mensaje">
+  <div class="v1"><h2>Escribes en el panel</h2><p class="globo">Llegamos al refugio a las seis<small>Enviando…</small></p><p>Desde el móvil o el ordenador, en un canal o en privado.</p></div>
+  <div class="v2"><h2>Sale por radio</h2><p class="globo">Llegamos al refugio a las seis<small>Emitido por tu nodo</small></p><p>Un aparato del tamaño de una cartera lo emite en 868 MHz, la banda libre.</p></div>
+  <div class="v3"><h2>Un repetidor lo pasa</h2><p class="globo">Llegamos al refugio a las seis<small>Oído y repetido en un salto</small></p><p>En un monte y con una placa solar, alarga el camino decenas de kilómetros.</p></div>
+  <div class="v4"><h2>Llega, y lo sabes</h2><p class="globo">Llegamos al refugio a las seis<small>Entregado en 1,4 s</small></p><p>En los privados vuelve un acuse. Si no llega, el panel te lo dice.</p></div>
+</section>
+
+<section class="visor" id="dentro" aria-labelledby="t-dentro">
+  <div>
+    <h2 id="t-dentro" class="salto">Por dentro</h2>
+    <div class="pestanas" role="tablist" aria-label="Pantallas del panel">
+      <button role="tab" id="p-panel" aria-controls="foto" aria-selected="true" data-foto="panel">Panel</button>
+      <button role="tab" id="p-chat" aria-controls="foto" aria-selected="false" tabindex="-1" data-foto="chat">Chat</button>
+      <button role="tab" id="p-nodos" aria-controls="foto" aria-selected="false" tabindex="-1" data-foto="nodos">Nodos</button>
+      <button role="tab" id="p-analitica" aria-controls="foto" aria-selected="false" tabindex="-1" data-foto="analitica">Analítica</button>
+      <button role="tab" id="p-gestion" aria-controls="foto" aria-selected="false" tabindex="-1" data-foto="gestion">Gestión</button>
+    </div>
+  </div>
+  <figure id="foto" role="tabpanel" aria-labelledby="p-panel">
+    <picture><source media="(max-width:760px)" srcset="img/m-panel.webp" width="780" height="1560"><img src="img/panel.webp" alt="Mapa oscuro con los nodos de la red y, a la izquierda, el estado del repetidor" width="1440" height="900"></picture>
+    <figcaption>El mapa con todo lo que oye tu red y, al lado, la batería, el ruido y el tiempo de emisión del repetidor.</figcaption>
+  </figure>
+</section>
+
+<section class="ayuda" aria-label="Lo que hace por ti">
+  <div class="par">
+    <div><h2>¿Habrá señal? Míralo antes</h2><p>Elige un repetidor y el panel dibuja el terreno que hay en medio. Te dice si hay paso y cuánto tendrías que levantar la antena.</p></div>
+    <picture><source media="(max-width:760px)" srcset="img/m-enlace.webp"><img src="img/enlace.webp" width="1520" height="1098" loading="lazy" alt="Perfil del terreno hasta otro repetidor, con el aviso de que un monte tapa la señal"></picture>
+  </div>
+  <div class="par vuelta">
+    <div><h2>Cada nodo, con su ficha</h2><p>Ponle apodo, apunta qué antena lleva y márcalo como favorito. Desde la ficha le escribes, lo ves en el mapa o compruebas el enlace.</p></div>
+    <picture><source media="(max-width:760px)" srcset="img/m-ficha.webp"><img src="img/ficha.webp" width="1520" height="1328" loading="lazy" alt="Ficha de un nodo con su distancia, su ruta, el apodo y una nota"></picture>
+  </div>
+  <div class="par">
+    <div><h2>Nada se pierde si no miras</h2><p>La Raspberry escucha día y noche y guarda la conversación. Abres el móvil y está entera, con quién lo oyó, por cuántos saltos y con qué señal. Si quieres, te avisa.</p></div>
+    <div class="movil"><img src="img/m-chat.webp" width="780" height="1560" loading="lazy" alt="El chat en un móvil: una conversación privada con la señal y los saltos de cada mensaje"></div>
+  </div>
+  <div class="par vuelta">
+    <div><h2>Dentro de lo legal, con cuentas</h2><p>La banda es libre, pero con límites. El panel le pregunta al repetidor cómo está puesto y hace las cuentas con tu antena.</p></div>
+    <div class="parte"><b>Cumple</b><ul><li>Ocupa de 869,587 a 869,649 MHz, dentro de 869,40 a 869,65</li><li>Radia 431 mW con una antena de 6,5 dBi, de un máximo de 500</li><li>Emite el 0,78 % del tiempo, de un máximo del 10 %</li></ul></div>
+  </div>
+</section>
+
+<section class="dos">
+  <h2>Qué te hace falta</h2>
+  <ul class="piezas">
+    <li><b>Una Raspberry</b><span>Siempre encendida en casa. Ahí vive el panel y ahí se guardan los mensajes mientras no miras.</span></li>
+    <li><b>Uno o dos nodos</b><span>Los aparatos con los que hablas, con MeshCore en su versión Bluetooth.</span></li>
+    <li><b>Un repetidor</b><span>Si tienes uno, se gestiona por radio, sin subir al monte. Si no, usas los de los demás.</span></li>
+    <li><b>Un PC con Windows</b><span>Solo si la Raspberry queda lejos de los nodos y su Bluetooth no llega.</span></li>
+    <li><b>Internet</b><span>Solo para el dibujo del mapa, las alturas del terreno y entrar desde fuera de casa.</span></li>
+  </ul>
+</section>
+
+<section class="dos instalar" id="instalar">
+  <div><h2>Así se instala</h2><p>En la Raspberry, con Debian o Raspberry Pi OS. Lo último es el puente Bluetooth: el guion en el segundo nombre significa que solo tienes un nodo.</p><p>Luego pones los nombres de tus equipos en <code>config.js</code>. Está todo <a href="https://github.com/odegaard12/Panel-Meshcore#instalación">explicado paso a paso</a>.</p></div>
+  <div><pre tabindex="0" aria-label="Órdenes de instalación"><code>git clone https://github.com/odegaard12/Panel-Meshcore.git panel-meshcore
+cd panel-meshcore
+./bridge/install-pi.sh
+PANEL_PASS='tu-contraseña' ./deploy/install.sh
+MESHCORE_WIO1_NAME='nombre-de-tu-nodo' MESHCORE_WIO2_NAME='-' \
+  bash bridge/instalar-puente-pi.sh</code></pre></div>
+</section>
+
+<section class="dos">
+  <h2>Todo se queda en tu casa</h2>
+  <ul class="piezas">
+    <li><b>Sin cuentas</b><span>No hay registro ni servidor de nadie: tus mensajes están en tu Raspberry y los borras cuando quieras.</span></li>
+    <li><b>Sin rastreo</b><span>Ni estadísticas ni publicidad. La única cookie es la de tu sesión.</span></li>
+    <li><b>Lo que sale fuera</b><span>El mapa se pide a Esri u OpenStreetMap, y las alturas del terreno a Open-Meteo. Nada más.</span></li>
+  </ul>
+</section>
+
+<section class="dos">
+  <h2>Dudas</h2>
+  <div>
+    <details open><summary>¿Cuánto cuesta?</summary><p>El panel es gratis y de código abierto. Pagas los aparatos, y ninguna cuota: los mensajes van por radio.</p></details>
+    <details><summary>¿Hace falta licencia de radio?</summary><p>No para 868 MHz, que es de uso común. A cambio hay un máximo de potencia y de tiempo de emisión, y el panel los vigila.</p></details>
+    <details><summary>¿Hasta dónde llega?</summary><p>Manda el terreno. Entre edificios, uno o dos kilómetros; de monte a monte, con vista despejada, decenas. Cada repetidor añade otro tramo.</p></details>
+    <details><summary>¿Y si se corta internet?</summary><p>Los mensajes siguen saliendo y llegando, y el panel funciona desde tu red de casa. Solo pierdes el fondo del mapa y el acceso desde fuera.</p></details>
+    <details><summary>¿Quién puede leer lo que escribo?</summary><p>Los privados van cifrados para su destinatario. El canal público lo lee cualquiera con MeshCore, como en una plaza.</p></details>
+    <details><summary>¿Puedo seguir usando la aplicación del móvil?</summary><p>Sí, pero por turnos: cada nodo admite una sola conexión Bluetooth. Desde el panel lo sueltas y lo recuperas.</p></details>
+    <details><summary>¿Es de MeshCore?</summary><p>No. Es un proyecto personal e independiente que habla con sus aparatos.</p></details>
+  </div>
+</section>
+
+<a class="fin" href="demo/"><b>Pruébalo sin radio</b><span>Abrir la demostración, con datos inventados</span><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path id="tierra2"/></svg></a>
+<footer>
+  <a href="https://github.com/odegaard12/Panel-Meshcore">Código en GitHub</a><a href="https://github.com/odegaard12/Panel-Meshcore/issues">Avisar de un fallo</a><a href="https://github.com/odegaard12/Panel-Meshcore/blob/main/CHANGELOG.md">Novedades</a><a href="https://github.com/odegaard12/Panel-Meshcore/blob/main/LICENSE">Licencia MIT</a>
+  <p>Proyecto independiente, sin relación con MeshCore. Las pantallas de esta página llevan datos inventados. Alturas del terreno: Copernicus DEM, vía Open-Meteo.</p>
+</footer>
+<script src="pagina.js"></script>
+</body>
+</html>

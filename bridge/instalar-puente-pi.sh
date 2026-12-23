@@ -2,6 +2,7 @@
 # La propia Raspberry habla por Bluetooth con los WIO: sin PC encendido. Convive con el relay del PC.
 #   MESHCORE_WIO1_NAME='MeshCore-UNO' MESHCORE_WIO2_NAME='-' bash bridge/instalar-puente-pi.sh
 #       ('-' = no hay segundo WIO; MESHCORE_BLE_PIN si no es 123456). La próxima vez ya no hace falta repetirlos.
+#   bash bridge/instalar-puente-pi.sh --medir    no instala nada: dice con qué señal oye la Raspberry a cada WIO
 #   bash bridge/instalar-puente-pi.sh --quitar   lo deja como estaba
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,6 +15,32 @@ if [ "${1:-}" = --quitar ]; then
   sudo systemctl daemon-reload
   echo 'Quitado. Los WIO los vuelve a llevar solo el PC.'
   exit 0
+fi
+
+if [ "${1:-}" = --medir ]; then
+  exec "$ROOT/bridge/.venv/bin/python" - <<'PY'
+import asyncio, statistics
+from bleak import BleakScanner
+
+oido = {}
+
+def anuncio(disp, a):
+    nombre = a.local_name or disp.name or disp.address
+    if 'meshcore' in nombre.lower() or any(u.lower().startswith('6e400001') for u in a.service_uuids):
+        oido.setdefault(nombre, []).append(a.rssi)
+
+async def main():
+    print('Escuchando 20 segundos...', flush=True)
+    async with BleakScanner(anuncio):
+        await asyncio.sleep(20)
+    for nombre, v in sorted(oido.items()):
+        s = statistics.median(v)
+        print(f'{nombre}: {s:.0f} dBm, ' + ('llega bien' if s >= -78 else 'llega justo: se cortará a ratos, acércalos' if s >= -88 else 'demasiado lejos para este Bluetooth'))
+    if not oido:
+        print('No se oye ningún WIO. Si está encendido, o queda lejos o ya está conectado al PC o al móvil: conectado no se anuncia.')
+
+asyncio.run(main())
+PY
 fi
 
 [ -s "$TOKEN_FILE" ] || { echo "Falta $TOKEN_FILE: instala antes el gateway (bridge/install-pi.sh)." >&2; exit 1; }

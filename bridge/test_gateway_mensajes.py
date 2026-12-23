@@ -39,7 +39,7 @@ class Wio:
         if op == 0x06:
             self.reloj = int.from_bytes(f[1:5], 'little')
         if op == 0x1F:
-            return (bytes([18, f[1]]) + {0: b'Public', 3: '#galicia'.encode()}.get(f[1], b'').ljust(12, b'\0') + b'resto'.ljust(20) + b'CLAVESECRETA1234')
+            return (bytes([18, f[1]]) + {0: b'Public', 3: '#sierra'.encode()}.get(f[1], b'').ljust(12, b'\0') + b'resto'.ljust(20) + b'CLAVESECRETA1234')
         if op == 0x3B:
             return bytes([25, *self.auto])
         if op == 0x3A:
@@ -89,7 +89,7 @@ async def main():
         await c.post('/api/ble/chat', headers=H, json={'entries': [mio('uno', '01020304', AHORA), mio('dos', '05060708', AHORA + 1)]})
         await gw.g.receive({'op': 'push', 'idx': 2, 'frame': gw.b64(b'\x82' + bytes.fromhex('05060708') + u32(900))})
         r = await (await c.get('/api/ble/chat', headers=H)).json()
-        assert r['canales'] == {'2': {'0': 'Public', '3': '#galicia'}} and 'CLAVE' not in json.dumps(r), r['canales']
+        assert r['canales'] == {'2': {'0': 'Public', '3': '#sierra'}} and 'CLAVE' not in json.dumps(r), r['canales']
         assert {e['text']: e['entregado'] for e in r['log'] if e['cls'] == 'out'} == {'uno': 1800, 'dos': 900}
 
         # Borrar una conversación no toca lo demás, y los otros navegadores se enteran.

@@ -101,7 +101,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.50.0'
+PANEL_VERSION = '1.51.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -630,7 +630,7 @@ class Monitor:
         pubkey = self.target['pubkey']
         # El repetidor es el mismo lo pregunte quien lo pregunte: si el WIO
         # aprendido esta caido se usa el otro, en vez de dejar el historico
-        # parado sin avisar (paso del 21 al 24/09 con WIO2 fuera).
+        # parado sin avisar.
         preferido = self.target['idx']
         candidatos = [preferido] + [i for i in CHANNELS if i != preferido]
         idx = next((i for i in candidatos if g.status.get(i, {}).get('connected')), None)

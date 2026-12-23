@@ -68,7 +68,7 @@ jobs:
       url: ${{ steps.publica.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: python3 demo/generar.py _site
+      - run: cp -r web _site && python3 demo/generar.py _site/demo   # la portada y, dentro, la demostración
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           name: demo-${{ github.run_attempt }}   # uno por intento: con el mismo nombre, relanzar el trabajo falla

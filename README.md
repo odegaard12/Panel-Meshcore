@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" width="96" alt="Panel MeshCore">
+  <img src="web/logo.svg" width="96" alt="Panel MeshCore">
 </p>
 
 <h1 align="center">Panel MeshCore</h1>
@@ -17,9 +17,9 @@
   <a href="https://github.com/odegaard12/Panel-Meshcore/actions/workflows/tests.yml"><img alt="Pruebas" src="https://github.com/odegaard12/Panel-Meshcore/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
-<p align="center"><b><a href="https://odegaard12.github.io/Panel-Meshcore/">Probar la demostración</a></b><br>El panel entero con una red y unos mensajes inventados: no se conecta a nada.</p>
+<p align="center"><b><a href="https://odegaard12.github.io/Panel-Meshcore/">Ver cómo funciona</a> · <a href="https://odegaard12.github.io/Panel-Meshcore/demo/">Probar la demostración</a></b><br>La demostración es el panel entero con una red y unos mensajes inventados: no se conecta a nada.</p>
 
-<p align="center"><img src="docs/img/equipos.png" alt="Pestaña Panel" width="860"></p>
+<p align="center"><img src="web/img/panel.webp" alt="Pestaña Panel" width="860"></p>
 
 ## Qué hace
 
@@ -28,7 +28,7 @@
 | **📡 Panel** | El mapa con tu repetidor, tus companion y los vecinos por saltos, y encima el estado: batería con tendencia, duty cycle, ruido, paquetes y (opcional) la temperatura de la caja. La Raspberry mide el repetidor por radio cada 15 min aunque nadie tenga el panel abierto. Un WIO apagado se marca «en pausa» y el relay deja de buscarlo |
 | **🛡️ Gestión remota** | Login y comandos CLI al repetidor por LoRa, con política de seguridad (bloquea lo destructivo, pide confirmación en lo arriesgado, no deja salirse de la banda legal) y comprobación de legalidad ERC/REC 70-03 |
 | **💬 Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
-| **🗺️ Mapa** (dentro del Panel) | Capas, vecinos por radio, análisis de enlace con perfil de terreno y zona de Fresnel, traceroute, alcance por regiones y exportación a CSV |
+| **🗺️ Mapa** (dentro del Panel) | Capas, vecinos por radio, comprobación de enlace con el terreno que hay en medio y la altura de antena que haría falta, traceroute, alcance por regiones y exportación a CSV |
 | **🧭 Zonas y contactos** | Filtra los vecinos del mapa por región («Solo Galicia», Asturias, Cataluña… las 17 comunidades más Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
 | **👥 Nodos** | Todo lo que oyen tus companion, con buscador y filtros. Al tocar uno se abre su ficha: apodo, nota, favorito, ocultar, escribirle, verlo en el mapa, comprobar el enlace o administrarlo si tienes su contraseña |
 | **📊 Analítica** | Cuatro secciones: **Resumen** (cifras con su variación frente al periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
@@ -37,14 +37,14 @@
 
 <table>
   <tr>
-    <td><img src="docs/img/mapa.png" alt="Mapa"></td>
-    <td><img src="docs/img/analitica.png" alt="Analítica"></td>
-    <td><img src="docs/img/chat.png" alt="Chat"></td>
+    <td><img src="web/img/nodos.webp" alt="Nodos"></td>
+    <td><img src="web/img/analitica.webp" alt="Analítica"></td>
+    <td><img src="web/img/chat.webp" alt="Chat"></td>
   </tr>
-  <tr align="center"><td>Mapa</td><td>Analítica</td><td>Chat</td></tr>
+  <tr align="center"><td>Nodos</td><td>Analítica</td><td>Chat</td></tr>
 </table>
 
-<p align="center"><img src="docs/img/gestion.png" alt="Página Gestión" width="860"></p>
+<p align="center"><img src="web/img/gestion.webp" alt="Página Gestión" width="860"></p>
 
 <sub>Capturas con la configuración y los datos de ejemplo.</sub>
 
@@ -63,7 +63,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
   Cada companion lo lleva el puente que lo alcance; si ese se va, lo coge el otro.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.50.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.51.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -82,7 +82,7 @@ se cambian en `config.js`.
 **1. Raspberry Pi: gateway y token**
 
 ```bash
-git clone https://github.com/odegaard12/Panel-Meshcore.git
+git clone https://github.com/odegaard12/Panel-Meshcore.git panel-meshcore
 cd panel-meshcore
 ./bridge/install-pi.sh
 ```
@@ -107,9 +107,11 @@ o desde el propio panel calcula la potencia radiada y no deja pasar del límite 
 
 **4. El puente Bluetooth**
 
-*En la propia Raspberry* (si tiene los companion a su alcance, no hace falta ningún PC):
+*En la propia Raspberry* (si tiene los companion a su alcance, no hace falta ningún PC).
+La primera orden solo mide con qué señal los oye; la segunda instala el puente:
 
 ```bash
+bash bridge/instalar-puente-pi.sh --medir
 MESHCORE_WIO1_NAME='nombre-BLE-del-companion-1' MESHCORE_WIO2_NAME='-' \
   bash bridge/instalar-puente-pi.sh        # --quitar para deshacerlo
 ```
@@ -188,8 +190,6 @@ Para no recibir el aviso de «sin datos» (si no tienes un puente siempre encend
 
 Detalle del montaje, seguridad y diagnóstico: [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
 
-Último informe de auditoría (chats, hash, diseño, mapa, carga): [`docs/AUDITORIA-20261214.md`](docs/AUDITORIA-20261214.md).
-
 ## Problemas comunes
 
 - **El relay no conecta**: en el PC, `Get-NetTCPConnection -RemotePort 8780`. Si sale en
@@ -254,7 +254,7 @@ python tools/e2e/test_zonas.py           # zonas y filtro «Solo …» del mapa
 python tools/e2e/test_chat_raro.py       # mensajes difíciles: enormes, emojis, HTML inyectado, saltos de línea
 bridge/.venv/Scripts/python.exe bridge/test_relay_prioridad.py   # (Windows) el relay se sube a prioridad alta
 python tools/e2e/servidor_ejemplo.py    # el panel con datos de ejemplo en http://127.0.0.1:8111
-python tools/e2e/capturas.py            # regenera las capturas de este README (docs/img)
+python tools/e2e/capturas.py            # regenera las fotos de este README y de la portada (web/img)
 ```
 
 ## Licencia

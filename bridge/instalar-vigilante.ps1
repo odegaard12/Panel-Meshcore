@@ -2,9 +2,8 @@
 # vigilante, y registra la tarea programada que lo mantiene vivo: al iniciar
 # sesion, al volver de suspension y cada 10 minutos.
 #
-# Lo ejecuta el usuario: una app instalada como paquete MSIX
-# y lo que escribe en AppData va a una copia virtual que el resto de Windows
-# no ve (asi se perdieron los cambios de run-relay.ps1 del 24/09).
+# Ejecutalo desde una ventana normal de PowerShell: lo que escribe en AppData una
+# aplicacion empaquetada (MSIX) va a una copia virtual que el resto de Windows no ve.
 #
 # Quitar la tarea:  Unregister-ScheduledTask -TaskName 'PanelMeshCore-Relay' -Confirm:$false
 $ErrorActionPreference = 'Stop'

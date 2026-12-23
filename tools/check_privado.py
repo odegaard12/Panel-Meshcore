@@ -4,6 +4,8 @@
 Busca formas, no datos concretos (este fichero es publico): IP privadas,
 coordenadas con muchos decimales y ficheros de configuracion propios. Los
 valores de ejemplo de config.example.js (Madrid, 40.4/-3.7) estan permitidos.
+Tus propias palabras (pueblo, nombres de nodos, dominio) van en .git/info/privado, una expresión por línea:
+ese fichero no se sube nunca, y con él tampoco pasa ninguna de ellas.
 Uso: python tools/check_privado.py   (sale con 1 si encuentra algo)
 """
 import re, subprocess, sys
@@ -15,11 +17,17 @@ PATRONES = {
 }
 PERMITIDO = re.compile(r'(?<![\d.])-?(40\.4|3\.7)\d*')   # ejemplo de config.example.js
 NUNCA = ['config.js']
+try:
+    PATRONES.update({'palabra tuya': re.compile('|'.join(x for x in open('.git/info/privado', encoding='utf-8').read().split('\n') if x.strip()), re.I)})
+except FileNotFoundError:
+    pass
 
 ficheros = subprocess.run(['git', 'ls-files'], capture_output=True, text=True, check=True).stdout.split()
 # Librerías de terceros copiadas tal cual (Leaflet): sus números no son datos de nadie.
 ficheros = [f for f in ficheros if not f.startswith('vendor/')]
 fallos = [f'{f}: fichero de configuracion propio' for f in ficheros if f.split('/')[-1] in NUNCA]
+if 'palabra tuya' in PATRONES:
+    fallos += [f'{f}: palabra tuya en el nombre' for f in ficheros if PATRONES['palabra tuya'].search(f)]
 for f in ficheros:
     if f == 'tools/check_privado.py' or f.endswith(('.png', '.jpg', '.uf2')):
         continue

@@ -26,7 +26,7 @@ for (const [a, b, u, esperado] of casos)
 // Con los dos conectados y el último mensaje por el WIO2: manda el que tiene el contacto o el canal.
 const ana = { name: 'Ana', pubkey: 'aa' };
 const conDestino = [[{ conv: 'Ana', contactos: { 1: [ana] } }, 1], [{ conv: 'Ana', contactos: { 1: [ana], 2: [ana] } }, 2], [{ conv: 'Ana', contactos: {} }, 0],
-                    [{ canal: '3', canales: { 1: { 3: '#galicia' }, 2: { 0: 'Public' } } }, 1], [{ canal: '3', canales: { 1: { 3: '#galicia' }, 2: { 3: '#galicia' } } }, 2]];
+                    [{ canal: '3', canales: { 1: { 3: '#sierra' }, 2: { 0: 'Public' } } }, 1], [{ canal: '3', canales: { 1: { 3: '#sierra' }, 2: { 3: '#sierra' } } }, 2]];
 for (const [d, esperado] of conDestino)
   if (prueba(true, true, 2, d) !== esperado) { console.error('FALLA', JSON.stringify(d), { esperado, obtenido: prueba(true, true, 2, d) }); process.exit(1); }
 console.log('OK activeChatNode elige bien en', casos.length + conDestino.length, 'casos');

@@ -2,6 +2,7 @@
 import functools
 import http.server
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -14,6 +15,7 @@ sys.path.insert(0, str(RAIZ / 'demo'))
 import generar  # noqa: E402
 
 SITIO = Path(tempfile.mkdtemp())
+shutil.copytree(RAIZ / 'web', SITIO / 'repo')   # la portada, como se publica
 generar.main(SITIO / 'repo' / 'demo')
 FOTOS = os.environ.get('E2E_FOTOS')
 MAPAS = ('tile.openstreetmap.org', 'tile.opentopomap.org', 'server.arcgisonline.com')
@@ -68,6 +70,16 @@ with sync_playwright() as p:
         espera("/entregado en 1,3 s/.test(document.querySelector('#tab-chat').innerText)")
         espera("[...document.querySelectorAll('#tab-chat .msg.in')].length>=3")
         foto('chat')
+        # ¿Llega a un repetidor? Con un monte en medio dice qué falta, y subir la antena lo recalcula.
+        pg.evaluate("abrirEnlace(nodosUnidos(WIOS).find(n => n.name === 'RPT-COLLADO'))")
+        espera("/El terreno tapa la señal.*repetidor por el medio/.test(document.querySelector('#enVer').textContent)")
+        falta = "+document.querySelector('#enVer').textContent.match(/faltan ([\\d.]+) m/)[1]"
+        antes = pg.evaluate(falta)
+        pg.evaluate("() => { const m = document.querySelector('#en-h2'); m.value = 60; m.dispatchEvent(new Event('input')); }")
+        assert pg.evaluate(falta) < antes and pg.inner_text('#en-h2-v') == '60 m', antes
+        assert pg.evaluate("document.querySelector('#dlgEnlace').scrollWidth-document.querySelector('#dlgEnlace').clientWidth") <= 1
+        foto('enlace')
+        pg.click('#enX')
         for t in ('stats', 'nodos', 'gestion'):
             pg.evaluate(f"showTab('{t}')")
             pg.wait_for_timeout(900)
@@ -88,6 +100,30 @@ with sync_playwright() as p:
         assert ancho <= 1, f'{nombre}: la página se sale {ancho} px'
         assert not mal, (nombre, mal)
         assert not fuera, (nombre, fuera)
+        # La portada: el mensaje llega desde la cumbre, no llega desde el valle, y nada apunta a un sitio que no existe.
+        PORTADA = URL[:-len('demo/')]
+        rotos, otros = [], []
+        pg.on('response', lambda r: rotos.append(r.url) if r.status >= 400 else None)
+        pg.on('request', lambda r: otros.append(r.url) if not r.url.startswith((PORTADA, 'data:')) else None)
+        pg.goto(PORTADA)
+        espera("/Entregado en Segovia/.test(document.querySelector('#dicho').textContent)")
+        assert pg.inner_text('#llega') == '¿Subimos el sábado?'
+        pg.evaluate("() => { const m = document.querySelector('#sitio'); m.value = 60; m.dispatchEvent(new Event('input')); }")
+        pg.click('#manda button')
+        espera("/Se ha quedado en el km/.test(document.querySelector('#dicho').textContent)")
+        for k in ('chat', 'nodos', 'analitica', 'gestion', 'panel'):
+            pg.click('#p-' + k)
+            espera("(i => i.complete && i.naturalWidth > 700)(document.querySelector('#foto img'))")
+        pg.evaluate("document.querySelectorAll('img').forEach(i => i.loading = 'eager')")
+        espera("[...document.images].every(i => i.complete && i.naturalWidth)")
+        locales = pg.evaluate("[...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).filter(h => !h.startsWith('http'))")
+        for h in locales:
+            assert pg.evaluate("h => h[0] === '#' ? !!document.querySelector(h) : true", h), h
+        assert 'demo/' in locales, locales
+        ancho = pg.evaluate('document.documentElement.scrollWidth-innerWidth')
+        assert ancho <= 1, f'{nombre}: la portada se sale {ancho} px'
+        assert not (mal or otros or rotos), (nombre, mal, otros, rotos)
+        foto('portada')
         pg.context.close()
     b.close()
-print('OK demostración')
+print('OK demostración y portada')

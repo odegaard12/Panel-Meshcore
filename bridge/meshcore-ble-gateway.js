@@ -502,10 +502,12 @@
 
   // Altitudes del terreno, via la Pi (evita CORS y navegadores sin internet).
   window.rakElevations = async function(points){
-    const lats=points.map(p=>p[0].toFixed(5)).join(',');
-    const lons=points.map(p=>p[1].toFixed(5)).join(',');
-    const r=await api(`/elevation?lats=${lats}&lons=${lons}`);
-    return r.elevation||[];
+    const todas=[];
+    for(let i=0;i<points.length;i+=100){   // el servicio admite 100 puntos por consulta
+      const de=points.slice(i,i+100), r=await api(`/elevation?lats=${de.map(p=>p[0].toFixed(5)).join(',')}&lons=${de.map(p=>p[1].toFixed(5)).join(',')}`);
+      todas.push(...(r.elevation||[]));
+    }
+    return todas;
   };
 
   // Historico que recoge la Pi cada 15 min (el movil no puede hacer esto).

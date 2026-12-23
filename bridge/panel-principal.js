@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.50.0';
+const PANEL_VERSION='1.51.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -792,8 +792,7 @@ function abrirFicha(pk){
   const pulsa=(q,fn)=>{ const b=el(q); if(b) b.onclick=()=>{ dlg.close(); fn(); }; };
   pulsa('#fnEsc',()=>{ showTab('chat'); elegirConv(n.name,pk); $('#chatInput').focus(); });
   pulsa('#fnMapa',()=>{ if(fichaDe(pk).oculto) avisoMapa('Está oculto en el mapa: desmárcalo en su ficha.','var(--warn)'); verEnMapa(pk); });
-  pulsa('#fnEnl',()=>{ showTab('mapa'); setTimeout(()=>{ $('#link-target').closest('details').open=true; $('#link-target').value=pk; if($('#link-target').value===pk) $('#btn-link-analyze').click();
-    else avisoMapa('Está a más de 120 km o encima de tu repetidor: no hay enlace que calcular.','var(--warn)'); },60); });
+  pulsa('#fnEnl',()=>abrirEnlace(n));
   pulsa('#fnAdm',()=>{ irAEquipo(0); administrar(mio?null:n); });
   pulsa('#fnQuitar',async()=>{
     if(!await preguntar('¿Quitar a '+nombreVisto(n)+' de la agenda?','Deja de estar en '+agenda.map(i=>'WIO'+i).join(' y ')+' y no podrás escribirle hasta que se vuelva a anunciar. Tu apodo y tu nota se conservan.','Quitar')) return;
@@ -878,78 +877,78 @@ $('#btn-trace').onclick=async()=>{
   finally{ btn.disabled=false; }
 };
 
-$('#btn-link-analyze').onclick=async()=>{
-  const btn=$('#btn-link-analyze'), panel=$('#linkPanel'), verdict=$('#linkVerdict');
-  if(typeof rakElevations!=='function'){ avisoMapa('El puente con los WIO no ha cargado: recarga la página.','var(--warn)'); return; }
+// Todo el cálculo del enlace, sin tocar la página. elev: cota de cada punto (m), del repetidor al destino; D en km.
+function calculaEnlace(elev,D,h1,h2){
+  const N=elev.length-1, a=elev[0], b=elev[N], terreno=[], los=[], fres=[];
+  let margen=Infinity, km=0, cota=0, solo1=0, solo2=0, alto=0;
+  for(let i=0;i<=N;i++){
+    const t=i/N, d1=D*t, d2=D-d1;
+    // Con la refracción normal (k=4/3) la Tierra "sube" hacia el centro del camino aunque el mapa la pinte plana.
+    const ter=elev[i]+d1*d2/(12.75*1.33), linea=a+h1+(b+h2-a-h1)*t, r=0.6*17.31*Math.sqrt(d1*d2/(0.869618*D));
+    terreno.push(ter); los.push(linea); fres.push(linea-r);
+    if(!i||i===N) continue;
+    if(linea-r-ter<margen){ margen=linea-r-ter; km=d1; cota=elev[i]; }
+    // Altura que haría falta subiendo solo una de las dos antenas.
+    solo1=Math.max(solo1,(ter+r-(b+h2)*t)/(1-t)-a); solo2=Math.max(solo2,(ter+r-(a+h1)*(1-t))/t-b);
+    if(elev[i]>elev[alto]||!alto) alto=i;
+  }
+  return {ok:margen>=0,margen,km,cota,solo1:Math.ceil(solo1),solo2:Math.ceil(solo2),altoKm:D*alto/N,altoCota:elev[alto],terreno,los,fres};
+}
+const ANTENAS={h1:6,h2:6}, MASTIL_MAX=60;
+$('#btn-link-analyze').onclick=()=>{
   const dst=puntoDestinoEnlace();
-  if(!dst){ avisoMapa('No encuentro el destino del enlace: elígelo de nuevo.','var(--warn)'); return; }
-  const h1=parseFloat($('#link-h1').value)||0, h2=parseFloat($('#link-h2').value)||0;
-  btn.disabled=true; panel.style.display=''; verdict.textContent='Midiendo terreno...';
-  try{
-    const N=80, A=REPEATER_POS, B=[dst.lat,dst.lon];
-    const pts=[];
-    for(let i=0;i<N;i++){
-      const t=i/(N-1);
-      pts.push([A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t]);
-    }
-    const elev=await rakElevations(pts);
-    if(elev.length!==N) throw new Error('altitudes incompletas');
-    const D=distKm(A,B);                     // km
-    const FGHZ=0.869618;                     // tu frecuencia real
-    const alturaA=elev[0]+h1, alturaB=elev[N-1]+h2;
-    // Curvatura terrestre con refraccion estandar k=4/3: el terreno "sube"
-    // hacia el centro del vano aunque el mapa lo pinte plano.
-    const bulge=(d1,d2)=>(d1*d2)/(12.75*1.33);
-    const fresnel60=(d1,d2)=>0.6*17.31*Math.sqrt((d1*d2)/(FGHZ*D));
-    let peorMargen=Infinity, peorKm=0, peorObst=0;
-    const terreno=[], los=[], fres=[];
-    for(let i=0;i<N;i++){
-      const d1=D*i/(N-1), d2=D-d1;
-      const ter=elev[i]+bulge(d1,d2);
-      const lineaVista=alturaA+(alturaB-alturaA)*(i/(N-1));
-      const r=fresnel60(d1,d2);
-      terreno.push(ter); los.push(lineaVista); fres.push(lineaVista-r);
-      const margen=(lineaVista-r)-ter;       // cuanto sobra bajo la zona de Fresnel
-      if(i>0 && i<N-1 && margen<peorMargen){ peorMargen=margen; peorKm=d1; peorObst=ter; }
-    }
-    dibujarPerfil(terreno,los,fres,D,dst.name);
-    // Meterlo en el mapa: linea verde si despejado, roja si obstruido, en vez
-    // de solo el grafico debajo. Se sustituye si repites el mismo destino.
-    const ok=peorMargen>=0;
-    const color=ok?'#3fd67a':'#ff6b6b';
-    layerFresnel.eachLayer(l=>{ if(l._fresnelDst===dst.name) layerFresnel.removeLayer(l); });
-    const line=L.polyline([A,B],{color,weight:3,opacity:.85,dashArray:ok?null:'8,6'})
-      .addTo(layerFresnel)
-      .bindTooltip((ok?'✅ Despejado':'❌ Obstruido')+' · '+esc(dst.name)+' · '+D.toFixed(1).replace('.',',')+' km',{sticky:true});
-    line._fresnelDst=dst.name;
-    if(peorMargen>=0){
-      verdict.innerHTML='<b style="color:var(--acc)">Despejado</b> · '+D.toFixed(2).replace('.',',')+' km · margen mínimo '+
-        peorMargen.toFixed(0)+' m sobre la zona de Fresnel';
-    }else{
-      const subir=Math.ceil(-peorMargen);
-      verdict.innerHTML='<b style="color:var(--err)">Obstruido</b> · '+D.toFixed(2).replace('.',',')+' km · el terreno invade '+
-        subir+' m la zona de Fresnel a '+peorKm.toFixed(1).replace('.',',')+' km (cota '+peorObst.toFixed(0)+' m). '+
-        'Harían falta ~'+subir+' m más de altura repartidos entre las dos antenas.';
-    }
-  }catch(e){ verdict.textContent='Error: '+e.message; }
-  finally{ btn.disabled=false; }
+  if(dst) abrirEnlace(dst); else avisoMapa('No encuentro el destino del enlace: elígelo de nuevo.','var(--warn)');
 };
-function dibujarPerfil(terreno,los,fres,D,nombre){
-  const W=900,H=220,P=10;
-  const todos=[...terreno,...los,...fres];
-  const min=Math.min(...todos), max=Math.max(...todos);
-  const span=(max-min)||1;
-  const x=i=>P+(W-2*P)*(i/(terreno.length-1));
-  const y=v=>H-P-(H-2*P)*((v-min)/span);
-  const pl=(arr)=>arr.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
-  const suelo=pl(terreno)+' '+x(terreno.length-1).toFixed(1)+','+(H-P)+' '+P+','+(H-P);
-  $('#linkChart').innerHTML=
-    '<polygon fill="#3a2a18" stroke="#8a5a2a" stroke-width="1.5" points="'+suelo+'"/>'+
-    '<polyline fill="none" stroke="#5eb3f5" stroke-width="1.5" stroke-dasharray="4,4" points="'+pl(fres)+'"/>'+
-    '<polyline fill="none" stroke="#3fd67a" stroke-width="2" points="'+pl(los)+'"/>'+
-    '<text x="'+(P+4)+'" y="16" fill="#8b98a8" font-size="11">'+esc(REP_NOMBRE)+'</text>'+
-    '<text x="'+(W-P-4)+'" y="16" fill="#8b98a8" font-size="11" text-anchor="end">'+
-      nombre.replace(/[<>&]/g,'')+' · '+D.toFixed(1).replace('.',',')+' km</text>';
+async function abrirEnlace(dst){
+  const A=REPEATER_POS, B=[dst.lat,dst.lon], D=distKm(A,B), km=v=>v.toFixed(1).replace('.',','), m=v=>Math.round(v).toLocaleString('es-ES',{useGrouping:'always'})+' m';
+  if(D<0.2||D>120){ avisoMapa('Está a más de 120 km o encima de tu repetidor: no hay enlace que calcular.','var(--warn)'); return; }
+  let dlg=$('#dlgEnlace');
+  if(!dlg){
+    dlg=document.createElement('dialog'); dlg.id='dlgEnlace'; dlg.className='dlgBorrar dlgNodo dlgEnlace'; dlg.setAttribute('aria-labelledby','enT');
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
+  }
+  const mando=(k,t)=>'<label for="en-'+k+'">'+t+' <output id="en-'+k+'-v"></output><input type="range" id="en-'+k+'" min="1" max="'+MASTIL_MAX+'" value="'+ANTENAS[k]+'"></label>';
+  dlg.innerHTML='<div class="fnCab"><div><h3 id="enT" tabindex="-1" autofocus>¿Llega a '+esc(dst.name)+'?</h3><p>'+km(D)+' km al '+rumbo(bearingDeg(A,B))+', desde '+esc(REP_NOMBRE)+'</p></div><button type="button" id="enX" aria-label="Cerrar">✕</button></div>'+
+    '<p id="enVer" role="status">Midiendo el terreno…</p><svg id="enSvg" role="img" aria-label="Perfil del terreno entre las dos antenas"></svg>'+
+    '<div class="enAnt">'+mando('h1','Tu antena, a')+mando('h2','La suya, a')+'</div>'+
+    '<p class="enLey">La línea une las dos antenas. La franja de debajo es el hueco que la señal necesita libre. El terreno ya lleva la curvatura de la Tierra; no cuenta árboles ni casas.</p>';
+  const el=q=>dlg.querySelector(q); el('#enX').onclick=()=>dlg.close();
+  if(!dlg.open) dlg.showModal();
+  const N=Math.min(300,Math.max(100,Math.ceil(D/.25)));   // un punto cada 250 m: con menos se escapa un monte entero
+  const abierto=el('#enSvg'); let elev;
+  try{
+    if(typeof rakElevations!=='function') throw new Error('recarga la página');
+    elev=await rakElevations(Array.from({length:N},(_,i)=>[A[0]+(B[0]-A[0])*i/(N-1),A[1]+(B[1]-A[1])*i/(N-1)]));
+    if(elev.length!==N||!elev.every(Number.isFinite)) throw new Error('faltan alturas');
+  }catch(e){ if(abierto.isConnected) el('#enVer').textContent='No se ha podido medir el terreno: '+e.message+'.'; return; }
+  if(!abierto.isConnected) return;   // mientras medía se abrió otro
+  const pinta=()=>{
+    ANTENAS.h1=+el('#en-h1').value; ANTENAS.h2=+el('#en-h2').value;
+    el('#en-h1-v').textContent=ANTENAS.h1+' m'; el('#en-h2-v').textContent=ANTENAS.h2+' m';
+    const r=calculaEnlace(elev,D,ANTENAS.h1,ANTENAS.h2), cabe=[r.solo1<=MASTIL_MAX&&'con la tuya a '+r.solo1+' m',r.solo2<=MASTIL_MAX&&'con la suya a '+r.solo2+' m'].filter(Boolean);
+    el('#enVer').innerHTML=r.ok?'<b class="si">Hay paso.</b> En el punto más justo, el km '+km(r.km)+', sobran '+m(r.margen)+'.'
+      :'<b class="no">El terreno tapa la señal.</b> En el km '+km(r.km)+' (a '+m(r.cota)+' de altitud) faltan '+m(-r.margen)+'. '+
+        (cabe.length?'Pasaría '+cabe.join(' o ')+'.':'Subir las antenas no basta: hace falta un repetidor por el medio. Lo más alto del camino es el km '+km(r.altoKm)+', a '+m(r.altoCota)+'.');
+    dibujarPerfil(el('#enSvg'),r,D);
+    // La misma respuesta queda pintada en el mapa; si se repite el destino, sustituye a la anterior.
+    layerFresnel.eachLayer(l=>{ if(l._fresnelDst===dst.name) layerFresnel.removeLayer(l); });
+    const linea=L.polyline([A,B],{color:r.ok?'#3fd67a':'#ff6b6b',weight:3,opacity:.85,dashArray:r.ok?null:'8,6'}).addTo(layerFresnel).bindTooltip((r.ok?'Hay paso a ':'Tapado: ')+esc(dst.name)+' · '+km(D)+' km',{sticky:true});
+    linea._fresnelDst=dst.name;
+  };
+  el('#en-h1').oninput=el('#en-h2').oninput=pinta; pinta();
+}
+function dibujarPerfil(svg,r,D){
+  const W=Math.max(280,svg.clientWidth), H=svg.clientHeight||230, n=r.terreno.length-1, color=r.ok?'#3fd67a':'#ff8a8a';
+  const min=Math.min(...r.terreno,...r.fres), max=Math.max(...r.terreno,...r.los), pie=22;
+  const x=i=>(W*i/n).toFixed(1), y=v=>(14+(H-pie-24)*(1-(v-min)/((max-min)||1))).toFixed(1), pts=a=>a.map((v,i)=>x(i)+','+y(v)).join(' ');
+  const peor=Math.round(r.km/D*n), km=v=>v.toFixed(D<10?1:0).replace('.',',')+' km';
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.innerHTML='<polygon fill="'+color+'" opacity=".16" points="'+pts(r.los)+' '+pts(r.fres).split(' ').reverse().join(' ')+'"/>'+
+    '<polygon fill="#2b3644" points="'+pts(r.terreno)+' '+W+','+(H-pie)+' 0,'+(H-pie)+'"/>'+
+    '<polyline fill="none" stroke="'+color+'" stroke-width="2"'+(r.ok?'':' stroke-dasharray="6 6"')+' points="'+pts(r.los)+'"/>'+
+    '<circle cx="'+x(peor)+'" cy="'+y(r.terreno[peor])+'" r="4.5" fill="'+color+'"/>'+
+    '<g fill="#aeb9c7" font-size="12"><text x="0" y="'+(H-5)+'">0 km</text><text x="'+(W/2)+'" y="'+(H-5)+'" text-anchor="middle">'+km(D/2)+'</text><text x="'+W+'" y="'+(H-5)+'" text-anchor="end">'+km(D)+'</text></g>';
 }
 
 // Grafo de malla: pregunta a cada repetidor conocido a quien oye DIRECTAMENTE
@@ -1190,8 +1189,8 @@ function veredictoLegal(radio,tx,af,dutyMedido){
     lineas.push((dentro?'✅':'❌')+' Frecuencia '+coma(f)+' MHz, ancho '+coma(bw)+' kHz: ocupa '+coma(lo.toFixed(4))+'–'+coma(hi.toFixed(4))+' MHz '+
       (dentro?'(dentro de 869,40–869,65)':'(¡se sale de la sub-banda 869,40–869,65!)'));
     const red=Math.abs(f-869.618)<0.001 && bw==62.5 && sf==7 && cr==6;
-    lineas.push((red?'Bien:':'Ojo:')+' SF'+sf+' CR'+cr+(red?': preset Portugal 868, el de la red gallega'
-      :': distinto del preset Portugal 868 (869,618 · 62,5 · SF7 · CR6), no hablaría con la red gallega'));
+    lineas.push((red?'Bien:':'Ojo:')+' SF'+sf+' CR'+cr+(red?': preset Portugal 868, el de Portugal y Galicia'
+      :': distinto del preset Portugal 868 (869,618 · 62,5 · SF7 · CR6), no hablaría con esa red'));
   }
   if(tx!=null){
     const pra=tx+ANTENA_DBI-PERDIDA_CABLE_DB-2.15, mw=Math.pow(10,pra/10), bien=pra<=27+1e-9;
@@ -3018,7 +3017,7 @@ $('#ccBuscar').addEventListener('input',pintarContactos);
   }
   if(est){ est.open=false; est.classList.add('rakBox'); $('#devpanel-rak .devPanelBody')?.appendChild(est); }
   // Lo que abren «Ver por regiones» y «Analizar enlace»: seguía en la pestaña Mapa, que ya no se enseña.
-  for(const q of ['#alcancePanel','#linkPanel']){ const p=$(q); p.style.padding='14px 0'; panel.appendChild(p); }
+  for(const q of ['#alcancePanel']){ const p=$(q); p.style.padding='14px 0'; panel.appendChild(p); }
   $('#tab-equipos').prepend($('#map'));
   $('#eqMap')?.remove(); $('.eqLeyenda')?.remove();
   document.querySelector('nav.tabs button[data-tab="mapa"]')?.remove();

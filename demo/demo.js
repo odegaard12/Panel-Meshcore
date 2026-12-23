@@ -254,7 +254,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const p = document.createElement('p');
     p.id = 'demoAviso';
-    p.innerHTML = '<b>Demostración</b> <span>Red y mensajes inventados: nada sale por radio.</span> <a href="' + REPO + '" rel="noopener">Código en GitHub</a>';
+    p.innerHTML = '<b>Demostración</b> <span>Red y mensajes inventados: nada sale por radio.</span> <a href="../">Cómo funciona</a> <a href="' + REPO + '" rel="noopener">Código</a>';
     document.body.append(p);
     const c = document.querySelector('#rakRemotePassword, #rak-remote-pass, #tab-gestion input[type=password]');
     if (c) c.placeholder = 'vale cualquiera, no se envía';

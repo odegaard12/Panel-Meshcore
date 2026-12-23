@@ -1125,7 +1125,17 @@ footer{color:var(--dim2)}
 .gadmin b{color:var(--fg)}
 .gadmin button{margin-left:10px;height:30px;padding:0 12px;font-size:12.5px}
 #gestionGrid>.redContent{grid-column:1/-1;padding:0;overflow:visible}
-#fnT:focus{outline:none}
+#fnT:focus,#enT:focus{outline:none}
+.dlgEnlace{width:min(760px,calc(100vw - 24px));max-width:none}
+#enVer{margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--fg);min-height:4.5em}
+#enVer b{font-size:17px}#enVer .si{color:var(--acc)}#enVer .no{color:#ff9d9d}
+#enSvg{display:block;width:100%;height:240px}
+.enAnt{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:16px 0 14px}
+.dlgBorrar .enAnt label{display:block;padding:0;font-size:14px;color:var(--fg)}
+.enAnt output{font-weight:700;font-variant-numeric:tabular-nums}
+.enAnt input{display:block;width:100%;height:32px;margin:4px 0 0;accent-color:var(--ok)}
+.dlgBorrar .enLey{margin:0;font-size:12.5px}
+@media (max-width:560px){.enAnt{grid-template-columns:1fr}#enSvg{height:200px}}
 #tab-nodos .statsHead{flex-wrap:nowrap;align-items:center}
 #tab-nodos .statsActions{flex:none;margin-left:auto}
 @media (max-width:760px){
@@ -1547,14 +1557,8 @@ footer{color:var(--dim2)}
           <details class="mapGroup" data-g="enlace">
             <summary>Análisis de enlace</summary>
             <div class="mapGroupBody">
-              <div class="cardsub">Perfil de terreno real y zona de Fresnel: si el enlace existe de verdad, no solo en el mapa.</div>
+              <div class="cardsub">Mira el terreno que hay en medio y dice si la señal pasa.</div>
               <select id="link-target" aria-label="Nodo con el que comprobar el enlace"></select>
-              <div class="maprow" style="gap:6px">
-              <div class="fieldgroup" style="flex:1;min-width:0"><span class="fieldlabel">Antena aquí (m)</span>
-              <input type="text" id="link-h1" aria-label="Altura de la antena aquí (m)" value="6" style="width:100%"></div>
-              <div class="fieldgroup" style="flex:1;min-width:0"><span class="fieldlabel">Antena allí (m)</span>
-              <input type="text" id="link-h2" aria-label="Altura de la antena allí (m)" value="6" style="width:100%"></div>
-              </div>
               <button id="btn-link-analyze">Analizar enlace</button>
               <button id="btn-trace">Traceroute al destino elegido arriba</button>
               <div class="cardsub" id="traceOut" style="display:none;font-size:11px;margin-top:4px"></div>
@@ -1606,18 +1610,6 @@ footer{color:var(--dim2)}
           frecuencia pero <b>SF8</b> · CR8 (es el de Italia, por ejemplo); con distinto SF las radios no se
           descodifican entre sí. Si una comunidad usa otro preset, o no hay una cadena de repetidores que llegue
           hasta aquí, sus nodos no aparecen. Las regiones son aproximadas: en la raya puede fallar algún nodo.
-        </div>
-      </div>
-      <div id="linkPanel" style="display:none;padding:14px 24px;border-top:1px solid var(--brd)">
-        <div class="maprow" style="align-items:center">
-          <div class="cardsub" style="font-weight:700;color:var(--fg);font-size:12.5px">Perfil del enlace</div>
-          <div class="cardsub" id="linkVerdict" style="margin-left:auto"></div>
-        </div>
-        <svg id="linkChart" viewBox="0 0 900 220" preserveAspectRatio="none"
-             style="width:100%;height:220px;background:#080b0f;border:1px solid var(--brd);border-radius:8px;margin-top:8px"></svg>
-        <div class="cardsub" id="linkLegend" style="margin-top:6px;font-size:10.5px;color:var(--dim2)">
-          Marrón = terreno (con curvatura terrestre k=4/3) · verde = línea de vista · azul punteado = límite del 60% de
-          la 1ª zona de Fresnel. Si el terreno entra en la zona azul, el enlace pierde señal aunque "se vean".
         </div>
       </div>
       <!-- Compatibilidad: scanNeighbors() sigue escribiendo aqui el informe detallado

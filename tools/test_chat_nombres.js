@@ -25,8 +25,8 @@ assert.deepStrictEqual(log.map(f.convDe), ['chan0', 'p:Ana', 'p:Ana', 'chan3']);
 
 // Nombres de canal: los del WIO; sin ellos, Public y el número.
 assert.strictEqual(f.nombreCanal('chan3'), 'Canal 3');
-guardado['meshcore-canales'] = JSON.stringify({ 2: { 0: 'Public', 3: '#galicia' } });
-assert.strictEqual(f.nombreCanal('chan3'), '#galicia');
+guardado['meshcore-canales'] = JSON.stringify({ 2: { 0: 'Public', 3: '#sierra' } });
+assert.strictEqual(f.nombreCanal('chan3'), '#sierra');
 
 // Sin leer: cuenta por conversación; leer una no toca las otras.
 guardado['meshcore-chat-visto'] = String(at);
@@ -35,7 +35,7 @@ f.marcarLeida('p:Ana');
 assert.deepStrictEqual(f.sinLeer(log), { chan0: 1, chan3: 1 });
 
 const txt = f.chatATexto(log);
-assert(txt.includes('== Privado con Ana ==') && txt.includes('[13:05] Pepe: hola; "qué" tal') && txt.includes('] Yo: -1') && txt.includes('== Canal #galicia =='), txt);
+assert(txt.includes('== Privado con Ana ==') && txt.includes('[13:05] Pepe: hola; "qué" tal') && txt.includes('] Yo: -1') && txt.includes('== Canal #sierra =='), txt);
 const csv = f.chatACsv(log).split('\r\n');
 assert.strictEqual(csv.length, 5);
 assert(csv[1].includes('"Pepe";"hola; ""qué"" tal";"2";"-2,5"'), csv[1]);

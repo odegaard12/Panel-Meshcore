@@ -3,6 +3,17 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.51.0] - 2026-12-23
+
+### Añadido
+- **Página que explica cómo funciona** (`web/`), con el terreno real entre Madrid y Segovia para mover un repetidor y ver si el mensaje llega. La demostración pasa a `/demo/`.
+- **Medir antes de instalar:** `bash bridge/instalar-puente-pi.sh --medir` dice con qué señal oye la Raspberry a cada WIO, sin tocar nada.
+
+### Cambiado
+- **«Comprobar enlace» se abre en su propia ventana**: dice si hay paso, dónde está lo que tapa y a qué altura habría que poner cada antena. Las alturas se cambian con un mando y el resultado se ve al momento.
+- El terreno se mide cada 250 m (antes, 80 puntos para cualquier distancia: en un enlace largo se podía escapar un monte entero).
+- Las fotos del README salen de la demostración.
+
 ## [1.50.0] - 2026-12-23
 
 ### Añadido
@@ -187,7 +198,6 @@ según [SemVer](https://semver.org/lang/es/).
 ### Añadido
 - Resumen por zonas junto a los vecinos del mapa: Galicia, Portugal, resto de España y sin posición.
 - Aviso cuando la tabla de contactos de un WIO está llena (en Gestión → Equipos y en el resumen del mapa).
-- `docs/AUDITORIA-20261214.md`: informe de chats, hash de 2 bytes, diseño, mapa, carga y mejoras pendientes.
 
 ## [1.43.1] - 2026-12-14
 
@@ -956,7 +966,7 @@ según [SemVer](https://semver.org/lang/es/).
 ## [1.10.0] - 2026-10-17
 
 ### Cambiado
-- Revisión con linter e inspector, aplicando lo que
+- Revisión de diseño, aplicando lo que
   vale para un panel: sin sombras en reposo ni línea bajo la cabecera,
   monoespaciada solo en las salidas reales (ahora `<pre>`), ningún texto por
   debajo de 13 px, más contraste en los textos secundarios, sin emoji en los

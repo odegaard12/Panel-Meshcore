@@ -43,6 +43,6 @@ No hay tarea programada: lánzalo a mano o con tu propio servicio. Variables:
 
 ## Notas
 
-- Un solo relay a la vez: si entra otro, el gateway echa al anterior.
+- Puede haber dos puentes a la vez (el PC y la Raspberry): cada companion lo lleva el que lo alcance.
 - Los companion exigen emparejar con PIN (`123456` de fábrica). Sin PIN da
   `Insufficient Authentication`.
