@@ -25,7 +25,8 @@ PANTALLAS = [
     ('Chat', "showTab('chat')", None),
     ('Analítica', "showTab('stats')", '#tab-stats .statsTitle'),
     ('Gestión', "showTab('gestion')", '#tab-gestion .statsTitle'),
-    ('Red y notas', "showTab('red')", '#tab-red .statsTitle'),
+    ('Nodos', "showTab('nodos')", '#tab-nodos .statsTitle'),
+    ('Ayuda', "showTab('red')", '#red-wiki .cardtitle'),
 ]
 malos = []
 

@@ -16,7 +16,7 @@ corre node tools/test_chat_nombres.js
 corre node tools/test_chat_envio.js
 corre node tools/test_analitica_calculos.js
 corre node tools/test_version.js
-corre "$PY" tools/check-ids.py dashboard.html
+corre "$PY" tools/check-ids.py dashboard.html bridge/panel-principal.js bridge/meshcore-ble-gateway.js bridge/panel-equipos.js bridge/panel-cabecera.js
 corre "$PY" tools/check_pwa.py
 corre "$PY" tools/check_privado.py
 

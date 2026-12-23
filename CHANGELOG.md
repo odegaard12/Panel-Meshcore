@@ -3,6 +3,39 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.50.0] - 2026-12-23
+
+### Añadido
+- **Pestaña «Nodos»** con todo lo que oyen tus WIO: personas, repetidores, salas, favoritos y ocultos, con buscador y orden. Sustituye a la tabla escondida en el mapa.
+- **Ficha de cada nodo**, que se abre desde la lista, el mapa o el chat: apodo, nota, favorito y ocultar. Se guarda en la Raspberry y lo ven todos tus navegadores; no se manda por radio.
+- **Administrar otros repetidores** desde su ficha. Gestión dice siempre a cuál va la contraseña.
+- **La Raspberry habla por Bluetooth con los WIO** (`bridge/instalar-puente-pi.sh`): ya no hace falta un PC encendido. Puede convivir con el del PC: cada WIO lo lleva el puente que lo alcance y, si uno se va, lo coge el otro. El panel dice cuál lleva cada uno.
+- **Aviso al móvil** de los privados y las menciones, por ntfy y con el panel cerrado (Gestión → Datos, apagado de fábrica). Dice quién escribe, no lo que pone.
+- **Reenviar** un privado que se ha quedado sin confirmar.
+- **Mapa:** «Escribirle» en la ficha de cada persona, filtro por la última vez que se oyó cada nodo (los de más de 7 días salen apagados) y «Quitar el grafo».
+- Lo que dejas a medio escribir se guarda por conversación, también si caduca la sesión.
+
+### Cambiado
+- «Red y notas» pasa a **Gestión → Ayuda**. Arriba quedan Panel, Chat, Nodos, Analítica y Gestión.
+
+### Corregido
+- **Un texto escrito para una persona podía salir en el canal público** al cambiar de conversación antes de enviarlo.
+- **La contraseña de administrador podía mandarse al repetidor de otra persona** si el tuyo no estaba en la agenda del WIO. Ahora se avisa y no se manda.
+- **Mensajes que se perdían:** con el historial dañado, con la tarjeta llena o si el WIO contestaba tarde. Hay copia diaria del chat y, si no se puede guardar, los mensajes se quedan en el WIO hasta que se pueda.
+- **Mensajes que salían dos veces** por insistir con el Bluetooth lento.
+- Si fallaba la primera carga, el chat se quedaba mudo hasta recargar.
+- La consola del repetidor no enseñaba las respuestas, y «Ver tabla», «Ver por regiones» y «Analizar enlace» no enseñaban nada.
+- Tras un corte de red los WIO seguían saliendo desconectados, y el botón «Conectar» los desconectaba.
+- Un WIO enlazado que deja de contestar se vuelve a enlazar solo.
+- Con dos WIO se envía por el que tiene ese contacto o ese canal.
+- Un mensaje de alguien con el reloj atrasado ya no se esconde entre los de hace días.
+- Al caducar la sesión se va a la pantalla de entrada; antes parecía una avería.
+- **Analítica:** cuenta todos los paquetes del periodo (antes, como mucho 4.000), dice a qué hora se leyó, no enseña ceros si falla la lectura y solo compara periodos completos.
+- La batería del repetidor sale del mismo color en el Panel y en Analítica.
+- Un nodo que oyen varios WIO sale una sola vez en el mapa, y los que comparten sitio se pueden tocar todos.
+- La agenda llena de un WIO ya cabe al guardarla en la Raspberry.
+- Un aviso de ntfy que no se pudo entregar se reintenta.
+
 ## [1.49.0] - 2026-12-23
 
 ### Añadido

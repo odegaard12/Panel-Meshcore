@@ -7,6 +7,8 @@ let enviados = [];
 globalThis.rakRemoteCmd = async (via, pk, cmd) => { enviados.push(cmd); };
 globalThis.rakRemotePubkey = 'aabbccddeeff00';
 globalThis.rakRemoteVia = 1;
+const consola = [];
+globalThis.rlog = t => consola.push(t);
 eval(html.slice(ini, fin).replace(/^(const|let) /gm, 'var ') + ';globalThis.T={respuestaRepetidor,preguntarRepetidor,veredictoLegal,numerosDe};');
 const R=T;
 
@@ -24,5 +26,7 @@ const R=T;
   R.respuestaRepetidor({ from: '112233445566', text: '> 20' });   // otro nodo
   R.respuestaRepetidor({ from: 'aabbccddeeff', text: '> 22' });
   assert.strictEqual(await p, '> 22');
+  // La respuesta tardía no se toma por la de esta pregunta, pero se ve en la consola; la de otro nodo, no.
+  assert.deepStrictEqual(consola, ['Respuesta: > 869.618,62.5,7,6']);
   console.log('OK', enviados);
 })().catch(e => { console.error('FALLO', e); process.exit(1); });

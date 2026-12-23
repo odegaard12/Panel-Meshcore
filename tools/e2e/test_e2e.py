@@ -45,11 +45,11 @@ srv, puerto = crear_servidor(0)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = 'http://127.0.0.1:%d/' % puerto
 
-TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'red': 'tab-red'}
+TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'nodos': 'tab-nodos'}
 ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart'},
              'trafico': {'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
 GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-disp', 'g-t-w1', 'g-t-w2', 'g-t-relay'},
-           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}}
+           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}, 'ayuda': set()}
 SALTAR = {'g-logout', 'g-recargar'}   # navegan fuera o recargan
 
 JS_BOTONES = """(t) => [...document.querySelectorAll('#tab-' + t + ' button')].filter(b =>
@@ -135,7 +135,8 @@ with sync_playwright() as p:
         pg.wait_for_timeout(500)
         vis = set(pg.evaluate("[...document.querySelectorAll('#tab-gestion .statcard')].filter(c => c.getClientRects().length).map(c => c.getAttribute('aria-labelledby'))"))
         ok(vis == esperado, 'Gestión/%s muestra %s' % (sub, sorted(vis)))
-    pg.focus('#gestionTabs button[data-sub="datos"]')
+    ok(pg.is_visible('#red-wiki'), 'Gestión/ayuda enseña cómo funciona la red')
+    pg.focus('#gestionTabs button[data-sub="ayuda"]')
     pg.keyboard.press('ArrowRight')
     pg.wait_for_timeout(300)
     ok(pg.evaluate("document.getElementById('tab-gestion').dataset.sub") == 'repetidor', 'Gestión: el teclado da la vuelta a las secciones')
@@ -149,7 +150,7 @@ with sync_playwright() as p:
     pg = abrir(b, datos=DATOS_EVIL)
     total = 0
     recorridos = [('equipos', "document.querySelector('.devTab[data-dev=\"%s\"]').click()" % d) for d in ('rak', 'w1', 'w2', 'mapa')]
-    recorridos += [('chat', ''), ('red', '')]
+    recorridos += [('chat', ''), ('nodos', '')]
     recorridos += [('stats', "statsIr('%s'); statsRedibuja()" % s) for s in ANALITICA]
     recorridos += [('gestion', "gestionIr('%s')" % s) for s in GESTION]
     for tab, antes in recorridos:
@@ -282,7 +283,7 @@ with sync_playwright() as p:
         ESTADOS = [('login', 'login.html', ''), ('panel-repetidor', '', "showTab('equipos')"),
                    ('panel-wio1', '', "showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()"),
                    ('panel-mapa', '', "showTab('equipos'); document.querySelector('.devTab[data-dev=mapa]').click()"),
-                   ('chat', '', "showTab('chat')"), ('red', '', "showTab('red')")]
+                   ('chat', '', "showTab('chat')"), ('nodos', '', "showTab('nodos')")]
         ESTADOS += [('analitica-' + s, '', "showTab('stats'); statsIr('%s'); statsRedibuja()" % s) for s in ANALITICA]
         ESTADOS += [('gestion-' + s, '', "showTab('gestion'); gestionIr('%s')" % s) for s in GESTION]
         malos = []

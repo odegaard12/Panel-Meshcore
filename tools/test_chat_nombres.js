@@ -5,7 +5,7 @@ const src = fs.readFileSync(__dirname + '/../bridge/panel-principal.js', 'utf8')
 const trozo = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i > 0 && j > i, 'no encuentro ' + a); return src.slice(i, j); };
 const guardado = {};
 const localStorage = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } };
-const f = new Function('localStorage', 'WIOS', 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log"));' +
+const f = new Function('localStorage', 'WIOS', 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
   trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') +
   'return {destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2]);
 

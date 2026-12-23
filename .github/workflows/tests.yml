@@ -51,6 +51,7 @@ jobs:
       - run: python tools/e2e/test_chat_raro.py
       - run: python tools/e2e/test_apagados.py
       - run: python tools/e2e/test_wio_vivo.py
+      - run: python tools/e2e/test_a_medias.py
       - run: python tools/e2e/test_demo.py
   # La demostración (demo/): el panel con una red inventada, en GitHub Pages. Solo sale si lo de arriba pasa.
   demo:
@@ -70,6 +71,9 @@ jobs:
       - run: python3 demo/generar.py _site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
+          name: demo-${{ github.run_attempt }}   # uno por intento: con el mismo nombre, relanzar el trabajo falla
           path: _site
       - id: publica
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: demo-${{ github.run_attempt }}

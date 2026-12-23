@@ -30,6 +30,7 @@
 | **💬 Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
 | **🗺️ Mapa** (dentro del Panel) | Capas, vecinos por radio, análisis de enlace con perfil de terreno y zona de Fresnel, traceroute, alcance por regiones y exportación a CSV |
 | **🧭 Zonas y contactos** | Filtra los vecinos del mapa por región («Solo Galicia», Asturias, Cataluña… las 17 comunidades más Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
+| **👥 Nodos** | Todo lo que oyen tus companion, con buscador y filtros. Al tocar uno se abre su ficha: apodo, nota, favorito, ocultar, escribirle, verlo en el mapa, comprobar el enlace o administrarlo si tienes su contraseña |
 | **📊 Analítica** | Cuatro secciones: **Resumen** (cifras con su variación frente al periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
 | **🛠️ Gestión** | Lo que cambia cosas, aparte del Panel (que solo mira): sesión de administración del repetidor con consola y comprobación de legalidad, acciones de cada WIO (pausa, posición, copia de clave), tu sesión y la terminal, y tus datos (chat, CSV, preferencias) |
 | **🖥️ Terminal** | Terminal web opcional de la Raspberry, tras el mismo login |
@@ -51,26 +52,27 @@
 
 ```
 navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 (Raspberry)
-                                                   ▲ wss:// con token (nginx, solo la IP del PC)
-                                  relay (PC con Bluetooth) ──BLE──> companion 1 / 2
+                                                   ▲ token (y TLS si viene de otro equipo)
+                 puente Bluetooth (la Raspberry, un PC o los dos) ──BLE──> companion 1 / 2
                                                                        │ LoRa
                                                                  tu repetidor
 ```
 
 - El **navegador no usa Bluetooth**: todo pasa por el gateway de la Raspberry.
-- El **relay** corre en un PC con Bluetooth cerca de los companion y es su único dueño.
+- El **puente** (relay) corre en la propia Raspberry, en un PC con Bluetooth o en los dos a la vez.
+  Cada companion lo lleva el puente que lo alcance; si ese se va, lo coge el otro.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.49.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.50.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
 - **Raspberry Pi** con Debian o Raspberry Pi OS (probado en una Pi 4B con Debian 13).
-- **Un PC con Bluetooth** cerca de los companion. Probado en Windows. En Linux/macOS el relay
-  es el mismo script Python con bleak, pero sin tarea programada: lánzalo a mano (ver paso 4).
+- **Bluetooth cerca de los companion**: el de la propia Raspberry o el de un PC con Windows
+  (en otro Linux o en macOS, a mano: ver paso 4).
 - **1 o 2 companion MeshCore** con firmware *companion BLE* (PIN por defecto `123456`).
 - **Un repetidor MeshCore**: se gestiona por LoRa a través de un companion, sin Bluetooth.
-- **Python 3.11+** en la Pi y en el PC. **Node** solo para pasar los tests.
+- **Python 3.11+** en la Pi (y en el PC, si lo usas de puente). **Node** solo para pasar los tests.
 
 El preset de radio y las regiones del mapa vienen preparados para la península (Galicia/Portugal);
 se cambian en `config.js`.
@@ -103,9 +105,19 @@ El panel detecta la placa (Seeed, RAK, Heltec, LilyGo…) y su potencia máxima.
 o desde el propio panel calcula la potencia radiada y no deja pasar del límite legal de la UE
 (27 dBm ERP en 869,4–869,65 MHz). Sirve cualquier placa con firmware MeshCore Companion BLE.
 
-**4. PC con Bluetooth: el relay**
+**4. El puente Bluetooth**
 
-Copia el token de la Pi al PC:
+*En la propia Raspberry* (si tiene los companion a su alcance, no hace falta ningún PC):
+
+```bash
+MESHCORE_WIO1_NAME='nombre-BLE-del-companion-1' MESHCORE_WIO2_NAME='-' \
+  bash bridge/instalar-puente-pi.sh        # --quitar para deshacerlo
+```
+
+Se empareja sola con el PIN (`MESHCORE_BLE_PIN` si no es `123456`). Un companion admite una sola
+conexión: suelta antes la app del móvil.
+
+*En un PC con Windows*, además o en su lugar. Copia el token de la Pi al PC:
 
 ```bash
 scp usuario@<IP-de-tu-Pi>:~/.meshcore-ble-token ~/.meshcore-ble-token
@@ -122,7 +134,7 @@ $env:MESHCORE_WIO2_NAME  = 'nombre-BLE-del-companion-2'   # '-' si solo tienes u
 .\instalar-vigilante.ps1              # tarea que lo mantiene vivo
 ```
 
-En Linux/macOS, a mano (o con tu propio servicio systemd/launchd):
+En otro Linux o en macOS, a mano (o con tu propio servicio systemd/launchd):
 
 ```bash
 cd bridge && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -131,10 +143,12 @@ MESHCORE_GATEWAY_WS='wss://<IP-de-tu-Pi>/api/ble/relay' \
 MESHCORE_GATEWAY_FINGERPRINT='<huella SHA-256 del certificado de la Pi>' \
 MESHCORE_WIO1_NAME='nombre-BLE-del-companion-1' \
 MESHCORE_WIO2_NAME='nombre-BLE-del-companion-2' \
+MESHCORE_RELAY_ID='portatil' \
 .venv/bin/python meshcore_ble_relay.py
 ```
 
-Empareja antes cada companion con el sistema usando su PIN.
+Cada puente necesita un nombre distinto (`MESHCORE_RELAY_ID`; de fábrica, «PC» en Windows y el nombre
+del equipo en Linux): el que entra con un nombre repetido sustituye al anterior.
 
 **5. Comprobar**
 
@@ -147,9 +161,10 @@ Abre `https://<IP-de-tu-Pi>/` e inicia sesión.
 Avisos al móvil (opcional): pon en el servicio del gateway
 `MESHCORE_NTFY_URL=https://tu-ntfy/tu-tema` (y `MESHCORE_NTFY_TOKEN` si hace falta)
 y te llegará un aviso si la batería del repetidor baja de 3,8 V o si deja de
-haber datos durante 3 h.
+haber datos durante 3 h. En Gestión → Datos puedes activar también el de mensajes privados y menciones
+(dice quién escribe, no lo que pone).
 
-**El relay entra cifrado y solo desde tu PC.** El gateway escucha solo en la
+**El relay de un PC entra cifrado y solo desde tu PC.** El gateway escucha solo en la
 propia Pi (`MESHCORE_BIND=127.0.0.1`) y el relay llega por nginx con TLS
 (`wss://<IP-de-tu-Pi>/api/ble/relay`), comprobando la huella del certificado
 autofirmado. Saca la huella en la Pi con
@@ -168,7 +183,7 @@ alimenta por un enchufe inteligente, `MESHCORE_HA_USB=switch.tu_enchufe`.
 
 **Como app en el móvil.** Abre el panel en el navegador y elige «Añadir a la pantalla de inicio»: queda con su icono y sin barra del navegador. En iPhone funciona con el certificado autofirmado del instalador; en Android, Chrome solo ofrece el acceso directo completo con un certificado de confianza (por ejemplo, desde una VPN como Tailscale o con Let's Encrypt). La app no guarda datos del panel: si no hay conexión muestra un aviso con «Reintentar».
 
-Para no recibir el aviso de «sin datos» (si no tienes el PC siempre encendido):
+Para no recibir el aviso de «sin datos» (si no tienes un puente siempre encendido):
 `MESHCORE_ALERT_STALE_HOURS=0`. El de batería baja sigue activo.
 
 Detalle del montaje, seguridad y diagnóstico: [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
@@ -178,7 +193,9 @@ Detalle del montaje, seguridad y diagnóstico: [`deploy/DESPLIEGUE.md`](deploy/D
 ## Problemas comunes
 
 - **El relay no conecta**: en el PC, `Get-NetTCPConnection -RemotePort 8780`. Si sale en
-  `CLOSE_WAIT` o hay dos conexiones, tienes dos relays a la vez: deja solo uno.
+  `CLOSE_WAIT` o hay dos conexiones, tienes dos relays en ese PC: deja solo uno.
+- **La Raspberry no alcanza al companion**: `journalctl -u meshcore-ble-relay -n 30`. Si dice «no encontrado»
+  con el companion encendido, está lejos o lo tiene cogido la app del móvil.
 - **`Insufficient Authentication`**: el companion no está emparejado con PIN. Emparéjalo
   desde el sistema (PIN `123456` si no lo cambiaste).
 - **Apps empaquetadas (MSIX, p. ej. Python de la Microsoft Store)**: escriben AppData en una

@@ -42,7 +42,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(2500)
         pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
         t = pg.inner_text('#devpanel-w1')
-        exige('apagado o fuera del alcance' in t, '%d: el WIO no dice por qué no conecta: %r' % (ancho, t))
+        exige('apagado o fuera de alcance' in t, '%d: el WIO no dice por qué no conecta: %r' % (ancho, t))
         exige(not pg.is_visible('#devpanel-w1 .metrics'), '%d: tabla del WIO llena de rayas' % ancho)
         pg.evaluate("showTab('gestion'); gestionIr('equipos')")
         pg.wait_for_timeout(1800)
@@ -55,20 +55,20 @@ with sync_playwright() as p:
         pg.wait_for_timeout(500)
         exige('Intento fallido' in pg.inner_text('#g-accesos') and '198.51.100.7' in pg.inner_text('#g-accesos'), '%d: faltan los últimos accesos' % ancho)
         # El título de cada sección no queda debajo del menú.
-        for tab in ('gestion', 'stats', 'red'):
+        for tab in ('gestion', 'stats', 'nodos'):
             pg.evaluate("showTab('%s')" % tab)
             pg.wait_for_timeout(300)
             y = pg.evaluate("[document.querySelector('#tab-%s .statsTitle').getBoundingClientRect().top, document.querySelector('nav.tabs').getBoundingClientRect().bottom]" % tab)
             exige(y[0] >= y[1], '%d: el título de %s queda a la altura del menú %s' % (ancho, tab, y))
-        # Sin el PC del Bluetooth la culpa no es del WIO.
+        # Sin ningún puente Bluetooth la culpa no es del WIO.
         S.ESTADO['relay'] = False
         pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
         for _ in range(60):
-            if 'el PC del Bluetooth' in pg.inner_text('#devpanel-w1'):
+            if 'ningún puente Bluetooth' in pg.inner_text('#devpanel-w1'):
                 break
             pg.wait_for_timeout(250)
-        exige('el PC del Bluetooth' in pg.inner_text('#devpanel-w1'), '%d: no dice que falta el PC' % ancho)
-        exige('No se puede enviar: el PC' in pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent"), '%d: el chat no dice que falta el PC' % ancho)
+        exige('ningún puente Bluetooth' in pg.inner_text('#devpanel-w1'), '%d: no dice que falta el puente' % ancho)
+        exige('No se puede enviar: no hay ningún puente' in pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent"), '%d: el chat no dice que falta el puente' % ancho)
         S.ESTADO['relay'] = True
         exige(not errores, '%d: errores de JavaScript %s' % (ancho, errores))
         pg.close()

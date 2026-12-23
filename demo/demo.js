@@ -35,6 +35,7 @@
       hops: az() < .2 ? null : 1 + Math.floor(az() * 5), lastAdvert: INICIO - Math.floor(entre(600, 5 * 86400)) });
   }
   const REPKEY = NODOS[0].pubkey, porNombre = n => NODOS.find(c => c.name === n);
+  const FICHAS = { [porNombre('Ana').pubkey]: { apodo: 'Ana, la de la ermita', nota: 'Omni de 5 dBi en el tejado. Escucha por las tardes.', fav: true }, [porNombre('RPT-CERRO-ALTO').pubkey]: { nota: 'Placa solar. Lo lleva Bruno.', fav: true } };
   const repes = NODOS.filter(c => c.advType === 2).slice(1, 9);
 
   // ---- medidas: ocho días de paquetes y cinco del repetidor ----
@@ -115,7 +116,7 @@
   const avisa = (i, tipo, frame) => { pushes[i][tipo] = { at: Date.now() / 1000, frame: b64(frame) }; };
   let nAck = 0;
   const estado = i => { const w = WIOS[i]; return { idx: i, name: w.name, state: w.on ? 'ready' : 'offline', connected: w.on, ready: w.on, pausado: w.pausado, device_id: 'demo-' + i, error: '',
-    last_failure: w.on ? '' : 'no responde: ¿apagado o sin batería?', push_seq: 0, transport: 'relay' }; };
+    last_failure: w.on ? '' : 'no responde: ¿apagado o sin batería?', push_seq: 0, transport: 'relay', puente: 'Raspberry' }; };
   const contacto = c => [3, ...deHex(c.pubkey), c.advType, c.pubkey === REPKEY ? 1 : 0, c.hops == null ? 255 : c.hops, ...Array(64).fill(0), ...txt(c.name, 32), ...u32(c.lastAdvert),
     ...u32(Math.round(c.lat * 1e6)), ...u32(Math.round(c.lon * 1e6)), ...u32(c.lastAdvert)];
   const PRIVADAS = ['¡Recibido! Te oigo a un salto', 'Vale, luego te cuento', 'Por aquí todo bien, buena señal'];
@@ -203,7 +204,7 @@
       throw [404, 'no existe'];
     }
     switch (ruta) {
-      case '/status': return { ok: true, relay: true, relay_since: INICIO - 5400, msg_seq: seq, wios: [estado(1), estado(2)], devices: {} };
+      case '/status': return { ok: true, relay: true, relay_since: INICIO - 5400, puentes: [{ nombre: 'Raspberry', desde: INICIO - 5400, wios: [1, 2].filter(i => estado(i).connected) }], msg_seq: seq, wios: [estado(1), estado(2)], devices: {} };
       case '/chat':
         if (metodo === 'GET') return { ok: true, log: LOG.slice().sort((x, y) => x.at - y.at), seq, canales: { 2: CANALES }, borrado: 0, caduca };
         for (const e of b.entries || []) if (!LOG.some(x => x.at === e.at && x.text === e.text && x.kind === e.kind)) { LOG.push(e); nuevo({ entrada: e }); }
@@ -217,6 +218,7 @@
       case '/chat/caducidad': caduca = b.dias; return { ok: true, dias: caduca, borrados: 0 };
       case '/mensajes': { const d = +q.get('desde'); return d < base || d > seq ? { ok: true, seq, resync: true, mensajes: [] } : { ok: true, seq, resync: false, mensajes: cola.filter(m => m.seq > d) }; }
       case '/vecinos': return { ok: true, vecinos: { 2: { ts: INICIO * 1000, contacts: NODOS } } };
+      case '/fichas': return { ok: true, fichas: FICHAS };
       case '/dispositivos': return { ok: true, devices: { 1: { name: WIOS[1].name }, 2: { name: WIOS[2].name } }, max: 4 };
       case '/rxlog': return { ok: true, total: RX.length, max: 30000, samples: RX.filter(m => m.at >= +(q.get('desde') || 0)).sort((x, y) => x.at - y.at).slice(-(+q.get('limit') || 2000)) };
       case '/rxlog/horas': {
@@ -228,6 +230,11 @@
       case '/history/sample': return { ok: true, last_error: '', last_sample_at: HIST[HIST.length - 1].at };
       case '/caja': return { ok: true, temp: '23.4', usb: 'on' };
       case '/elevation': { const o = q.get('lons').split(','); return { elevation: q.get('lats').split(',').map((a, k) => altura(+a, +o[k])) }; }
+    }
+    if (ruta.startsWith('/ficha/')) {
+      const pk = ruta.slice(7), f = Object.fromEntries(Object.entries({ ...FICHAS[pk], ...b }).filter(([, v]) => v));
+      delete FICHAS[pk]; if (Object.keys(f).length) FICHAS[pk] = f;
+      return { ok: true, ficha: f };
     }
     if (/^\/vecinos\/\d$/.test(ruta)) return { ok: true, n: NODOS.length };
     throw [503, 'Esto no está en la demostración'];

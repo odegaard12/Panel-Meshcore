@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Relay BLE de MeshCore: el PC es el dueno fisico del enlace con WIO1/WIO2.
+"""Relay BLE de MeshCore: el puente entre los WIO (Bluetooth) y el gateway (WebSocket).
 
-Se conecta al gateway de la Raspberry por WebSocket y le presta sus radios. La Pi
-nunca abre BLE, asi se evita la contienda con BlueZ
-(org.bluez.Error.InProgress).
+Corre en la propia Raspberry (bridge/instalar-puente-pi.sh), en un PC, o en los dos a la
+vez: un WIO solo admite un enlace y lo lleva el puente que lo alcance. En cada equipo es el
+unico programa que toca el Bluetooth de los WIO.
 
 Tres reglas que este fichero tiene que respetar si o si:
 
@@ -28,6 +28,9 @@ import json
 import logging
 import logging.handlers
 import os
+import platform
+import signal
+import sys
 from pathlib import Path
 
 import aiohttp
@@ -48,6 +51,10 @@ NAMES = {
 
 GATEWAY_WS = os.getenv('MESHCORE_GATEWAY_WS', 'wss://raspberrypi.local/api/ble/relay')
 TOKEN = os.getenv('MESHCORE_BLE_TOKEN', '')
+TOKEN_FILE = Path(os.getenv('MESHCORE_BLE_TOKEN_FILE', str(Path.home() / '.meshcore-ble-token')))
+WINDOWS = os.name == 'nt'
+# Como se llama este puente en el panel. Dos a la vez necesitan nombres distintos.
+RELAY_ID = os.getenv('MESHCORE_RELAY_ID') or ('PC' if WINDOWS else platform.node() or 'Linux')
 # wss:// por nginx con certificado autofirmado: se fija su huella SHA-256
 # (openssl x509 -in cert.pem -noout -fingerprint -sha256). Sin huella, wss://
 # verifica el certificado como cualquier web.
@@ -120,6 +127,81 @@ def _remember_address(key, address: str) -> None:
         ADDR_FILE.write_text(json.dumps(known, indent=1), encoding='utf-8')
 
 
+async def agente_bluez():
+    """Contesta el PIN cuando BlueZ (Linux) lo pide al emparejar; sin un «agente», falla siempre.
+
+    Solo dice el PIN para los WIO que este relay esta conectando y rechaza todo lo demas: nadie
+    puede aprovecharlo para emparejarse con la Raspberry. Devuelve el bus: hay que conservarlo vivo.
+    """
+    from dbus_fast import BusType, DBusError, Message, MessageType
+    from dbus_fast.aio import MessageBus
+    from dbus_fast.service import ServiceInterface, method
+
+    def pin(device):
+        if not se_empareja(device):
+            raise DBusError('org.bluez.Error.Rejected', 'no es un WIO de este relay')
+        return BLE_PIN
+
+    def no():
+        raise DBusError('org.bluez.Error.Rejected', 'este relay solo empareja con PIN')
+
+    class Agente(ServiceInterface):
+        @method()
+        def Release(self):
+            pass
+
+        @method()
+        def Cancel(self):
+            pass
+
+        @method()
+        def RequestPinCode(self, device: 'o') -> 's':
+            return pin(device)
+
+        @method()
+        def RequestPasskey(self, device: 'o') -> 'u':
+            return int(pin(device))
+
+        @method()
+        def RequestConfirmation(self, device: 'o', passkey: 'u'):
+            no()
+
+        @method()
+        def RequestAuthorization(self, device: 'o'):
+            no()
+
+        @method()
+        def AuthorizeService(self, device: 'o', uuid: 's'):
+            no()
+
+    bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+    ruta = '/meshcore/agente'
+    bus.export(ruta, Agente('org.bluez.Agent1'))
+    for miembro, firma, cuerpo in (('RegisterAgent', 'os', [ruta, 'KeyboardOnly']), ('RequestDefaultAgent', 'o', [ruta])):
+        r = await bus.call(Message(destination='org.bluez', path='/org/bluez', interface='org.bluez.AgentManager1',
+                                   member=miembro, signature=firma, body=cuerpo))
+        if r.message_type is MessageType.ERROR:
+            raise RuntimeError(f'BlueZ no acepta el agente ({miembro}): {r.body}')
+    return bus
+
+
+# Direcciones que se estan conectando ahora mismo: las unicas a las que se les da el PIN.
+EMPAREJANDO: set[str] = set()
+
+
+def se_empareja(ruta: str) -> bool:
+    """ruta: /org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF, como la nombra BlueZ."""
+    return ruta.rpartition('dev_')[2].replace('_', ':').upper() in EMPAREJANDO
+
+
+async def soltar_bluez(address: str) -> None:
+    """Si el relay murio de golpe, BlueZ sigue conectado al WIO: este no se anuncia y no se le vuelve a ver."""
+    with contextlib.suppress(Exception):
+        p = await asyncio.create_subprocess_exec('bluetoothctl', 'disconnect', address,
+                                                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        await asyncio.wait_for(p.wait(), 10)
+
+
 async def pair_with_pin(address: str, label: str, forzar: bool = False) -> None:
     """Deja el vinculo de Windows en nivel 3 (cifrado + autenticacion) con el PIN.
 
@@ -165,21 +247,24 @@ async def pair_with_pin(address: str, label: str, forzar: bool = False) -> None:
     log.info('%s: emparejado con PIN', label)
 
 
+async def _buscar(addr: str, names: tuple[str, ...], segundos: float) -> BLEDevice | None:
+    if addr:
+        with contextlib.suppress(Exception):
+            found = await BleakScanner.find_device_by_address(addr, timeout=segundos)
+            if found:
+                return found
+    wanted = {n.lower() for n in names}
+    for dev in await BleakScanner.discover(timeout=segundos):
+        name = (dev.name or '').strip().lower()
+        if name in wanted or any(name.startswith(x.lower()) for x in names):
+            return dev
+    return None
+
+
 def _escanear(addr: str, names: tuple[str, ...], segundos: float) -> tuple[str, str] | None:
     """Escaneo BLE en el hilo que lo llama: devuelve (dirección, nombre) o None."""
-    async def buscar():
-        if addr:
-            with contextlib.suppress(Exception):
-                found = await BleakScanner.find_device_by_address(addr, timeout=segundos)
-                if found:
-                    return found.address, found.name or names[0]
-        wanted = {n.lower() for n in names}
-        for dev in await BleakScanner.discover(timeout=segundos):
-            name = (dev.name or '').strip().lower()
-            if name in wanted or any(name.startswith(x.lower()) for x in names):
-                return dev.address, dev.name
-        return None
-    return asyncio.run(buscar())
+    dev = asyncio.run(_buscar(addr, names, segundos))
+    return (dev.address, dev.name or names[0]) if dev else None
 
 
 def b64(raw: bytes) -> str:
@@ -188,6 +273,16 @@ def b64(raw: bytes) -> str:
 
 def unb64(text: str) -> bytes:
     return base64.b64decode(text.encode('ascii'), validate=True)
+
+
+RADIO = asyncio.Lock()
+
+
+# Respuestas que son un mensaje de alguien (privados y canales, con y sin SNR): el nodo ya lo ha
+# sacado de su cola, asi que si llegan tarde no se tiran.
+MENSAJES = (7, 8, 16, 17)
+COLA_MAX = 10.0      # segundos esperando turno; despues el gateway ya no espera la respuesta
+MUDO_MAX = 5         # comandos seguidos sin contestar: se rehace el enlace
 
 
 class Wio:
@@ -213,6 +308,7 @@ class Wio:
         self.on_change = None
         # Fallos seguidos y aviso para cortar la espera: ver keep().
         self.fallos = 0
+        self.mudos = 0
         self.despertar = asyncio.Event()
         self.pausado = bool(_pausas().get(str(idx), False))
 
@@ -254,18 +350,47 @@ class Wio:
         if not raw:
             return
         if raw[0] & 0x80:
-            if self.pushes.full():
-                # Se tira el mas viejo: el aviso nuevo es el que importa.
-                with contextlib.suppress(asyncio.QueueEmpty):
-                    self.pushes.get_nowait()
-            self.pushes.put_nowait(raw)
+            self._avisar(raw)
         else:
             self.responses.put_nowait(raw)
+
+    def _avisar(self, raw: bytes) -> None:
+        if self.pushes.full():
+            # Se tira el mas viejo: el aviso nuevo es el que importa.
+            with contextlib.suppress(asyncio.QueueEmpty):
+                self.pushes.get_nowait()
+        self.pushes.put_nowait(raw)
+
+    async def _respuesta(self, frame: bytes, timeout: float) -> bytes:
+        """La siguiente respuesta; un mensaje que contesta a un comando anterior va aparte y no vale por esta."""
+        loop = asyncio.get_running_loop()
+        fin = loop.time() + timeout
+        while True:
+            raw = await asyncio.wait_for(self.responses.get(), fin - loop.time())
+            if raw[0] not in MENSAJES or frame[:1] == b'\x0a':
+                return raw
+            self._avisar(raw)
+
+    def _mudo(self, motivo: str) -> None:
+        """Enlazado pero sin contestar: tras varios seguidos se corta y keep() lo enlaza de nuevo."""
+        self.set_state(ERROR, motivo)
+        self.mudos += 1
+        if self.mudos >= MUDO_MAX:
+            self.mudos = 0
+            log.warning('%s: %d comandos seguidos sin respuesta, se rehace el enlace', self.label, MUDO_MAX)
+            self._corte = asyncio.create_task(self.disconnect())
 
     async def discover(self):
         self.set_state(SCANNING)
         env_key = f'MESHCORE_WIO{self.idx}_ADDRESS'
         addr = os.getenv(env_key, '').strip() or _known_addresses().get(str(self.idx), '')
+        if not WINDOWS:
+            # En Linux el aparato lleva dentro su ruta de BlueZ: hace falta entero para conectar.
+            dev = await _buscar(addr, self.names, SCAN_SECONDS)
+            self.visto = bool(dev)
+            if not dev and addr:
+                await soltar_bluez(addr)
+            return dev
         # El escaneo de WinRT llegaba a congelar el bucle 43 s (22/10/2026): el
         # gateway no recibía el pong del heartbeat y cortaba el enlace cada
         # minuto. En un hilo con su propio bucle ya no puede parar al resto.
@@ -298,6 +423,11 @@ class Wio:
         self.fallos_seguidos = 0
 
     async def _conectar(self) -> None:
+        # BlueZ no lleva bien buscar un WIO mientras conecta otro (org.bluez.Error.InProgress): de uno en uno.
+        async with contextlib.nullcontext() if WINDOWS else RADIO:
+            await self._conectar_solo()
+
+    async def _conectar_solo(self) -> None:
         async with self.lock:
             if self.connected:
                 return
@@ -309,7 +439,7 @@ class Wio:
             log.info('%s: %s (%s)', self.label, device.name, getattr(device, 'address', '?'))
             self.pair_fallido = False
             # rehacer_vinculo sin verlo: contestó hace nada y pidió autenticarse.
-            if PAIR and (self.visto or self.rehacer_vinculo):
+            if WINDOWS and PAIR and (self.visto or self.rehacer_vinculo):
                 try:
                     # Sin tope, un pair_async de Windows que no termina dejaba
                     # este lock cogido para siempre y el relay entero colgado
@@ -321,6 +451,9 @@ class Wio:
                     self.pair_fallido = True
                     log.warning('%s: emparejamiento con PIN fallido: %s', self.label, exc or 'sin respuesta')
                 self.rehacer_vinculo = False
+            if not WINDOWS:
+                await self._enlazar_bluez(device)
+                return
             # Windows guarda los servicios GATT del WIO; si cambian (reinicio a
             # medias, firmware) el UART "no existe" (19/10/2026). Leerlos siempre
             # del propio aparato lo evita; en Linux/macOS la opción se ignora.
@@ -345,6 +478,35 @@ class Wio:
             _remember_address(self.idx, device.address)
             self.set_state(CONNECTED)
 
+    async def _enlazar_bluez(self, device) -> None:
+        """Linux: BlueZ empareja y conecta de una vez, y agente_bluez() le da el PIN."""
+        if self.rehacer_vinculo:
+            self.rehacer_vinculo = False
+            log.info('%s: vinculo no reconocido por el nodo, se rehace con PIN', self.label)
+            with contextlib.suppress(Exception):
+                await BleakClient(device).unpair()
+            device = await self.discover()     # al olvidarlo hay que volver a encontrarlo
+            if not device:
+                raise RuntimeError(f'{self.label} no encontrado')
+            self.set_state(CONNECTING)
+        EMPAREJANDO.add(device.address.upper())
+        client = BleakClient(device, timeout=30, pair=PAIR)
+        try:
+            await client.connect()
+            await client.start_notify(UART_NOTIFY, self._notify)
+        except Exception as exc:
+            with contextlib.suppress(Exception):
+                await client.disconnect()
+            if any(x in str(exc) for x in ('not found', 'Authentication', 'NotPermitted', 'NotAuthorized')):
+                self.rehacer_vinculo = True
+            raise
+        finally:
+            EMPAREJANDO.discard(device.address.upper())
+        self.client, self.device = client, device
+        self.last_failure = ''
+        _remember_address(self.idx, device.address)
+        self.set_state(CONNECTED)
+
     async def disconnect(self) -> None:
         # Con el lock: si no, el bucle de reconexion cierra el cliente mientras
         # hay un comando escrito y esperando respuesta.
@@ -364,25 +526,32 @@ class Wio:
         hasta ver una trama cuyo primer byte esta en stream_until, y se
         devuelve la lista completa (incluida esa ultima).
         """
+        loop = asyncio.get_running_loop()
+        pedido = loop.time()
         async with self.lock:
+            if loop.time() - pedido > COLA_MAX:
+                # Quien lo pidio ya no espera: emitirlo ahora mandaria el mensaje dos veces.
+                raise RuntimeError(f'{self.label} ocupado: no se ha enviado, prueba otra vez')
             if not self.connected:
                 raise RuntimeError(f'{self.label} no conectado ({self.state})')
             stale = 0
             while not self.responses.empty():
-                with contextlib.suppress(asyncio.QueueEmpty):
-                    self.responses.get_nowait()
+                vieja = self.responses.get_nowait()
+                if vieja[0] in MENSAJES:
+                    self._avisar(vieja)
+                else:
                     stale += 1
             if stale:
                 log.warning('%s: descartadas %d respuestas huerfanas antes del comando',
                             self.label, stale)
             await self.client.write_gatt_char(UART_WRITE, frame, response=False)
-            loop = asyncio.get_running_loop()
             if stream_until is None:
                 try:
-                    reply = await asyncio.wait_for(self.responses.get(), timeout)
+                    reply = await self._respuesta(frame, timeout)
                 except asyncio.TimeoutError:
-                    self.set_state(ERROR, 'timeout esperando respuesta')
+                    self._mudo('timeout esperando respuesta')
                     raise
+                self.mudos = 0
                 if self.state in (CONNECTED, ERROR, READY):
                     self.set_state(READY)
                 return reply
@@ -390,14 +559,12 @@ class Wio:
             deadline = loop.time() + timeout
             while True:
                 remaining = deadline - loop.time()
-                if remaining <= 0:
-                    self.set_state(ERROR, 'timeout esperando respuesta (stream)')
-                    raise asyncio.TimeoutError()
                 try:
-                    reply = await asyncio.wait_for(self.responses.get(), remaining)
+                    reply = await self._respuesta(frame, remaining)
                 except asyncio.TimeoutError:
-                    self.set_state(ERROR, 'timeout esperando respuesta (stream)')
+                    self._mudo('timeout esperando respuesta (stream)')
                     raise
+                self.mudos = 0
                 frames.append(reply)
                 if reply and reply[0] in stream_until:
                     break
@@ -454,13 +621,13 @@ async def keep(wio: Wio, stop: asyncio.Event) -> None:
             elif isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or 'Timeout' in motivo:
                 motivo = 'no responde: ¿apagado o sin batería?'
             elif 'not powered on' in motivo or 'POWERED_OFF' in motivo:
-                motivo = 'el Bluetooth del PC está apagado'
+                motivo = f'el Bluetooth está apagado en {RELAY_ID}'
             elif 'was not found' in motivo and '6e4000' in motivo:
                 # Visto el 19/10: conecta pero no aparece el servicio UART de MeshCore
                 # (Windows guarda los servicios viejos, o el WIO está a medio arrancar).
                 motivo = 'conecta pero no da el servicio de MeshCore: apágalo y enciéndelo; si sigue, quítalo del Bluetooth de Windows y vuelve a emparejarlo'
-            elif 'No Bluetooth adapters' in motivo or 'NO_BLUETOOTH' in motivo:
-                motivo = 'el PC no tiene adaptador Bluetooth'
+            elif 'No Bluetooth adapters' in motivo or 'No powered Bluetooth' in motivo or 'NO_BLUETOOTH' in motivo:
+                motivo = f'no hay Bluetooth en {RELAY_ID}'
             wio.set_state(ERROR, motivo)
         await wio.disconnect()
         # disconnect() deja OFFLINE sin motivo; se conserva el del fallo para
@@ -486,7 +653,7 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
         # Con ws:// el token maestro viajaba en claro por la LAN: ya no se conecta.
         raise SystemExit('el token viajaria sin cifrar (ws://): usa wss:// por nginx '
                          '(MESHCORE_GATEWAY_WS=wss://<pi>/api/ble/relay)')
-    async with http.ws_connect(GATEWAY_WS, headers={'X-MeshCore-Token': TOKEN}, heartbeat=120,
+    async with http.ws_connect(GATEWAY_WS, headers={'X-MeshCore-Token': TOKEN, 'X-Relay-Id': RELAY_ID}, heartbeat=120,
                                ssl=GATEWAY_SSL if GATEWAY_WS.startswith('wss://') else True) as ws:
         log.info('gateway conectado: %s', GATEWAY_WS)
 
@@ -536,12 +703,13 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
                     resp = {'op': 'reply', 'id': rid, 'ok': True, 'frames': [b64(f) for f in frames]}
                 else:
                     out = await wios[idx].command(unb64(req['frame']))
-                    resp = {'op': 'reply', 'id': rid, 'ok': True, 'frame': b64(out)}
+                    # idx: si el gateway ya no espera esto y es un mensaje, sabe de que WIO era.
+                    resp = {'op': 'reply', 'id': rid, 'ok': True, 'idx': idx, 'frame': b64(out)}
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 log.info('WIO%s comando fallido: %s', idx, exc)
-                resp = {'op': 'reply', 'id': rid, 'ok': False, 'error': str(exc)}
+                resp = {'op': 'reply', 'id': rid, 'ok': False, 'error': str(exc) or 'el WIO no contesta (timeout)'}
             with contextlib.suppress(Exception):
                 await ws.send_json(resp)
 
@@ -598,6 +766,11 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
                 if req.get('op') == 'config':
                     aplicar_config(req.get('devices') or {})
                     continue
+                if req.get('op') == 'busca':
+                    w = wios.get(int(req.get('idx', 0)))
+                    if w and not w.connected:
+                        w.despertar.set()
+                    continue
                 if req.get('op') == 'pausa':
                     w = wios.get(int(req.get('idx', 0)))
                     if w:
@@ -648,9 +821,17 @@ def subir_prioridad() -> None:
 
 
 async def main() -> None:
+    global TOKEN
     subir_prioridad()
     if not TOKEN:
+        with contextlib.suppress(OSError):
+            TOKEN = TOKEN_FILE.read_text(encoding='utf-8').strip()
+    if not TOKEN:
         raise SystemExit('Falta MESHCORE_BLE_TOKEN')
+    if sys.platform.startswith('linux'):
+        # systemd para con SIGTERM: se sale cerrando los enlaces y otro puente puede coger los WIO al momento.
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
+        agente = await agente_bluez()   # noqa: F841  (si se suelta la referencia, BlueZ se queda sin PIN)
     # MESHCORE_WIO2_NAME='' (vacío) = solo un companion: ni se busca el segundo.
     # Sin segundo companion: MESHCORE_WIO2_NAME='-' (o 'off'). En PowerShell
     # poner '' borra la variable y volvía el nombre por defecto (19/10/2026).
@@ -667,5 +848,5 @@ async def main() -> None:
 
 
 if __name__ == '__main__':
-    with contextlib.suppress(KeyboardInterrupt):
+    with contextlib.suppress(KeyboardInterrupt, asyncio.CancelledError):
         asyncio.run(main())

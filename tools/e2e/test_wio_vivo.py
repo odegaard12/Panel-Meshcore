@@ -157,7 +157,7 @@ try:
         movil.evaluate("showTab('chat'); avisoMapa('WIO2 no coincide con lo esperado: '+'texto largo '.repeat(9))")
         r = movil.evaluate("(()=>{const h=document.querySelector('#mapHint').getBoundingClientRect(), c=document.querySelector('.chatComposer').getBoundingClientRect(); return [h.width, h.bottom<c.top]})()")
         assert r[0] > 300 and r[1], r
-        for tab in ('equipos', 'chat', 'stats', 'gestion', 'red'):
+        for tab in ('equipos', 'chat', 'stats', 'gestion', 'nodos'):
             for n, pg in (('pc', pc), ('movil', movil)):
                 pg.evaluate("t=>showTab(t)", tab)
                 pg.wait_for_timeout(700)

@@ -55,7 +55,7 @@ with sync_playwright() as p:
                 pg.wait_for_timeout(200)
             raise AssertionError(f'{nombre}: no se cumple {js} · {mal[:3]} · {fuera[:3]}')
 
-        pg.goto(URL)
+        pg.goto(URL, wait_until='domcontentloaded')   # sin esperar a los mapas, que vienen de internet
         espera("document.querySelector('#w2-name')?.textContent==='WIO-CASA'")
         espera("(JSON.parse(localStorage.getItem('meshcore-neighbors-2')||'{}').contacts||[]).length>40")
         foto('panel')
@@ -68,7 +68,7 @@ with sync_playwright() as p:
         espera("/entregado en 1,3 s/.test(document.querySelector('#tab-chat').innerText)")
         espera("[...document.querySelectorAll('#tab-chat .msg.in')].length>=3")
         foto('chat')
-        for t in ('stats', 'red', 'gestion'):
+        for t in ('stats', 'nodos', 'gestion'):
             pg.evaluate(f"showTab('{t}')")
             pg.wait_for_timeout(900)
             foto(t)

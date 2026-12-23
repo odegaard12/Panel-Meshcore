@@ -21,6 +21,7 @@
     const text = await r.text();
     let body = null;
     try { body = text ? JSON.parse(text) : null; } catch (_) {}
+    if (r.status === 401 && typeof sesionCaducada === 'function') sesionCaducada(text);
     if (!r.ok) throw new Error((body && (body.detail || body.error || body.message)) || text || ('HTTP ' + r.status));
     return body;
   }
@@ -189,8 +190,8 @@
         if(typeof setWDeviceStatus==='function') {
           const motivo=st&&motivoWio(st.last_failure||st.error);
           if(st&&st.pausado) setWDeviceStatus(idx,'En pausa: no se busca (lo marcaste como apagado)');
-          else if(!s.relay) setWDeviceStatus(idx,'Sin conectar: '+SIN_PC,false);
-          else setWDeviceStatus(idx, st&&st.connected ? 'Conectado por el PC' : (!st ? 'No configurado en el relay' : 'Sin conectar'+(motivo?': '+motivo:'')), !!(st&&st.connected));
+          else if(!s.relay) setWDeviceStatus(idx,'Sin conectar: '+SIN_PUENTE,false);
+          else setWDeviceStatus(idx, st&&st.connected ? (n._manualOff?'Desconectado solo en este navegador: el puente sigue enlazado. Para soltarlo del todo, «Dejar de buscarlo»':'Conectado por '+(st.puente||'el puente')) : (!st ? 'No configurado en el puente' : 'Sin conectar'+(motivo?': '+motivo:'')), !!(st&&st.connected));
           // Seis rayas no dicen nada: la tabla sale cuando hay algún dato (en vivo o guardado).
           const mt=document.querySelector('#devpanel-w'+idx+' .metrics');
           if(mt) mt.hidden=[...mt.querySelectorAll('.v')].every(v=>/^\s*—?\s*$/.test(v.textContent));
@@ -228,7 +229,7 @@
             // veía «Conectado por el PC» en verde con los datos de hace semanas.
             if(typeof setWDeviceStatus==='function') setWDeviceStatus(idx,'Enlazado, pero no contesta (reintentando)',false);
             const logEl=$('#w'+idx+'-log');
-            if(logEl) logEl.textContent='El PC ve el WIO por Bluetooth pero no recibe respuesta ('+e.message+'). Lo más habitual es que el PC vaya muy cargado (otros programas gastando CPU) o que el WIO esté lejos. Se reintenta solo; si sigue así, cierra programas pesados o apaga y enciende el WIO.';
+            if(logEl) logEl.textContent='El puente ('+(st.puente||'Bluetooth')+') ve el WIO pero no recibe respuesta: '+e.message+'. Suele ser que el WIO está lejos o que el equipo del puente va muy cargado. Se reintenta y se vuelve a enlazar solo; si sigue así, apaga y enciende el WIO.';
           }
         }
         if(st && st.connected && !n._manualOff && n._hydrated && Date.now()-(n._batAt||0)>(n._batOk?120000:Math.min(120000,15000*Math.pow(2,n._batFallos||0)))){
@@ -244,6 +245,8 @@
             const b=$('#w'+idx+'-batt'); if(b) b.textContent=b.textContent.replace(/ ?\(sin leer ahora\)$/,'')+' (sin leer ahora)';
           }
         }
+        // Un corte de red lo pinta todo desconectado: al volver, si el nodo ya estaba saludado, se repinta.
+        if(st && st.connected && n._hydrated && !n._manualOff && typeof setWConnectedUI==='function') setWConnectedUI(idx,true);
         if(!st || !st.connected){
           setWConnectedUI(idx,false);
           // Al volver el enlace hay que repetir APP_START: sin el, el nodo no
@@ -267,7 +270,7 @@
     const btn=$('#btn-w'+idx+'-connect');
     const logEl=$('#w'+idx+'-log');
     try{
-      if(nodes[idx] && nodes[idx].device.gatt.connected){
+      if(nodes[idx] && nodes[idx].device.gatt.connected && nodes[idx]._hydrated && gatewayOnline){
         await nodes[idx].disconnect();
         return;
       }
@@ -305,9 +308,10 @@
     const n = nodes[viaIdx];
     if (!n || !n.connected) throw new Error('WIO'+viaIdx+' no conectado');
     const contacts = await n.getContacts();
-    const target = contacts.find(c=>c.advType===2 && (!nameMatch || (c.name||'').toUpperCase().includes(nameMatch.toUpperCase())))
-                || contacts.find(c=>c.advType===2);
-    if (!target) throw new Error('No se encontró ningún repetidor en los contactos de WIO'+viaIdx);
+    // Nunca «el primer repetidor que haya»: se le mandaría a otra persona la contraseña de administrador.
+    const reps = contacts.filter(c=>c.advType===2), q = (nameMatch||'').toUpperCase();
+    const target = q && (reps.find(c=>(c.name||'').toUpperCase()===q) || reps.find(c=>(c.name||'').toUpperCase().includes(q)));
+    if (!target) throw new Error('tu repetidor'+(q?' («'+nameMatch+'»)':'')+' no está en la agenda de WIO'+viaIdx+': espera a que lo oiga o revisa el nombre en config.js');
     return target;
   };
   const loginDesde = Object.create(null);
@@ -510,9 +514,8 @@
   window.dispositivoAnadir = (idx,name,address)=>api(`/dispositivo/${idx}`,{method:'PUT',body:JSON.stringify({name,address})});
   window.dispositivoQuitar = idx=>api(`/dispositivo/${idx}`,{method:'DELETE'});
   window.wioPausa = (idx,on)=>api(`/wio/${idx}/pausa`,{method:'POST',body:JSON.stringify({on})});
-  window.rakRxLog = (limit=2000)=>api(`/rxlog?limit=${limit}`);
+  window.rakRxLog = (limit=2000,desde=0)=>api(`/rxlog?limit=${limit}&desde=${Math.floor(desde)}`);
   window.rakRxHoras = (dias=7)=>api(`/rxlog/horas?dias=${dias}`);
-  window.rakHistorySampleNow = ()=>api('/history/sample',{method:'POST',body:'{}'});
 
   window.rakRequestStatus = async function(viaIdx, pubkeyHex, timeoutMs=20000){
     const raw=await awaitBinaryPush(viaIdx, ()=>api(`/wio/${viaIdx}/binary_req`,
@@ -538,10 +541,6 @@
     if (status.last_push_type === 0x85) return 'success';
     if (status.last_push_type === 0x86) return 'failed';
     return null;
-  };
-
-  window.connectedNodes = function(){
-    return WIOS.map(i=>nodes[i]).filter(n=>n&&n.device&&n.device.gatt.connected);
   };
 
   const aviso=(t,ok)=>window.avisoMapa?avisoMapa(t,ok?undefined:'var(--warn)'):console.warn(t);

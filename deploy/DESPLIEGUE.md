@@ -1,7 +1,8 @@
 # Despliegue en Raspberry Pi
 
 Probado en una Raspberry Pi 4B con Debian 13 (trixie), headless. Puede compartir la Pi con
-otros servicios. La Pi no usa Bluetooth: el gateway solo recibe al relay del PC.
+otros servicios. El gateway no usa Bluetooth: recibe a los puentes,
+que pueden ser la propia Pi (`bridge/instalar-puente-pi.sh`), un PC o los dos.
 
 ## Servicios y puertos
 
@@ -103,7 +104,7 @@ Desde la Pi, en el repo: `git pull`, `cp dashboard.html ~/meshcore-panel/www/ind
 
 ```bash
 systemctl is-active meshcore-panel meshcore-ble-gateway meshcore-terminal nginx
-curl -s http://127.0.0.1:8780/healthz          # "relay": true si el PC está enganchado
+curl -s http://127.0.0.1:8780/healthz          # "relay": true si hay algún puente enganchado
 sudo ss -tlnp | grep -E ':7681|:8765|:7443'    # ttyd y http.server solo en 127.0.0.1
 tail -3 ~/.meshcore-history.jsonl               # últimas medidas del repetidor
 ```

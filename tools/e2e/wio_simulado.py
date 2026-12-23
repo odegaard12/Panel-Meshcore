@@ -11,7 +11,7 @@ from pathlib import Path
 
 D = tempfile.mkdtemp()
 os.environ['MESHCORE_BLE_TOKEN'] = 't'
-for v in ('HISTORY', 'DEVICES', 'CHAT', 'VECINOS', 'RXLOG', 'ACCESOS'):
+for v in ('HISTORY', 'DEVICES', 'CHAT', 'VECINOS', 'FICHAS', 'RXLOG', 'ACCESOS'):
     os.environ[f'MESHCORE_{v}_FILE'] = os.path.join(D, v.lower() + '.json')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'bridge'))
 from aiohttp import web  # noqa: E402
@@ -28,6 +28,7 @@ def contacto(k, tipo, nombre, lat, lon):
 
 class Wio:
     def __init__(self):
+        self.enviados, self.lento = [], 0
         self.reloj, self.cola, self.auto, self.n = time.time() - 280000, [], [0, 0], 0
         self.agenda = [contacto(REP, 2, 'MI-REPETIDOR', 40.4168, -3.7038), contacto(ANA, 1, 'Ana Costa', 40.45, -3.65)]
         self.agenda += [contacto(bytes([60 + i]) * 32, 2, f'RPT-{i}', 40.3 + i / 40, -3.9 + i / 30) for i in range(12)]
@@ -58,6 +59,9 @@ class Wio:
             return bytes([25, *self.auto])
         if op == 0x3A:
             self.auto = [f[1], f[2]]
+        if op in (2, 3):
+            self.enviados.append(f[13 if op == 2 else 7:].decode('utf-8', 'replace'))
+            await asyncio.sleep(self.lento)
         if op == 0x02 and f[1] == 0:
             self.n += 1
             ack = u32(0xA0B0C000 + self.n)
@@ -72,11 +76,16 @@ async def aviso(raw):
 
 async def sim(req):
     b = await req.json()
+    wio.lento = b.get('lento', wio.lento)
+    if 'agenda' in b:
+        wio.agenda = [c for c in wio.agenda if b['agenda'] or c[1:33] != REP]
+    if 'texto' not in b:
+        return web.json_response({'enviados': wio.enviados})
     t, snr, saltos = b['texto'].encode(), int(b.get('snr', 11) * 4) & 255, b.get('saltos', 2)
     if 'canal' in b:
         wio.cola.append(bytes([17, snr, 0, 0, b['canal'], saltos, 0]) + u32(time.time()) + t)
-    else:
-        wio.cola.append(bytes([16, snr, 0, 0]) + ANA[:6] + bytes([saltos, 0]) + u32(time.time()) + t)
+    else:   # cli: respuesta de consola del repetidor
+        wio.cola.append(bytes([16, snr, 0, 0]) + (REP if b.get('cli') else ANA)[:6] + bytes([saltos, 1 if b.get('cli') else 0]) + u32(time.time() + b.get('reloj', 0)) + t)
     await aviso(b'\x83')
     return web.json_response({'ok': True, 'reloj': wio.reloj, 'auto': wio.auto})
 

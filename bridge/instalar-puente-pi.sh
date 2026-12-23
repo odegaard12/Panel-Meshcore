@@ -1,0 +1,80 @@
+#!/bin/bash
+# La propia Raspberry habla por Bluetooth con los WIO: sin PC encendido. Convive con el relay del PC.
+#   MESHCORE_WIO1_NAME='MeshCore-UNO' MESHCORE_WIO2_NAME='-' bash bridge/instalar-puente-pi.sh
+#       ('-' = no hay segundo WIO; MESHCORE_BLE_PIN si no es 123456). La próxima vez ya no hace falta repetirlos.
+#   bash bridge/instalar-puente-pi.sh --quitar   lo deja como estaba
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+UNIDAD=/etc/systemd/system/meshcore-ble-relay.service
+TOKEN_FILE="$HOME/.meshcore-ble-token"
+
+if [ "${1:-}" = --quitar ]; then
+  sudo systemctl disable --now meshcore-ble-relay.service || true
+  sudo rm -f "$UNIDAD"   # /var/lib/meshcore-relay (direcciones Bluetooth de los WIO) se queda
+  sudo systemctl daemon-reload
+  echo 'Quitado. Los WIO los vuelve a llevar solo el PC.'
+  exit 0
+fi
+
+[ -s "$TOKEN_FILE" ] || { echo "Falta $TOKEN_FILE: instala antes el gateway (bridge/install-pi.sh)." >&2; exit 1; }
+[ -x "$ROOT/bridge/.venv/bin/python" ] || { echo 'Falta bridge/.venv: instala antes el gateway (bridge/install-pi.sh).' >&2; exit 1; }
+[ -d /sys/class/bluetooth/hci0 ] || { echo 'Esta Raspberry no tiene Bluetooth activo (no hay hci0).' >&2; exit 1; }
+
+# Nombres Bluetooth y PIN de los WIO: fuera de la unidad, que la puede leer cualquiera con cuenta en la Raspberry.
+AJUSTES="$HOME/.meshcore-relay.env"
+if [ -n "${MESHCORE_WIO1_NAME:-}${MESHCORE_WIO2_NAME:-}${MESHCORE_BLE_PIN:-}" ]; then
+  ( umask 077; for v in MESHCORE_WIO1_NAME MESHCORE_WIO2_NAME MESHCORE_BLE_PIN; do
+      [ -z "${!v:-}" ] || printf '%s="%s"\n' "$v" "${!v}"; done > "$AJUSTES" )
+elif [ ! -s "$AJUSTES" ]; then
+  echo "Di cómo se llaman tus WIO por Bluetooth (mira la cabecera de $0)." >&2; exit 1
+fi
+
+# Lee el token del mismo fichero que el gateway y entra por 127.0.0.1: nada sale a la red.
+sudo tee "$UNIDAD" >/dev/null <<EOF
+[Unit]
+Description=Panel MeshCore - puente Bluetooth de la Raspberry
+After=bluetooth.service meshcore-ble-gateway.service
+Wants=bluetooth.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=$(id -un)
+SupplementaryGroups=bluetooth
+WorkingDirectory=$ROOT
+Environment=MESHCORE_BLE_TOKEN_FILE=$TOKEN_FILE
+Environment=MESHCORE_GATEWAY_WS=ws://127.0.0.1:8780/api/ble/relay
+Environment=MESHCORE_RELAY_ID=Raspberry
+# Lo único que escribe: va a /var/lib/meshcore-relay, porque la carpeta personal la ve de solo lectura.
+StateDirectory=meshcore-relay
+StateDirectoryMode=0700
+Environment=MESHCORE_BLE_ADDR_FILE=/var/lib/meshcore-relay/direcciones.json
+Environment=MESHCORE_RELAY_PAUSA_FILE=/var/lib/meshcore-relay/pausa.json
+EnvironmentFile=$AJUSTES
+ExecStart=$ROOT/bridge/.venv/bin/python $ROOT/bridge/meshcore_ble_relay.py
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+MemoryMax=96M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_BLUETOOTH
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo chmod 644 "$UNIDAD"
+sudo systemctl daemon-reload
+sudo systemctl enable meshcore-ble-relay.service
+sudo systemctl restart meshcore-ble-relay.service
+sleep 4
+systemctl is-active --quiet meshcore-ble-relay.service || { journalctl -u meshcore-ble-relay.service -n 20 --no-pager; exit 1; }
+echo 'Puente en marcha. En el panel sale en Gestión → Equipos → Puente Bluetooth.'

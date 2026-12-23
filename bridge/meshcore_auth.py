@@ -133,6 +133,10 @@ def _note_failure(ip: str, user: str | None = None) -> None:
         _fails.setdefault('u:' + user[:64], []).append(time.time())
 
 
+class NoSePudoComprobar(Exception):
+    """htpasswd u openssl fallaron: no dice nada de la contraseña ni cuenta como intento."""
+
+
 def check_password(user: str, password: str, ip: str = '-') -> bool:
     if locked_out(ip, user):
         return False
@@ -159,9 +163,11 @@ def check_password(user: str, password: str, ip: str = '-') -> bool:
         try:
             out = subprocess.run(['htpasswd', '-i', '-v', str(HTPASSWD), user],
                                  input=password.encode(), capture_output=True, timeout=10)
-            ok = out.returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            ok = False
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise NoSePudoComprobar(type(exc).__name__) from exc
+        if out.returncode == 1:     # no pudo leer el fichero (3 = la contraseña no es)
+            raise NoSePudoComprobar('htpasswd no puede leer el fichero')
+        ok = out.returncode == 0
         if ok:
             _fails.pop(_clave_ip(ip), None)
         else:
@@ -176,9 +182,8 @@ def check_password(user: str, password: str, ip: str = '-') -> bool:
         out = subprocess.run(
             ['openssl', 'passwd', '-apr1', '-salt', salt, '-stdin'],
             input=password.encode(), capture_output=True, timeout=5)
-    except (OSError, subprocess.TimeoutExpired):
-        _note_failure(ip, user)
-        return False
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise NoSePudoComprobar(type(exc).__name__) from exc
     calculated = out.stdout.decode().strip()
     ok = bool(digest) and hmac.compare_digest(calculated, reference)
     if not ok:

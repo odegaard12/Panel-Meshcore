@@ -4,9 +4,9 @@ El navegador no usa Web Bluetooth: habla por HTTPS con el gateway de la Raspberr
 gateway habla con los companion a través del relay.
 
 - **Gateway** (`meshcore_ble_gateway.py`, en la Pi): API, histórico, registro de radio y
-  login. No abre Bluetooth: solo recibe al relay.
-- **Relay** (`meshcore_ble_relay.py`, en un PC con Bluetooth cerca de los companion): es el
-  único dueño de las conexiones BLE y las retransmite al gateway por WebSocket con token.
+  login. No abre Bluetooth: recibe a los puentes (hasta 4 a la vez).
+- **Relay o puente** (`meshcore_ble_relay.py`, en la propia Pi con `instalar-puente-pi.sh`, en un PC,
+  o en los dos): lleva las conexiones BLE y las retransmite al gateway por WebSocket con token.
 - Las conexiones siguen vivas aunque se cierre o recargue el navegador.
 
 ## Instalación en la Raspberry

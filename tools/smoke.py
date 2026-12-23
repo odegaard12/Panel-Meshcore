@@ -39,7 +39,7 @@ with sync_playwright() as p:
         pg.add_init_script(init)
         pg.goto('http://127.0.0.1:8099/index.html')
         pg.wait_for_timeout(5000)
-        for tab in ['equipos', 'chat', 'mapa', 'stats', 'red']:
+        for tab in ['equipos', 'chat', 'mapa', 'stats', 'nodos']:
             pg.click(f'nav.tabs button[data-tab="{tab}"]')
             pg.wait_for_timeout(600)
             pg.evaluate(f"document.querySelectorAll('#tab-{tab} details').forEach(d=>d.open=true)")

@@ -3,9 +3,9 @@
 #demoAviso b{color:#f0b429;font-weight:700}
 #demoAviso a{color:#8ecbff}
 body:has(#tab-equipos.on) #demoAviso{left:auto;right:72px;bottom:34px}
-body:has(#tab-stats.on,#tab-gestion.on,#tab-red.on) #demoAviso{bottom:auto;top:15px}
-body:has(#tab-stats.on,#tab-gestion.on,#tab-red.on) #demoAviso span{display:none}
-@media (max-width:1200px){body:has(#tab-stats.on,#tab-gestion.on,#tab-red.on) #demoAviso{display:none}}
+body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso{bottom:auto;top:15px}
+body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso span{display:none}
+@media (max-width:1200px){body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso{display:none}}
 @media (max-width:860px){
   #demoAviso,body:has(#tab-equipos.on) #demoAviso{left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:calc(76px + env(safe-area-inset-top));padding:5px 12px;font-size:12px;white-space:nowrap}
   #demoAviso span{display:none}
