@@ -4,6 +4,7 @@ import asyncio, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshcore_ble_relay as r
 
+r.WINDOWS = True   # el emparejamiento con PIN es de Windows: sin esto, en Linux no se probaba nada
 r.PAIR_TIMEOUT = 0.3
 r.PAIR = True
 
@@ -35,6 +36,7 @@ async def main():
     except RuntimeError:
         pass
     dt = time.monotonic() - t0
+    assert dt >= 0.25, 'no llego a emparejar: la prueba no prueba nada'
     assert dt < 2, f'connect tardo {dt:.1f} s: el emparejamiento colgado no tiene tope'
     assert not w.lock.locked(), 'el lock del WIO se quedo cogido'
     await asyncio.wait_for(w.disconnect(), 1)   # antes: esperaba el lock para siempre

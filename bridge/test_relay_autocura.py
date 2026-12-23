@@ -4,6 +4,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshcore_ble_relay as r
+r.WINDOWS = True   # prueba el camino de Windows también donde no lo es; el de Linux, en test_relay_linux
 
 
 class Falla(r.Wio):

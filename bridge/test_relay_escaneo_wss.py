@@ -19,6 +19,7 @@ importlib.reload(r)
 assert r.GATEWAY_SSL is True
 
 # 2. Un escaneo que bloquea el hilo (como WinRT) no para el bucle de asyncio.
+r.WINDOWS = True   # el hilo aparte es cosa de Windows; el camino de Linux, en test_relay_linux
 r._known_addresses = lambda: {}   # sin direcciones guardadas de este PC
 r._escanear = lambda addr, names, seg: (time.sleep(1.5), None)[1]
 
