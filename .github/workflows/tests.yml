@@ -52,6 +52,7 @@ jobs:
       - run: python tools/e2e/test_apagados.py
       - run: python tools/e2e/test_wio_vivo.py
       - run: python tools/e2e/test_a_medias.py
+      - run: python tools/e2e/test_sin_conexion.py
       - run: python tools/e2e/test_demo.py
   # La demostración (demo/): el panel con una red inventada, en GitHub Pages. Solo sale si lo de arriba pasa.
   demo:

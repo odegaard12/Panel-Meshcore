@@ -3,6 +3,7 @@
   const form = document.getElementById('f');
   const btn  = document.getElementById('b');
   const msg  = document.getElementById('m');
+  const hoja = document.getElementById('hoja');
 
   function fail(text) {
     msg.textContent = text;
@@ -10,8 +11,8 @@
     btn.disabled = false;
     document.getElementById('p').value = '';
     document.getElementById('p').focus();
-    const c = document.querySelector('.card');   // el formulario se sacude: se ve que no ha entrado
-    c.classList.remove('sacude'); void c.offsetWidth; c.classList.add('sacude');
+    form.classList.remove('sacude'); void form.offsetWidth; form.classList.add('sacude');   // se ve que no ha entrado
+    hoja.className = 'hoja no';
   }
 
   // Ver u ocultar la contraseña y avisar del Bloq Mayús (en el móvil se teclea peor).
@@ -32,7 +33,8 @@
     ev.preventDefault();
     msg.classList.remove('on');
     btn.disabled = true;
-    btn.textContent = 'Comprobando...';
+    hoja.className = 'hoja va';
+    btn.textContent = 'Comprobando…';
     try {
       const r = await fetch('/api/auth/login', {
         method: 'POST',

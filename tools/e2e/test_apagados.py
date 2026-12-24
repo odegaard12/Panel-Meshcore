@@ -44,6 +44,7 @@ with sync_playwright() as p:
         t = pg.inner_text('#devpanel-w1')
         exige('apagado o fuera de alcance' in t, '%d: el WIO no dice por qué no conecta: %r' % (ancho, t))
         exige(not pg.is_visible('#devpanel-w1 .metrics'), '%d: tabla del WIO llena de rayas' % ancho)
+        exige('Se busca solo' in t and 'Leer los mensajes' in t, '%d: la ficha del WIO apagado no dice qué hacer' % ancho)
         pg.evaluate("showTab('gestion'); gestionIr('equipos')")
         pg.wait_for_timeout(1800)
         t = pg.inner_text('#tab-gestion')

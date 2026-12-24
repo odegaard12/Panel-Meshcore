@@ -3,6 +3,30 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.52.0] - 2026-12-24
+
+### Añadido
+- **Dónde poner un repetidor:** si el terreno tapa un enlace, «Comprobar enlace» busca el mejor punto del camino para uno que oiga a los dos extremos y lo enseña en el mapa.
+- **Los nombres salen en el mapa**, sin pisarse: si dos nodos coinciden, manda el tuyo y el otro queda como un punto hasta que te acercas.
+- **La lista de nodos se ordena por la cabecera** (nombre, distancia, saltos, oído) y recuerda el orden.
+
+### Cambiado
+- **El panel habla el mismo idioma que la portada:** colores planos, una barra arriba en vez de la pastilla, columnas pegadas a los bordes para dejarle más sitio al mapa, titulares grandes y bloques separados por aire en vez de por cajas.
+- **Iconos propios** en el mapa, la leyenda, la lista y las fichas: antes eran emoji y cambiaban en cada aparato.
+- **Con un WIO apagado**, su ficha dice que se busca solo y deja a mano lo que sí se puede hacer: ver sus nodos y leer los mensajes.
+- El mapa se centra en el hueco que dejan las columnas, no detrás de ellas.
+- **Analítica se lee mejor:** gráficas de colores planos con letra de 12 px, números que no se amontonan y comparaciones que dicen «+7 % que antes».
+- **La Ayuda es un texto corto** con sus definiciones, y las ventanas (ficha, enlace, exportar, borrar) se distinguen del fondo.
+- Letra mínima de 12 px donde había de 9,5 a 11, y botones de 44 px en el móvil.
+- **Pantalla de entrada nueva**, con el dibujo de la portada y versión de día y de noche. La señal sale al comprobar la contraseña y se queda a medias si no vale.
+- **«El panel no contesta»:** la página que sale con la Raspberry apagada tiene el mismo dibujo y, cuando vuelve a responder, se abre sola.
+- La demostración tiene cerros donde están los repetidores: hay enlaces con paso, tapados y con sitio para otro repetidor.
+
+### Corregido
+- Gestión decía «Sin enlace» con el puente funcionando.
+- «100 %» y la última fecha salían cortados en las gráficas.
+- La potencia radiada se escribía con punto decimal.
+
 ## [1.51.0] - 2026-12-23
 
 ### Añadido

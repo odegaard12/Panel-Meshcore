@@ -51,7 +51,7 @@ with sync_playwright() as p:
         pg.evaluate(accion)
         pg.wait_for_timeout(1000)
         m = pg.evaluate("""(t) => {
-            const h = document.querySelector('header').getBoundingClientRect();
+            const h = document.querySelector('header nav.tabs').getBoundingClientRect();   // el fondo de la barra sí pasa por detrás de la muesca
             const el = t && document.querySelector(t);
             return {top: h.top, bottom: h.bottom, titulo: el ? el.getBoundingClientRect().top : null,
                     ancho: document.documentElement.scrollWidth, vw: innerWidth,

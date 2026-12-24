@@ -18,7 +18,7 @@
     wios: { 1: { nombre: 'WIO-MOCHILA', sitio: 'Mochila', lat: 40.47, lon: -3.69 }, 2: { nombre: 'WIO-CASA', sitio: 'Casa', lat: 40.44, lon: -3.72 } },
     infra: [{ name: 'RPT-CERRO-ALTO', lat: 40.66, lon: -3.92, tipo: 'Repetidor', radio: '869.618 MHz · BW 62.5 · SF7 · CR6', nota: 'Repetidor de referencia de esta red inventada.' }],
     comunidadHtml: '<p>Aquí va el enlace al grupo de tu comunidad. Se escribe en <code>config.js</code>.</p>',
-    notasHtml: '<p>Y aquí tus notas: cambios de antena, revisiones, quién tiene la llave de la caseta…</p>',
+    notasHtml: '<div class="wiki"><h2>Tus notas</h2><p>Lo que quieras apuntar de tu red: cambios de antena, revisiones, quién tiene la llave de la caseta.</p></div>',
   };
   const hex2 = n => (n & 255).toString(16).padStart(2, '0');
   const clave = i => Array.from({ length: 32 }, (_, k) => hex2(k ? i * 37 + k * 91 + (i * k) % 17 : 16 + i * 5)).join('');
@@ -162,7 +162,10 @@
     return [...cab, cerca.length, 0, cerca.length, 0, ...cerca.flatMap(([km, x]) => [...deHex(x.pubkey.slice(0, 8)), ...u32(300 + km * 40), Math.round((13 - km / 3) * 4) & 255])];
   }
   // Un terreno de mentira: lomas suaves y una sierra al noroeste.
-  const altura = (a, o) => Math.round(640 + 60 * Math.sin(a * 31) + 45 * Math.cos(o * 43) + 700 * Math.exp(-((a - 40.78) ** 2 + (o + 4) ** 2) * 28));
+  // Terreno inventado: lomas, una sierra al noroeste y un cerro bajo cada repetidor, que es donde se ponen.
+  const CERROS = NODOS.filter(c => c.advType === 2).map((c, i) => [c.lat, c.lon, 190 + (i * 53) % 130]);
+  const altura = (a, o) => Math.round(640 + 60 * Math.sin(a * 31) + 45 * Math.cos(o * 43) + 700 * Math.exp(-((a - 40.78) ** 2 + (o + 4) ** 2) * 28)
+    + CERROS.reduce((s, [la, lo, h]) => s + h * Math.exp(-((a - la) ** 2 + ((o - lo) * .76) ** 2) / .00022), 0));
 
   // ---- lo que contestaría la Raspberry ----
   async function responde(ruta, q, metodo, b) {

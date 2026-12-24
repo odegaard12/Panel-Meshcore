@@ -34,6 +34,12 @@ srv = Servidor(('127.0.0.1', 0), functools.partial(Callado, directory=str(SITIO)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{srv.server_address[1]}/repo/demo/'
 
+PISAN = """() => {
+    const caja = e => e.getBoundingClientRect(), pines = [...document.querySelectorAll('.pin:not(.mini)')], rot = [...document.querySelectorAll('.pinN.on')];
+    const toca = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+    return rot.filter(r => pines.some(p => p !== r.parentElement && toca(caja(r), caja(p))) || rot.some(o => o !== r && toca(caja(r), caja(o)))).map(r => r.textContent);
+}"""
+
 with sync_playwright() as p:
     b = p.chromium.launch(channel=os.environ.get('E2E_CANAL') or None)
     for nombre, op in (('pc', {'viewport': {'width': 1440, 'height': 900}}),
@@ -60,8 +66,20 @@ with sync_playwright() as p:
         pg.goto(URL, wait_until='domcontentloaded')   # sin esperar a los mapas, que vienen de internet
         espera("document.querySelector('#w2-name')?.textContent==='WIO-CASA'")
         espera("(JSON.parse(localStorage.getItem('meshcore-neighbors-2')||'{}').contacts||[]).length>40")
+        # Los nombres del mapa se leen: hay varios y ninguno pisa a otro nombre ni a un nodo.
+        espera("document.querySelectorAll('.pinN.on').length>=5")
+        for _ in range(30):   # se colocan al acabar de moverse el mapa
+            pg.wait_for_timeout(200)
+            pisan = pg.evaluate(PISAN)
+            if not pisan:
+                break
+        assert not pisan, f'{nombre}: nombres del mapa encima de otra cosa: {pisan}'
         foto('panel')
         pg.evaluate("showTab('chat')")
+        pg.wait_for_timeout(400)
+        if nombre == 'pc':
+            tapado = pg.evaluate("[document.querySelector('.pin').getBoundingClientRect().right, document.querySelector('.chatcard').getBoundingClientRect().left]")
+            assert 0 < tapado[0] < tapado[1], f'el chat tapa tu repetidor en el mapa: {tapado}'
         espera("document.querySelectorAll('#tab-chat .msg').length>=5")
         # Un privado: llega el acuse y contestan.
         pg.evaluate("elegirConv('Ana')")
@@ -70,9 +88,17 @@ with sync_playwright() as p:
         espera("/entregado en 1,3 s/.test(document.querySelector('#tab-chat').innerText)")
         espera("[...document.querySelectorAll('#tab-chat .msg.in')].length>=3")
         foto('chat')
+        pg.evaluate("showTab('gestion')")
+        espera("document.querySelector('#g-relay-chip').textContent==='● Conectado'")
+        if nombre == 'pc':   # la lista de nodos se ordena tocando la cabecera, y se acuerda
+            pg.evaluate("showTab('nodos')")
+            pg.click('.nCab [data-orden=dist]')
+            km = pg.evaluate("[...document.querySelectorAll('.nodo:not(.propio)')].filter(f => !f.querySelector('.nFav')).map(f => parseFloat(f.querySelector('.nKm').textContent.replace(',', '.'))).filter(n => !isNaN(n))")
+            assert len(km) > 10 and km == sorted(km), f'no ordena por distancia: {km[:8]}'
+            assert pg.evaluate("document.activeElement.dataset.orden==='dist'&&localStorage.getItem('meshcore-nodos-orden')==='\"dist\"'")
         # ¿Llega a un repetidor? Con un monte en medio dice qué falta, y subir la antena lo recalcula.
-        pg.evaluate("abrirEnlace(nodosUnidos(WIOS).find(n => n.name === 'RPT-COLLADO'))")
-        espera("/El terreno tapa la señal.*repetidor por el medio/.test(document.querySelector('#enVer').textContent)")
+        pg.evaluate("abrirEnlace(nodosUnidos(WIOS).find(n => n.name === 'RPT-LLANO'))")
+        espera("/El terreno tapa la señal/.test(document.querySelector('#enVer').textContent)&&/repetidor/.test(document.querySelector('#enSitioTxt').textContent)")
         falta = "+document.querySelector('#enVer').textContent.match(/faltan ([\\d.]+) m/)[1]"
         antes = pg.evaluate(falta)
         pg.evaluate("() => { const m = document.querySelector('#en-h2'); m.value = 60; m.dispatchEvent(new Event('input')); }")

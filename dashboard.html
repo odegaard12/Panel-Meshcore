@@ -17,12 +17,12 @@
 <style>
 :root{
   /* superficies */
-  --bg:#080b10;--bg2:#0b0f16;--pan:#0f151f;--card:#121924;--card2:#0e141d;--sunk:#0a0e15;
-  --brd:#1e2836;--brd2:#2b3a4d;
+  --bg:#080b10;--bg2:#0b0f16;--pan:#11161a;--card:#121924;--card2:#0e141d;--sunk:#0a0e15;
+  --brd:#1e2836;--brd2:#3a464e;
   /* texto */
   --fg:#e9eff5;--dim:#93a1b2;--dim2:#64738a;
   /* acentos */
-  --acc:#3fd67a;--acc-d:#0d3a24;--warn:#f0b429;--err:#ff6b6b;--info:#5eb3f5;--viol:#a78bfa;
+  --acc:#3fd67a;--acc-d:#17452f;--warn:#f2b23a;--err:#f26b6b;--info:#5aaef0;--viol:#cbd8d1;
   /* forma y movimiento */
   --r1:8px;--r2:12px;--r3:16px;
   --sh1:0 1px 2px rgba(0,0,0,.45);
@@ -33,17 +33,17 @@
   --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);background-image:radial-gradient(1200px 620px at 12% -12%,#101b2b 0%,transparent 62%),radial-gradient(900px 500px at 92% 0%,#0d1a20 0%,transparent 58%);background-attachment:fixed;color:var(--fg);font:14px/1.55 var(--sans);min-height:100dvh;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 var(--sans);min-height:100dvh;-webkit-font-smoothing:antialiased}
 
 /* scrollbars discretas, en vez de las blancas del sistema */
-*{scrollbar-width:thin;scrollbar-color:#2b3a4d transparent}
+*{scrollbar-width:thin;scrollbar-color:#3a464e transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:#243040;border-radius:8px;border:2px solid transparent;background-clip:content-box}
-::-webkit-scrollbar-thumb:hover{background:#33455c;background-clip:content-box}
+::-webkit-scrollbar-thumb{background:#3a464e;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#4a5760;background-clip:content-box}
 
 /* la cabecera se queda fija: las pestanas siempre a mano aunque scrollees */
-header{position:sticky;top:0;z-index:1100;display:flex;align-items:center;gap:14px;padding:13px 24px;background:rgba(15,21,31,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--brd);flex-wrap:wrap}
+header{position:sticky;top:0;z-index:1100;display:flex;align-items:center;gap:14px;padding:13px 24px;background:rgba(15,21,31,.86);border-bottom:1px solid var(--brd);flex-wrap:wrap}
 
 :focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r1)}
 h1{font-size:18px;margin:0;font-weight:800;letter-spacing:.01em}
@@ -51,14 +51,14 @@ h1 span{color:var(--acc)}
 .sub{color:var(--dim);font-size:12px}
 .spacer{flex:1}
 nav.top{display:flex;gap:8px}
-nav.top a,nav.top button{color:var(--dim);text-decoration:none;font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--brd);background:transparent;cursor:pointer;white-space:nowrap}
-nav.top a:hover,nav.top button:hover{color:var(--fg);border-color:#3a4a60;background:#182130}
+nav.top a,nav.top button{color:var(--dim);text-decoration:none;font-size:12px;padding:6px 12px;border-radius:0;border:1px solid var(--brd);background:transparent;cursor:pointer;white-space:nowrap}
+nav.top a:hover,nav.top button:hover{color:var(--fg);border-color:#4a5760;background:#28323a}
 [hidden]{display:none!important}   /* el atributo hidden manda siempre, aunque la clase fije un display */
-nav.tabs{display:flex;gap:2px;background:var(--sunk);border:1px solid var(--brd);border-radius:11px;padding:3px}
-nav.tabs button{background:transparent;border:none;color:var(--dim);border-radius:8px;padding:7px 15px;font-size:13px;font-weight:600;transition:color var(--t),background var(--t)}
-nav.tabs button:hover{color:var(--fg);background:#151f2b}
-nav.tabs button.on{color:var(--fg);background:#1c2836;box-shadow:var(--sh1)}
-nav.tabs button .badge2{display:inline-block;min-width:17px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--acc);color:#04180c;font-size:10px;font-weight:800}
+nav.tabs{display:flex;gap:2px;background:var(--sunk);border:1px solid var(--brd);border-radius:0;padding:3px}
+nav.tabs button{background:transparent;border:none;color:var(--dim);border-radius:0;padding:7px 15px;font-size:13px;font-weight:600;transition:color var(--t),background var(--t)}
+nav.tabs button:hover{color:var(--fg);background:#28323a}
+nav.tabs button.on{color:var(--fg);background:#28323a;box-shadow:var(--sh1)}
+nav.tabs button .badge2{display:inline-block;min-width:17px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--acc);color:#04180c;font-size:12px;font-weight:800}
 .tabview{display:none}
 .tabview.on{display:block}
 
@@ -69,58 +69,57 @@ nav.tabs button .badge2{display:inline-block;min-width:17px;padding:0 5px;margin
 .statsSub{color:var(--dim);font-size:12px;margin-top:3px}
 .statsActions{margin-left:auto;display:flex;gap:8px;align-items:center}
 .statsKpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
-.kpi{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--brd);border-radius:var(--r2);padding:13px 16px;box-shadow:var(--sh1);transition:border-color var(--t)}
+.kpi{background:var(--card);border:1px solid var(--brd);border-radius:var(--r2);padding:13px 16px;box-shadow:var(--sh1);transition:border-color var(--t)}
 .kpi:hover{border-color:var(--brd2)}
-.kpi .kpiK{font-size:11px;color:var(--dim2);text-transform:uppercase;letter-spacing:.07em}
+.kpi .kpiK{font-size:12px;color:var(--dim2)}
 .kpi .kpiV{font-size:21px;font-weight:800;font-family:var(--mono);margin-top:3px;line-height:1.15}
-.kpi .kpiS{font-size:10.5px;color:var(--dim);margin-top:2px}
+.kpi .kpiS{font-size:12px;color:var(--dim);margin-top:2px}
 .statsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .statSvg{display:block;width:100%;height:210px;overflow:visible}
 .statSvg .gbar:hover path{filter:brightness(1.25)}
-.statExtra{margin:-2px 0 6px;font-size:11.5px;color:var(--dim)}
+.statExtra{margin:-2px 0 6px;font-size:12px;color:var(--dim)}
 .statExtra b{color:var(--fg)}
 #repHistChart{height:300px;cursor:crosshair}
 .statcard{padding:18px 18px 10px}
 .statHead{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
-.statIcon{width:34px;height:34px;border-radius:9px;background:#0c1119;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
 .statName{font-weight:700;font-size:14px}
-.statHint{color:var(--dim);font-size:11px;margin-top:2px;line-height:1.45}
-.statsNote{margin-top:20px;padding:14px 18px;background:#0c1119;border:1px solid var(--brd);border-left:3px solid var(--info);border-radius:10px;color:var(--dim);font-size:11.5px;line-height:1.6}
-.statsNote code{font-family:var(--mono);color:var(--info);font-size:11px}
-.statEmpty{color:var(--dim2);font-size:11.5px;padding:24px 4px;text-align:center}
+.statHint{color:var(--dim);font-size:12px;margin-top:2px;line-height:1.45}
+.statsNote{margin-top:20px;padding:14px 18px;background:var(--sunk);border:1px solid var(--brd);border-left:3px solid var(--info);border-radius:0;color:var(--dim);font-size:12px;line-height:1.6}
+.statsNote code{font-family:var(--mono);color:var(--info);font-size:12px}
+.statEmpty{color:var(--dim2);font-size:12px;padding:24px 4px;text-align:center}
 
 .wrap{max-width:1200px;margin:0 auto;padding:28px 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px}
 
-.card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--brd);border-radius:var(--r3);padding:20px;position:relative;overflow:hidden;box-shadow:var(--sh1);transition:border-color var(--t),box-shadow var(--t)}
+.card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r3);padding:20px;position:relative;overflow:hidden;box-shadow:var(--sh1);transition:border-color var(--t),box-shadow var(--t)}
 .card:hover{border-color:var(--brd2);box-shadow:var(--sh2)}
 .card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--brd2)}
-.card.on::before{background:linear-gradient(90deg,var(--acc),#2fb968)}
+.card.on::before{background:var(--acc)}
 .card.warn::before{background:var(--warn)}
 .cardhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.icon{width:44px;height:44px;border-radius:10px;background:#0c1119;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.icon{width:44px;height:44px;border-radius:0;background:var(--sunk);border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
 .cardtitle{font-weight:700;font-size:15px}
-.cardsub{color:var(--dim);font-size:11.5px;font-family:var(--mono)}
+.cardsub{color:var(--dim);font-size:12px;font-family:var(--mono)}
 .statusdot{width:9px;height:9px;border-radius:50%;background:var(--dim2);margin-left:auto;flex-shrink:0}
 .statusdot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
 .statusdot.warn{background:var(--warn);box-shadow:0 0 8px var(--warn)}
 .card.stale .metric .v{opacity:.5}
-.card.stale .cardtitle::after{content:' · histórico';font-size:10px;color:var(--warn);font-weight:600}
+.card.stale .cardtitle::after{content:' · histórico';font-size:12px;color:var(--warn);font-weight:600}
 
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
-.metric{background:#0c1119;border:1px solid var(--brd);border-radius:8px;padding:9px 12px}
-.metric .k{font-size:9.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.06em}
+.metric{background:var(--sunk);border:1px solid var(--brd);border-radius:0;padding:9px 12px}
+.metric .k{font-size:12px;color:var(--dim2)}
 .metric .v{font-size:15px;font-weight:700;margin-top:2px;font-family:var(--mono)}
 .metric .v.ok{color:var(--acc)}
 .metric .v.bad{color:var(--err)}
-.metric .v .pctBat{font-size:11px;color:var(--dim);font-weight:600;margin-left:4px}
-.metric .v .tend{display:block;font-size:10.5px;font-weight:600;color:var(--dim);margin-top:2px}
+.metric .v .pctBat{font-size:12px;color:var(--dim);font-weight:600;margin-left:4px}
+.metric .v .tend{display:block;font-size:12px;font-weight:600;color:var(--dim);margin-top:2px}
 .metric .v .tend.sube{color:var(--acc)}
 .metric .v .tend.baja{color:var(--warn)}
 #rak-live.viejo .metric .v{opacity:.5}
 #rl-note.avisoViejo{color:var(--warn)}
-.rakSpark{background:var(--sunk);border:1px solid var(--brd);border-radius:10px;padding:8px 12px 6px;margin:0 0 10px}
-.rakSparkHead{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-bottom:2px}
+.rakSpark{background:var(--sunk);border:1px solid var(--brd);border-radius:0;padding:8px 12px 6px;margin:0 0 10px}
+.rakSparkHead{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:2px}
 #rak-spark{display:block;width:100%;height:46px}
 .metric .v.mid{color:var(--warn)}
 
@@ -130,22 +129,22 @@ nav.tabs button .badge2{display:inline-block;min-width:17px;padding:0 5px;margin
 .battfill{height:100%;background:var(--acc);border-radius:1px}
 
 .cardactions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-button{background:#18222f;color:var(--fg);border:1px solid var(--brd);border-radius:var(--r1);padding:8px 14px;cursor:pointer;font:inherit;font-size:12px;font-family:var(--sans);transition:background var(--t),border-color var(--t),transform var(--t)}
+button{background:#1c2429;color:var(--fg);border:1px solid var(--brd);border-radius:var(--r1);padding:8px 14px;cursor:pointer;font:inherit;font-size:12px;font-family:var(--sans);transition:background var(--t),border-color var(--t),transform var(--t)}
 button:active:not(:disabled){transform:translateY(1px)}
-.quick-rak-cmd{background:transparent;color:var(--dim);border:1px solid var(--brd);border-radius:20px;padding:5px 12px;font-size:11px}
-.quick-rak-cmd:hover:not(:disabled){color:var(--fg);border-color:#3a4a60;background:#182130}
-.fieldlabel{font-size:9.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:3px}
+.quick-rak-cmd{background:transparent;color:var(--dim);border:1px solid var(--brd);border-radius:0;padding:5px 12px;font-size:12px}
+.quick-rak-cmd:hover:not(:disabled){color:var(--fg);border-color:#4a5760;background:#28323a}
+.fieldlabel{font-size:12px;color:var(--dim2);display:block;margin-bottom:3px}
 .fieldgroup{display:flex;flex-direction:column;min-width:140px}
 button:hover:not(:disabled){background:#1f2c3d;border-color:var(--brd2)}
-button.p{background:linear-gradient(180deg,#42dd82,#2fb968);color:#04180c;border:none;font-weight:700;box-shadow:0 2px 10px -3px rgba(63,214,122,.5)}
-button.p:hover:not(:disabled){background:linear-gradient(180deg,#4ee88d,#38c874)}
+button.p{background:var(--acc);color:#04180c;border:none;font-weight:700;box-shadow:0 2px 10px -3px rgba(63,214,122,.5)}
+button.p:hover:not(:disabled){background:#63e495}
 button.warn2{color:var(--warn)}
 button:disabled{opacity:.4;cursor:not-allowed}
 
-.loglet{margin-top:10px;background:#080b0f;border:1px solid var(--brd);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:11px;color:var(--dim);max-height:100px;overflow:auto;white-space:pre-wrap}
+.loglet{margin-top:10px;background:#080b0f;border:1px solid var(--brd);border-radius:0;padding:8px 10px;font-family:var(--mono);font-size:12px;color:var(--dim);max-height:100px;overflow:auto;white-space:pre-wrap}
 
 .posrow{display:flex;gap:6px;margin-top:8px}
-.posrow input{width:100%;background:#0c1119;color:var(--fg);border:1px solid var(--brd);border-radius:6px;padding:6px 8px;font:inherit;font-size:11px;font-family:var(--mono)}
+.posrow input{width:100%;background:var(--sunk);color:var(--fg);border:1px solid var(--brd);border-radius:0;padding:6px 8px;font:inherit;font-size:12px;font-family:var(--mono)}
 
 .mapcard{grid-column:1/-1;padding:0;margin:-28px calc(50% - 50vw) 0;width:100vw;max-width:100vw;border-radius:0;border-left:none;border-right:none;background:var(--card)}
 .mapcard .cardhead{display:none}
@@ -153,18 +152,18 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .mapWrap{display:flex;gap:0;margin-top:0;border-top:none;overflow:hidden;min-height:400px}
 .mapSidebar{width:250px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--brd);padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .mapQuick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px;flex-shrink:0}
-.mapQuick button{padding:8px 6px;font-size:11.5px}
+.mapQuick button{padding:8px 6px;font-size:12px}
 /* sin flex-shrink:0 los grupos se aplastan unos a otros en vez de hacer scroll */
 .mapGroup{flex-shrink:0;border:1px solid var(--brd);border-radius:var(--r2);background:var(--sunk);overflow:hidden}
-.mapGroup>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:7px;padding:9px 11px;font-size:11.5px;font-weight:700;color:var(--dim);user-select:none;transition:color var(--t),background var(--t)}
+.mapGroup>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:7px;padding:9px 11px;font-size:12px;font-weight:700;color:var(--dim);user-select:none;transition:color var(--t),background var(--t)}
 .mapGroup>summary::-webkit-details-marker{display:none}
-.mapGroup>summary::before{content:'▸';font-size:10px;color:var(--dim2);transition:transform var(--t)}
+.mapGroup>summary::before{content:'▸';font-size:12px;color:var(--dim2);transition:transform var(--t)}
 .mapGroup>summary:hover{color:var(--fg);background:#121a25}
 .mapGroup[open]>summary{color:var(--fg);border-bottom:1px solid var(--brd)}
 .mapGroup[open]>summary::before{transform:rotate(90deg);color:var(--acc)}
 .mapGroupBody{padding:10px;display:flex;flex-direction:column;gap:6px}
-.mapGroupBody .cardsub{font-size:10.5px;line-height:1.5;font-family:var(--sans)}
-.mapGroupBody .coord{padding:7px 10px;font-size:11.5px}
+.mapGroupBody .cardsub{font-size:12px;line-height:1.5;font-family:var(--sans)}
+.mapGroupBody .coord{padding:7px 10px;font-size:12px}
 .nlHead{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .nlTitle{font-weight:700;color:var(--fg);font-size:13px}
 .nlTools{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -173,13 +172,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .alcanceReg{background:var(--sunk);border:1px solid var(--brd);border-radius:var(--r2);padding:12px 14px}
 .alcanceReg .n{font-size:22px;font-weight:800;font-family:var(--mono)}
 .alcanceReg .k{font-size:12px;font-weight:700}
-.alcanceReg .d{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.5}
+.alcanceReg .d{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.5}
 .nlRow{border-top:1px solid var(--brd)}
 .nlRow.enMapa{cursor:pointer}
-.nlRow.enMapa:hover{background:#18222f}
-.nlPin{font-size:10px;opacity:.55}
-.nlMine{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:20px;background:var(--acc-d);color:var(--acc);font-size:9.5px;font-weight:700;vertical-align:middle}
-.groupSep{font-size:9.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.06em;margin-top:6px;padding-top:8px;border-top:1px solid var(--brd)}
+.nlRow.enMapa:hover{background:#1c2429}
+.nlPin{font-size:12px;opacity:.55}
+.nlMine{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:0;background:var(--acc-d);color:var(--acc);font-size:12px;font-weight:700;vertical-align:middle}
+.groupSep{font-size:12px;color:var(--dim2);margin-top:6px;padding-top:8px;border-top:1px solid var(--brd)}
 /* En movil la barra se apila encima del mapa. Sin esto el alto fijo que calcula
    fitMapWrapToViewport() se lo come la barra y el mapa queda en ~100px. */
 @media (max-width:860px){
@@ -195,18 +194,15 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .devSidebar{width:220px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--brd);padding:10px;display:flex;flex-direction:column;gap:4px}
 .devTab{display:flex;align-items:center;gap:10px;background:transparent;border:1px solid transparent;border-radius:var(--r1);padding:9px 10px;text-align:left;color:var(--dim)}
 .devTab:hover{background:#121a25;color:var(--fg)}
-.devTab.on{background:#18222f;border-color:var(--brd);color:var(--fg)}
-.devTabIcon{font-size:19px;width:26px;text-align:center;flex-shrink:0}
+.devTab.on{background:#1c2429;border-color:var(--brd);color:var(--fg)}
 .devTabInfo{display:flex;flex-direction:column;min-width:0}
 .devTabName{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.devTabSub{font-size:10px;color:var(--dim2)}
+.devTabSub{font-size:12px;color:var(--dim2)}
 .devTab .statusdot{margin-left:0}
 .devMain{flex:1;min-width:0;padding:22px 26px}
 .devPanel{display:none}
 .devPanel.on{display:block;animation:tabIn .2s cubic-bezier(.4,0,.2,1)}
 .devPanelHead{display:flex;align-items:center;gap:16px;margin-bottom:18px}
-.devPhoto{width:72px;height:72px;border-radius:var(--r2);background:#fff;border:1px solid var(--brd);display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;overflow:hidden}
-.devPhoto img{width:100%;height:100%;object-fit:contain;padding:4px}
 .devPanelTitle{font-weight:800;font-size:17px}
 .devPanelSub{color:var(--dim);font-size:12px;font-family:var(--mono);margin-top:2px}
 .devPanelBody .metrics{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
@@ -224,7 +220,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .advancedWrap{margin-top:20px}
 .advHead{margin-bottom:12px}
 .advTitle{font-size:15px;font-weight:700}
-.advSub{color:var(--dim);font-size:11.5px;margin-top:2px}
+.advSub{color:var(--dim);font-size:12px;margin-top:2px}
 .advGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:16px;align-items:start}
 .advGrid .rakBox{margin-top:0}
 @media (max-width:860px){.advGrid{grid-template-columns:1fr}}
@@ -233,7 +229,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
    hacer nada. scroll-margin evita que el destino quede tapado por la
    cabecera fija. */
 .redContent [id^="red-"]{scroll-margin-top:76px}
-.rakBox{margin-top:12px;padding:12px 16px;background:#0c1119;border:1px solid var(--brd);border-radius:10px}
+.rakBox{margin-top:12px;padding:12px 16px;background:var(--sunk);border:1px solid var(--brd);border-radius:0}
 .rakBox summary{cursor:pointer;font-weight:700;color:var(--fg);font-size:12.5px;list-style:none;display:flex;align-items:center;gap:6px}
 .rakBox summary::-webkit-details-marker{display:none}
 .rakBox summary::before{content:'▸';color:var(--dim2);transition:transform .12s}
@@ -248,50 +244,50 @@ button:disabled{opacity:.4;cursor:not-allowed}
 /* --- Red y notas: mismo patron a pagina completa que Mapa/Chat --- */
 .redWrap{display:flex;width:100vw;margin:-28px calc(50% - 50vw) -28px;min-height:calc(100vh - 90px)}
 .redContent{flex:1;min-width:0;padding:20px 24px;overflow-y:auto}
-.sidebarLabel{font-size:9.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.05em;margin-top:10px}
+.sidebarLabel{font-size:12px;color:var(--dim2);margin-top:10px}
 .sidebarLabel:first-child{margin-top:0}
-.layer-toggle{background:transparent;color:var(--dim);border:1px solid var(--brd);border-radius:var(--r1);padding:8px 10px;font-size:11.5px;text-align:left}
-.layer-toggle.on{color:var(--fg);background:#18222f;border-color:var(--acc);box-shadow:inset 2px 0 0 var(--acc)}
+.layer-toggle{background:transparent;color:var(--dim);border:1px solid var(--brd);border-radius:var(--r1);padding:8px 10px;font-size:12px;text-align:left}
+.layer-toggle.on{color:var(--fg);background:#1c2429;border-color:var(--acc);box-shadow:inset 2px 0 0 var(--acc)}
 .mapcard.map-fullscreen{position:fixed;inset:0;z-index:1200;margin:0;width:100vw;height:100dvh;overflow-y:auto;display:flex;flex-direction:column}
 .mapcard.map-fullscreen .mapWrap{flex:1;margin-top:0}
 #map{flex:1;border-radius:0;background:#0b0f16}
 .mapWrap{position:relative}
-#mapHint{position:absolute;left:calc(50% + 125px);bottom:26px;transform:translateX(-50%);z-index:800;max-width:min(560px,calc(100% - 300px));padding:7px 14px;border-radius:18px;background:rgba(11,16,23,.88);border:1px solid var(--brd);color:var(--dim);font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;text-align:center}
-.leaflet-bar a,.leaflet-bar a:hover{background:#141b26;color:#e8eef4;border-bottom-color:#232e3d}
-.leaflet-bar{border:1px solid #232e3d!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important}
-.leaflet-control-layers{background:#141b26;color:#e8eef4;border:1px solid #232e3d!important;border-radius:10px!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important}
+#mapHint{position:absolute;left:calc(50% + 125px);bottom:26px;transform:translateX(-50%);z-index:800;max-width:min(560px,calc(100% - 300px));padding:7px 14px;border-radius:0;background:rgba(11,16,23,.88);border:1px solid var(--brd);color:var(--dim);font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;text-align:center}
+.leaflet-bar a,.leaflet-bar a:hover{background:#1c2429;color:#f0f3f1;border-bottom-color:#28323a}
+.leaflet-bar{border:1px solid #28323a!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important}
+.leaflet-control-layers{background:#1c2429;color:#f0f3f1;border:1px solid #28323a!important;border-radius:0!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important}
 .leaflet-control-layers-expanded{padding:8px 12px 8px 8px}
 .leaflet-control-layers label{font-size:12.5px;margin:3px 0}
 .leaflet-control-attribution{background:rgba(11,16,23,.75)!important;color:#7a8799!important}
 .leaflet-control-attribution a{color:#9fb3c8!important}
 body[data-tab]:not([data-tab="equipos"]) .mapLegend{display:none}
-.mapLegend{background:rgba(20,27,38,.92);border:1px solid #232e3d;border-radius:10px;padding:8px 12px;color:#c8d2e0;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,.4);min-width:150px}
-.mapLegend summary{cursor:pointer;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);list-style:none}
+.mapLegend{background:rgba(20,27,38,.92);border:1px solid #28323a;border-radius:0;padding:8px 12px;color:#dfe5e2;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.4);min-width:150px}
+.mapLegend summary{cursor:pointer;font-weight:700;font-size:12px;color:var(--dim);list-style:none}
 .mapLegend details[open] summary{margin-bottom:6px}
 .mapLegend div{display:flex;align-items:center;gap:8px;margin:3px 0}
-.mapLegend .lg{width:20px;height:20px;border-radius:50%;border:2px solid;display:inline-flex;align-items:center;justify-content:center;font-size:10px;background:#141b26}
-.mapLegend .lgDot{width:12px;height:12px;border-radius:50%;margin:0 4px;box-shadow:0 0 0 2px #141b26,0 0 0 3px #3a4656}
-.mapLegend .lgSep{margin-top:8px;font-size:10px;color:var(--dim2);text-transform:uppercase;letter-spacing:.05em}
+.mapLegend .lg{width:20px;height:20px;border-radius:50%;border:2px solid;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:#1c2429}
+.mapLegend .lgDot{width:12px;height:12px;border-radius:50%;margin:0 4px;box-shadow:0 0 0 2px #1c2429,0 0 0 3px #3a4656}
+.mapLegend .lgSep{margin-top:8px;font-size:12px;color:var(--dim2)}
 .maprow{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-.coord{background:#0c1119;border:1px solid var(--brd);border-radius:8px;padding:10px 16px;font-family:var(--mono);font-size:13px}
-.coord .k{font-size:9.5px;color:var(--dim2);text-transform:uppercase}
+.coord{background:var(--sunk);border:1px solid var(--brd);border-radius:0;padding:10px 16px;font-family:var(--mono);font-size:13px}
+.coord .k{font-size:12px;color:var(--dim2)}
 
-footer{text-align:center;color:var(--dim2);font-size:11px;padding:24px}
+footer{text-align:center;color:var(--dim2);font-size:12px;padding:24px}
 .linklike{color:var(--info);cursor:pointer;text-decoration:underline}
-.leaflet-popup-content-wrapper{background:#141b26;color:#e8eef4;border-radius:8px}
-.leaflet-popup-tip{background:#141b26}
+.leaflet-popup-content-wrapper{background:#1c2429;color:#f0f3f1;border-radius:0}
+.leaflet-popup-tip{background:#1c2429}
 
 /* --- Chat --- */
 .chatcard{grid-column:1/-1;padding:16px 24px 16px;margin:-28px calc(50% - 50vw) 0;width:100vw;max-width:100vw;border-radius:0;border-left:none;border-right:none;background:var(--card);display:flex;flex-direction:column}
-#chatBox{flex:1;min-height:300px;overflow:auto;background:#080b0f;border:1px solid var(--brd);border-radius:10px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:10px}
+#chatBox{flex:1;min-height:300px;overflow:auto;background:#080b0f;border:1px solid var(--brd);border-radius:0;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:min(640px,68%);padding:9px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;word-break:break-word;animation:msgIn .18s ease-out}
 
 .msg.in{margin-left:44px;position:relative}
-.msg.in.priv{background:#1d1a2c;border-color:#3b3161}
+.msg.in.priv{background:#1b2b36}
 .msg .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.msg .who b{color:#e8eef4;font-weight:700}
+.msg .who b{color:#f0f3f1;font-weight:700}
 .msg.out .meta{color:#a9d9bd;opacity:.8}
-.msg.daysep{align-self:stretch;max-width:none;display:flex;align-items:center;gap:12px;font-style:normal;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--dim2);margin:6px 0;animation:none}
+.msg.daysep{align-self:stretch;max-width:none;display:flex;align-items:center;gap:12px;font-style:normal;font-size:12px;font-weight:700;color:var(--dim2);margin:6px 0;animation:none}
 .msg.daysep::before,.msg.daysep::after{content:'';flex:1;height:1px;background:var(--brd)}
 .chatHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .chatHeadTxt{flex:1;min-width:150px}
@@ -301,30 +297,30 @@ footer{text-align:center;color:var(--dim2);font-size:11px;padding:24px}
 .chatComposer{display:flex;gap:8px;align-items:center;margin-top:12px}
 .chatComposer select{height:44px}
 .chatInWrap{flex:1;min-width:0;position:relative}
-.chatInWrap input{width:100%;height:44px;border-radius:22px;padding:0 70px 0 18px;box-sizing:border-box}
-.chatCount{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:10.5px;color:var(--dim2);font-family:var(--mono);pointer-events:none}
+.chatInWrap input{width:100%;height:44px;border-radius:0;padding:0 70px 0 18px;box-sizing:border-box}
+.chatCount{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--dim2);font-family:var(--mono);pointer-events:none}
 .chatCount.lleno{color:var(--warn)}
-#chatSend{height:44px;border-radius:22px;padding:0 22px}
+#chatSend{height:44px;border-radius:0;padding:0 22px}
 .chatcard.chat-full{position:fixed;inset:0;z-index:1200;margin:0;width:100vw;height:100dvh!important;border-radius:0}
 .chatcard.chat-full #chatBox{padding:20px max(20px,calc(50vw - 520px))}
-.msg .meta{font-size:10px;color:var(--dim2);margin-top:4px;font-family:var(--mono)}
+.msg .meta{font-size:12px;color:var(--dim2);margin-top:4px;font-family:var(--mono)}
 .acuse.si{color:var(--ok)}
-.msg.in{align-self:flex-start;background:#1b2430;border:1px solid var(--brd);border-bottom-left-radius:4px}
-.msg.out{align-self:flex-end;background:linear-gradient(180deg,#2a6b47,#215639);border-bottom-right-radius:4px}
-.msg.sys{align-self:center;background:transparent;color:var(--dim2);font-style:italic;font-size:11.5px;max-width:100%}
-.msg .who{font-size:11px;font-weight:700;color:var(--acc);margin-bottom:3px}
+.msg.in{align-self:flex-start;background:#1c2429;border:1px solid var(--brd);border-bottom-left-radius:4px}
+.msg.out{align-self:flex-end;background:#1f7a4d;border-bottom-right-radius:4px}
+.msg.sys{align-self:center;background:transparent;color:var(--dim2);font-style:italic;font-size:12px;max-width:100%}
+.msg .who{font-size:12px;font-weight:700;color:var(--acc);margin-bottom:3px}
 input[type=text],input[type=password],input[type=number],select{background:var(--sunk);color:var(--fg);border:1px solid var(--brd);border-radius:var(--r1);padding:9px 12px;font:inherit;font-size:13px;transition:border-color var(--t),box-shadow var(--t)}
 input[type=text]:hover,input[type=password]:hover,select:hover{border-color:var(--brd2)}
 input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:var(--ring)}
 input::placeholder{color:var(--dim2)}
 select{padding:9px 10px;font-size:12px}
-.chatnote{font-size:11px;color:var(--dim2);margin-top:8px}
+.chatnote{font-size:12px;color:var(--dim2);margin-top:8px}
 .rescard ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
 .rescard a{color:var(--info)}
 .rescard .lead{color:var(--dim);font-size:12.5px;margin-top:6px}
-.warnbox{background:#2a1d08;border:1px solid #6b4a12;border-radius:10px;padding:14px 16px;margin-top:12px;font-size:13px;line-height:1.6}
+.warnbox{background:#2a1d08;border:1px solid #6b4a12;border-radius:0;padding:14px 16px;margin-top:12px;font-size:13px;line-height:1.6}
 .warnbox b{color:var(--warn)}
-.okbox{background:#0d2418;border:1px solid #1f5c39;border-radius:10px;padding:14px 16px;margin-top:12px;font-size:13px;line-height:1.6}
+.okbox{background:#0d2418;border:1px solid #1f5c39;border-radius:0;padding:14px 16px;margin-top:12px;font-size:13px;line-height:1.6}
 .okbox b{color:var(--acc)}
 
 /* --- Responsive: las barras laterales dejan de tener sentido en movil --- */
@@ -368,18 +364,17 @@ select{padding:9px 10px;font-size:12px}
    Solo aspecto: tokens nuevos y ajustes que pisan a lo de arriba.
    Escala 4/8 px, menos bordes, elevacion por tono de superficie. */
 :root{
-  --bg:#0a0d12;--bg2:#0d1117;--pan:#10151c;--card:#11161e;--card2:#11161e;--sunk:#0b0f15;
-  --raise:#161c25;--hover:#1a212b;
-  --brd:#1c232d;--brd2:#29323e;
-  --fg:#e6ebf1;--dim:#8d99a8;--dim2:#5f6b7a;
-  --acc:#3fd67a;--acc-d:rgba(63,214,122,.12);--acc-fg:#04170b;
-  --ok:#3fd67a;--warn:#f2b23a;--err:#f26b6b;--info:#5aaef0;--viol:#a48cf5;
-  --ok-bg:rgba(63,214,122,.10);--warn-bg:rgba(242,178,58,.10);--err-bg:rgba(242,107,107,.10);--info-bg:rgba(90,174,240,.10);
-  --r1:10px;--r2:12px;--r3:16px;
-  --sh1:0 1px 0 rgba(255,255,255,.03) inset,0 1px 2px rgba(0,0,0,.35);
-  --sh2:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -12px rgba(0,0,0,.65);
-  --ring:0 0 0 2px var(--bg),0 0 0 4px rgba(63,214,122,.55);
-  --sans:Inter,'Inter var',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --bg:#11161a;--bg2:#11161a;--pan:#11161a;--card:#1c2429;--card2:#1c2429;--sunk:#0c1013;
+  --raise:#1c2429;--hover:#28323a;
+  --brd:#28323a;--brd2:#3a464e;
+  --fg:#f0f3f1;--dim:#a9b4ae;--dim2:#8f9b95;--cielo:#cbd8d1;
+  --acc:#3fd67a;--acc-d:rgba(63,214,122,.12);--acc-fg:#0b1510;
+  --ok:#3fd67a;--warn:#f2b23a;--err:#f26b6b;--info:#5aaef0;--viol:#cbd8d1;
+  --ok-bg:#17342a;--warn-bg:#2e2717;--err-bg:#33201f;--info-bg:#1a2c3a;
+  --r1:0px;--r2:0px;--r3:0px;
+  --sh1:none;--sh2:none;
+  --ring:0 0 0 2px var(--bg),0 0 0 5px #2f8df0;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
 body{background:var(--bg);background-image:none;font:14px/1.5 var(--sans);font-feature-settings:'cv11','ss01';letter-spacing:-.003em}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px;box-shadow:none}
@@ -388,7 +383,7 @@ body{background:var(--bg);background-image:none;font:14px/1.5 var(--sans);font-f
 /* Cabecera */
 header{gap:16px;padding:10px 24px;min-height:56px;background:rgba(10,13,18,.82);border-bottom:1px solid var(--brd)}
 h1{font-size:15px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
-h1::before{content:'';display:inline-block;vertical-align:-6px;margin-right:8px;width:22px;height:22px;border-radius:6px;background:var(--acc-d) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%233fd67a'%3E%3Ccircle cx='12' cy='9' r='2.2'/%3E%3Ccircle cx='6.5' cy='16.5' r='1.8'/%3E%3Ccircle cx='17.5' cy='16.5' r='1.8'/%3E%3C/g%3E%3Cpath d='M6.5 16.5 12 9l5.5 7.5z' fill='none' stroke='%233fd67a' stroke-width='1.2' opacity='.6'/%3E%3C/svg%3E") center/18px no-repeat;box-shadow:inset 0 0 0 1px rgba(63,214,122,.25)}
+h1::before{content:'';display:inline-block;vertical-align:-6px;margin-right:8px;width:22px;height:22px;border-radius:0;background:var(--acc-d) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%233fd67a'%3E%3Ccircle cx='12' cy='9' r='2.2'/%3E%3Ccircle cx='6.5' cy='16.5' r='1.8'/%3E%3Ccircle cx='17.5' cy='16.5' r='1.8'/%3E%3C/g%3E%3Cpath d='M6.5 16.5 12 9l5.5 7.5z' fill='none' stroke='%233fd67a' stroke-width='1.2' opacity='.6'/%3E%3C/svg%3E") center/18px no-repeat;box-shadow:inset 0 0 0 1px rgba(63,214,122,.25)}
 .sub{font-size:12px;color:var(--dim2);padding-left:12px;border-left:1px solid var(--brd2)}
 nav.tabs{gap:0;background:transparent;border:none;padding:0;border-radius:0;align-self:stretch;margin:-10px 0}
 nav.tabs button{position:relative;padding:0 14px;height:56px;border-radius:0;font-size:13px;font-weight:500;color:var(--dim)}
@@ -396,7 +391,7 @@ nav.tabs button:hover{background:transparent;color:var(--fg)}
 nav.tabs button.on{background:transparent;box-shadow:none;color:var(--fg)}
 nav.tabs button.on::after{content:'';position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--acc)}
 nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r1)}
-nav.tabs button .badge2{min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;font-size:10.5px;font-weight:700;text-align:center;color:var(--acc-fg);font-variant-numeric:tabular-nums}
+nav.tabs button .badge2{min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;font-size:12px;font-weight:700;text-align:center;color:var(--acc-fg);font-variant-numeric:tabular-nums}
 nav.top a,nav.top button{border-radius:var(--r1);font-weight:500}
 
 /* Botones */
@@ -406,20 +401,19 @@ button.p{background:var(--acc);color:var(--acc-fg);border:1px solid transparent;
 button.p:hover:not(:disabled){background:#56e08b;border-color:transparent}
 button.warn2{color:var(--warn);background:var(--warn-bg);border-color:rgba(242,178,58,.25)}
 .quick-rak-cmd,.layer-toggle{background:transparent;border-color:var(--brd2)}
-.quick-rak-cmd{border-radius:999px}
+.quick-rak-cmd{border-radius:0}
 @media (prefers-reduced-motion:no-preference){button{transition:background var(--t),border-color var(--t),color var(--t),transform var(--t)}}
 
 /* Campos */
 input[type=text],input[type=password],input[type=number],select{background:var(--sunk);border:1px solid var(--brd2);border-radius:var(--r1);font-size:13px}
 input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(63,214,122,.18)}
 select{appearance:none;-webkit-appearance:none;padding-right:30px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238d99a8' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
-.fieldlabel,.sidebarLabel,.groupSep{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--dim2)}
+.fieldlabel,.sidebarLabel,.groupSep{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--dim2)}
 
 /* Superficies: una capa, sin franja de color arriba */
 .card{background:var(--card);border:1px solid var(--brd);border-radius:var(--r3);box-shadow:var(--sh1)}
 .card:hover{border-color:var(--brd);box-shadow:var(--sh1)}
 .card::before{display:none}
-.icon,.statIcon{background:var(--raise);border:none}
 .cardtitle{font-size:14px;font-weight:600}
 .cardsub{color:var(--dim2);font-family:var(--sans)}
 .statusdot{width:8px;height:8px;box-shadow:0 0 0 3px rgba(95,107,122,.15)}
@@ -440,7 +434,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 #statusBar{padding:0!important;gap:0!important;background:var(--card);overflow:hidden}
 #statusBar>div:not(#keyReminder){flex:1 1 140px;padding:12px 16px;border-right:1px solid var(--brd)}
 #statusBar>div:not(#keyReminder):last-child{border-right:none}
-#statusBar .k{font-size:11px!important;font-weight:600;letter-spacing:.02em;text-transform:none!important;margin-bottom:2px}
+#statusBar .k{font-size:12px!important;font-weight:600;letter-spacing:.02em;text-transform:none!important;margin-bottom:2px}
 #statusBar b{font-weight:600;font-size:13px}
 #keyReminder{padding:12px 16px}
 .devWrap{background:var(--card);border-color:var(--brd);border-radius:var(--r3)}
@@ -449,21 +443,20 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .devTab:hover{background:var(--hover)}
 .devTab.on{background:var(--raise);border:none;box-shadow:inset 2px 0 0 var(--acc)}
 .devTabName{font-size:13px;font-weight:600}
-.devTabSub{font-size:11px}
+.devTabSub{font-size:12px}
 .devMain{padding:24px}
-.devPhoto{width:64px;height:64px;border:none;border-radius:var(--r2)}
 .devPanelTitle{font-size:18px;font-weight:700;letter-spacing:-.01em}
 .devPanelSub{font-family:var(--sans);color:var(--dim2);font-size:12.5px}
 .metrics{gap:1px;background:var(--brd);border:1px solid var(--brd);border-radius:var(--r2);overflow:hidden;margin:16px 0}
 .metric{background:var(--card);border:none;border-radius:0;padding:12px 16px}
-.metric .k{font-size:11.5px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--dim)}
+.metric .k{font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--dim)}
 .metric .v{font-family:var(--sans);font-size:20px;font-weight:650;letter-spacing:-.015em;margin-top:4px;line-height:1.2}
 .metric .v[style*="font-size:12px"]{font-size:14px!important;font-weight:600}
 .metric .v .pctBat{font-size:12px;font-weight:500;color:var(--dim2)}
 .rakSpark{background:transparent;border:1px solid var(--brd);border-radius:var(--r2);padding:12px 16px 8px;margin:0 0 12px}
-.rakSparkHead{font-size:11.5px;color:var(--dim);font-weight:500}
+.rakSparkHead{font-size:12px;color:var(--dim);font-weight:500}
 .rakSpark{position:relative}.rakSpark svg{touch-action:pan-y}.rakSparkHead b{color:var(--txt,#e6edf5);font-weight:600}
-.rakTip{position:absolute;top:30px;z-index:5;background:#11161e;border:1px solid var(--brd);border-radius:8px;padding:6px 10px;font-size:11.5px;line-height:1.45;color:#c8d2e0;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px #0008}.rakTip b{color:#3fd67a;font-size:13px}
+.rakTip{position:absolute;top:30px;z-index:5;background:#11161a;border:1px solid var(--brd);border-radius:0;padding:6px 10px;font-size:12px;line-height:1.45;color:#dfe5e2;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px #0008}.rakTip b{color:#3fd67a;font-size:13px}
 #rak-spark{height:56px}
 
 /* Chat */
@@ -479,23 +472,23 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .msg.in:not(.cont){border-top-left-radius:6px}
 .msg.in.cont{border-top-left-radius:6px}
 .msg.in.cont .who{display:none}
-.msg.in.priv{background:#1b1730;border:none}
+.msg.in.priv{background:#1b2b36;border:none}
 .msg .who{gap:6px;margin-bottom:2px}
 .msg .who b{font-size:12.5px;font-weight:600;color:var(--fg)}
 .msg.out{background:#1f7a49;color:#f2fff7;border-bottom-right-radius:16px;border-top-right-radius:6px}
 .msg.out .who{color:#bdf2d3}
-.msg .meta{font-family:var(--sans);font-size:11px;color:var(--dim2);margin-top:2px;font-variant-numeric:tabular-nums}
+.msg .meta{font-family:var(--sans);font-size:12px;color:var(--dim2);margin-top:2px;font-variant-numeric:tabular-nums}
 .msg.out .meta{color:rgba(230,255,240,.65);opacity:1;text-align:right}
 .msg.sys{font-style:normal;font-size:12px;color:var(--dim2)}
-.msg.daysep{margin:16px 0 6px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:none}
+.msg.daysep{margin:16px 0 6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:none}
 .msg.daysep span{padding:2px 10px;border-radius:999px;background:var(--raise);color:var(--dim)}
 .msg.daysep::before,.msg.daysep::after{background:var(--brd)}
-.chatComposer{position:sticky;bottom:0;margin:8px max(0px,calc(50% - 440px)) 0;padding:8px;gap:8px;background:var(--card);border:1px solid var(--brd2);border-radius:16px;box-shadow:var(--sh2)}
-.chatComposer select{height:36px;border:none;background-color:var(--raise);border-radius:10px;font-size:12.5px}
-.chatInWrap input{height:36px;border:none;background:transparent;border-radius:10px;padding:0 60px 0 8px;font-size:14px}
+.chatComposer{position:sticky;bottom:0;margin:8px max(0px,calc(50% - 440px)) 0;padding:8px;gap:8px;background:var(--card);border:1px solid var(--brd2);border-radius:0;box-shadow:var(--sh2)}
+.chatComposer select{height:36px;border:none;background-color:var(--raise);border-radius:0;font-size:12.5px}
+.chatInWrap input{height:36px;border:none;background:transparent;border-radius:0;padding:0 60px 0 8px;font-size:14px}
 .chatInWrap input:focus{box-shadow:none}
 .chatComposer:focus-within{border-color:rgba(63,214,122,.5)}
-#chatSend{height:36px;border-radius:10px;padding:0 16px}
+#chatSend{height:36px;border-radius:0;padding:0 16px}
 .chatnote{text-align:center}
 .chatcard.chat-full #chatBox{padding:16px max(16px,calc(50vw - 440px))}
 @media (prefers-reduced-motion:reduce){.msg{animation:none}}
@@ -516,7 +509,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .layer-toggle{border:none;border-radius:var(--r1);padding:7px 10px;font-size:12.5px;color:var(--dim);display:flex;align-items:center;gap:6px}
 .layer-toggle:hover:not(:disabled){background:var(--hover);color:var(--fg)}
 .layer-toggle.on{background:var(--acc-d);border:none;box-shadow:none;color:var(--fg)}
-.layer-toggle::after{content:'';margin-left:auto;width:26px;height:14px;border-radius:7px;background:#2a333f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);flex-shrink:0;background-image:radial-gradient(circle at 7px 7px,#8d99a8 4.5px,transparent 5px)}
+.layer-toggle::after{content:'';margin-left:auto;width:26px;height:14px;border-radius:7px;background:#2a333f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);flex-shrink:0;background-image:radial-gradient(circle at 7px 7px,#a9b4ae 4.5px,transparent 5px)}
 .layer-toggle.on::after{background-color:var(--acc);background-image:radial-gradient(circle at 19px 7px,#fff 4.5px,transparent 5px)}
 .leaflet-container{font-family:var(--sans);background:var(--bg2)}
 .leaflet-container .leaflet-interactive:focus:not(:focus-visible){outline:none}   /* al pulsar el círculo de alcance salía un recuadro de foco */
@@ -526,8 +519,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .leaflet-control-layers{background:var(--card);border:1px solid var(--brd2)!important;border-radius:var(--r2)!important;box-shadow:var(--sh2)!important}
 .leaflet-control-layers-toggle{filter:invert(.85) hue-rotate(180deg)}
 .mapLegend{background:rgba(17,22,30,.94);border:1px solid var(--brd2);border-radius:var(--r2);padding:10px 12px;color:var(--fg);font-size:12px;box-shadow:var(--sh2)}
-.mapLegend summary{font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--dim)}
-.mapLegend .lgSep{font-size:11px;text-transform:none;letter-spacing:0;font-weight:600}
+.mapLegend summary{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--dim)}
+.mapLegend .lgSep{font-size:12px;text-transform:none;letter-spacing:0;font-weight:600}
 .leaflet-popup-content-wrapper{background:var(--card);color:var(--fg);border:1px solid var(--brd2);border-radius:var(--r3);box-shadow:0 16px 40px -12px rgba(0,0,0,.8)}
 .leaflet-popup-content{margin:12px 16px;font-size:12.5px;line-height:1.5}
 .leaflet-popup-content b{font-weight:600}
@@ -535,7 +528,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .leaflet-container a.leaflet-popup-close-button{color:var(--dim2);top:6px;right:6px}
 .leaflet-container a.leaflet-popup-close-button:hover{color:var(--fg)}
 .leaflet-tooltip{background:var(--card);color:var(--fg);border:1px solid var(--brd2);border-radius:var(--r1);box-shadow:var(--sh2)}
-#mapHint{background:rgba(17,22,30,.92);border-color:var(--brd2);border-radius:999px}
+#mapHint{background:rgba(17,22,30,.92);border-color:var(--brd2);border-radius:0}
 
 /* Analitica */
 .statsTitle{font-size:20px;font-weight:700;letter-spacing:-.015em}
@@ -545,14 +538,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .kpi:hover{border-color:var(--brd2)}
 .kpi .kpiK{font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--dim)}
 .kpi .kpiV{font-family:var(--sans);font-size:28px;font-weight:650;letter-spacing:-.025em;margin-top:6px}
-.kpi .kpiS{font-size:11.5px;color:var(--dim2);margin-top:4px}
+.kpi .kpiS{font-size:12px;color:var(--dim2);margin-top:4px}
 .statsGrid{gap:16px}
 .statcard{padding:20px 20px 12px}
-.statIcon{width:32px;height:32px;font-size:15px;border-radius:var(--r1)}
 .statName{font-size:14px;font-weight:600}
 .statHint{color:var(--dim2);font-size:12px}
 .statSvg text{font-family:var(--sans)}
-.statSvg line[stroke="#1a2430"]{stroke:#1d2530;stroke-dasharray:2 4}
+.statSvg line[stroke="#20292e"]{stroke-dasharray:2 4}
 .statsNote{background:var(--info-bg);border:1px solid rgba(90,174,240,.2);border-radius:var(--r2);color:var(--dim);font-size:12px}
 .statEmpty{padding:40px 8px;font-size:12.5px}
 .alcanceReg{background:var(--sunk);border-color:var(--brd);border-radius:var(--r2)}
@@ -561,7 +553,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 /* Red */
 
 /* Sobrio: sin cuadros de icono, sin franjas laterales, sin sombras flotantes */
-.icon,.statIcon,h1::before,.devTabIcon,.devPhoto{display:none!important}
+h1::before{display:none!important}
 .devTab.on{box-shadow:none;background:var(--hover)}
 .statsNote{border-left-width:1px}
 .card,.kpi,.chatComposer,.leaflet-bar,.leaflet-control-layers,.mapLegend,.leaflet-popup-content-wrapper{box-shadow:none!important}
@@ -569,7 +561,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .chatTools button{border-color:var(--brd2);font-size:12px}
 .chatComposer{border-radius:var(--r2)}
 .msg.in{margin-left:0}  /* sin el círculo de la inicial, el recibido va pegado a la izquierda */
-.msg{border-radius:var(--r2)!important}
+.msg{border-radius:14px!important}
 .chatBody{flex:1;min-height:0;display:flex;gap:16px;margin-top:8px}
 .chatBody #chatBox{flex:1;min-width:0;margin-top:0}
 #chatContacts{width:230px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--brd);padding-right:12px;min-height:0}
@@ -578,12 +570,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .ccItem:hover:not(:disabled){background:var(--hover);border:none}
 .ccItem.on{background:var(--hover)}
 .ccItem b{font-size:13px;font-weight:600}
-.ccItem span{font-size:11px;color:var(--dim2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccItem span{font-size:12px;color:var(--dim2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccItem .ccTop{display:flex;width:100%;gap:6px;align-items:baseline;color:var(--fg);font-size:13px}
 .ccItem .ccTop b{flex:1;overflow:hidden;text-overflow:ellipsis}
-.ccItem .ccTop i{font-style:normal;font-size:10.5px;color:var(--dim2)}
+.ccItem .ccTop i{font-style:normal;font-size:12px;color:var(--dim2)}
 .ccVacio{font-size:12px;color:var(--dim2);padding:8px}
-.ccSec{font-size:11px;font-weight:600;color:var(--dim2);padding:10px 10px 4px}
+.ccSec{font-size:12px;font-weight:600;color:var(--dim2);padding:10px 10px 4px}
 /* Sin recuadros de 1 px: las superficies se separan por tono, no por línea */
 .card,.kpi,.statcard,.rakBox,.rakSpark,.metrics,.devWrap,#statusBar,.alcanceReg,.coord{border:none!important}
 .metrics{gap:2px;background:var(--bg)}
@@ -596,9 +588,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .devSidebar{background:var(--bg2);border-right:none!important}
 /* Revisión de diseño: sin sombras en reposo, sin línea bajo la cabecera,
    monoespaciada solo en salidas reales (<pre>), texto legible y con contraste */
-:root{--dim2:#7f8b9a}
 .devWrap,button.p,.card,.kpi{box-shadow:none!important}
-header{border-bottom:none;background:var(--bg2);backdrop-filter:none}
+header{border-bottom:none;background:var(--bg2)}
 pre.loglet{margin:10px 0 0;font-size:12.5px}
 pre.loglet:empty{display:none}
 .cardsub,.devPanelSub,.metric .v,.kpi .kpiV,.alcanceReg .n,.coord,.chatCount,.msg .meta,.posrow input{font-family:var(--sans)!important}
@@ -611,14 +602,13 @@ p,.statsNote{max-width:75ch}
    El mapa llena la pestaña; repetidor/WIO y estado flotan encima.
    Lo rápido se ve sin perder el mapa; nada tapa el mapa entero. */
 #tab-equipos.on{position:relative;margin:-28px calc(50% - 50vw) 0;width:100vw;overflow:hidden;padding:0;height:calc(100dvh - 57px)}
-#eqMap{position:absolute;inset:0;z-index:0;background:#0a0d12}
+#eqMap{position:absolute;inset:0;z-index:0;background:#0c1013}
 #tab-equipos .equiposWrap{position:static;width:auto;margin:0;padding:0}
 #tab-equipos .equiposWrap .grid{position:absolute;top:16px;right:16px;width:340px;z-index:500;display:block;margin:0}
-#tab-equipos #statusBar{flex-direction:column!important;align-items:stretch!important;gap:0!important;background:rgba(13,17,22,.96)!important;border-radius:16px!important;padding:6px 16px!important}
+#tab-equipos #statusBar{flex-direction:column!important;align-items:stretch!important;gap:0!important;background:var(--bg)!important;border-radius:0!important;padding:6px 16px!important}
 #tab-equipos #statusBar>div:not(#keyReminder){display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0!important;border:none!important;background:transparent!important;flex:none!important}
-#tab-equipos #statusBar>div:not(#keyReminder)+div{box-shadow:0 -1px 0 var(--raise)}
 #tab-equipos #statusBar b{font-size:13px;text-align:right}
-#tab-equipos .devWrap{position:absolute;top:16px;left:16px;bottom:16px;width:420px;z-index:500;margin:0;display:flex;flex-direction:column;background:rgba(13,17,22,.97)!important;border-radius:16px!important;overflow:hidden}
+#tab-equipos .devWrap{position:absolute;top:16px;left:16px;bottom:16px;width:420px;z-index:500;margin:0;display:flex;flex-direction:column;background:var(--bg)!important;border-radius:0!important;overflow:hidden}
 #tab-equipos .devSidebar{width:100%;flex-direction:row;gap:4px;padding:8px;overflow-x:auto;background:transparent!important;flex-shrink:0}
 #tab-equipos .devTab{flex:1 0 auto;padding:8px 10px}
 #tab-equipos .devTab .devTabSub{display:none}
@@ -628,21 +618,21 @@ p,.statsNote{max-width:75ch}
 #tab-equipos .metric{padding:10px 12px}
 #tab-equipos .metric .v{font-size:17px}
 #tab-equipos #cfgAviso{position:absolute;z-index:600;bottom:16px;left:452px;margin:0!important;max-width:420px}
-.eqLeyenda{position:absolute;z-index:500;bottom:16px;right:16px;display:flex;gap:14px;background:rgba(13,17,22,.96);border-radius:12px;padding:9px 14px;font-size:13px;color:var(--dim)}
+.eqLeyenda{position:absolute;z-index:500;bottom:16px;right:16px;display:flex;gap:14px;background:var(--bg);border-radius:0;padding:9px 14px;font-size:13px;color:var(--dim)}
 .eqLeyenda i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.eqTag{background:rgba(13,17,22,.92)!important;color:var(--fg)!important;border:0!important;box-shadow:none!important;font-size:12px!important;padding:2px 7px!important;border-radius:6px!important}
+.eqTag{background:var(--bg)!important;color:var(--fg)!important;border:0!important;box-shadow:none!important;font-size:12px!important;padding:2px 7px!important;border-radius:0!important}
 .eqTag::before{display:none}
-#eqMap .leaflet-control-attribution{background:rgba(13,17,22,.8);color:#6d7a88}
+#eqMap .leaflet-control-attribution{background:rgba(17,22,26,.8);color:#6d7a88}
 #eqMap .leaflet-control-attribution a{color:#8592a0}
 /* Sin barra superior: marca y pestañas en una sola pastilla centrada que flota */
 header{position:fixed!important;top:12px!important;left:50%!important;transform:translateX(-50%);z-index:1200!important;
   display:flex!important;align-items:center!important;gap:6px!important;padding:4px 4px 4px 18px!important;min-height:0!important;
-  background:rgba(13,17,22,.96)!important;border-radius:999px!important;border:none!important;width:auto!important;max-width:calc(100vw - 24px);flex-wrap:nowrap!important}
+  background:var(--bg)!important;border-radius:0!important;border:none!important;width:auto!important;max-width:calc(100vw - 24px);flex-wrap:nowrap!important}
 header .sub,header .spacer{display:none!important}
 header h1{font-size:15px!important;margin-right:6px}
 header h1::before{display:none!important}
 header nav.tabs{background:transparent!important;margin:0!important;padding:0!important;border:none!important;width:auto!important}
-header nav.top a{border-radius:999px!important;padding:8px 14px!important;color:var(--dim)!important;text-decoration:none}
+header nav.top a{border-radius:0!important;padding:8px 14px!important;color:var(--dim)!important;text-decoration:none}
 .wrap{padding-top:28px}
 #tab-stats.on,#tab-red.on{padding-top:64px}
 #tab-red .redContent{max-width:1000px;margin:0 auto}
@@ -670,7 +660,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .saltar:focus{top:10px}
 #mapHint[hidden]{display:none}
 /* Aviso flotante: con left:50% solo disponía de media pantalla y en el móvil salía un óvalo sobre «Enviar» */
-#mapHint{position:fixed;width:max-content;max-width:min(440px,calc(100vw - 24px));border-radius:14px}
+#mapHint{position:fixed;width:max-content;max-width:min(440px,calc(100vw - 24px));border-radius:0}
 @media (max-width:760px){#mapHint{top:calc(62px + env(safe-area-inset-top));bottom:auto!important}}
 #contenido:focus{outline:none}
 /* cinco pestañas en pantallas de 360 px: relleno más estrecho para que quepan todas */
@@ -686,7 +676,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .gcampo label{font-size:12px;font-weight:600;color:var(--dim)}
 .gfila{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
 .gfila>.gcampo{flex:1 1 200px}
-.gchip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;border:1px solid var(--brd2);color:var(--dim);white-space:nowrap}
+.gchip{display:inline-flex;align-items:center;gap:6px;border-radius:0;padding:4px 11px;font-size:12px;font-weight:600;border:1px solid var(--brd2);color:var(--dim);white-space:nowrap}
 .gchip.ok{color:var(--ok);background:var(--ok-bg);border-color:rgba(63,214,122,.3)}
 .gchip.warn{color:var(--warn);background:var(--warn-bg);border-color:rgba(242,178,58,.35)}
 .gchip.off{color:var(--dim)}
@@ -697,13 +687,13 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .gfoot{color:var(--dim2);font-size:12px;margin:14px 0 0}
 .gchips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0}
 .quick-rak-cmd.accion{border-color:rgba(242,178,58,.45)!important;color:var(--warn)!important}
-.glabel{font-size:11.5px;font-weight:600;color:var(--dim);margin:16px 0 2px;letter-spacing:.02em}
-.gresp{background:var(--sunk);border:1px solid var(--brd);border-radius:12px;padding:4px 14px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;max-height:260px;overflow-y:auto}
+.glabel{font-size:12px;font-weight:600;color:var(--dim);margin:16px 0 2px;letter-spacing:.02em}
+.gresp{background:var(--sunk);border:1px solid var(--brd);border-radius:0;padding:4px 14px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;max-height:260px;overflow-y:auto}
 .gresp .l{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--brd)}
 .gresp .l:last-child{border-bottom:0}
 .gresp .t{color:var(--dim2);flex:none}.gresp .r{color:var(--fg);min-width:0;overflow-wrap:anywhere}
 .gresp .vacio .r{color:var(--dim);font-family:var(--sans)}
-.gaviso{border:1px solid rgba(242,178,58,.3);background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:13px;margin:0 0 14px}
+.gaviso{border:1px solid rgba(242,178,58,.3);background:var(--warn-bg);color:var(--warn);border-radius:0;padding:10px 14px;font-size:13px;margin:0 0 14px}
 .gfilak{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--brd);flex-wrap:wrap}
 .gfilak:last-child{border-bottom:0;padding-bottom:0}
 .gfilak[hidden]{display:none}
@@ -714,7 +704,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .gform{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0 8px}
 .gform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim)}
 .gform input,.gform select{width:100%}
-.gacc{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.gacc{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
 .erp-ok{color:var(--ok)}.erp-mal{color:var(--err);font-weight:600}
 .gfilak .t{font-weight:600;font-size:14px}.gfilak .d{color:var(--dim);font-size:12.5px;margin-top:2px;max-width:60ch}
 .gbotones{display:flex;gap:8px;flex-wrap:wrap}
@@ -723,7 +713,7 @@ button.peligro{color:#ffb3b3;border-color:rgba(242,107,107,.45)}
 .gboton:hover{background:var(--hover)}
 .gboton.p{background:var(--acc);color:var(--acc-fg);border-color:transparent;font-weight:600}
 .gdet summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:6px 0}
-.gvinculo{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--raise);color:var(--fg);font-size:13px;font-weight:600;border:1px solid var(--brd2);text-decoration:none}
+.gvinculo{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:0;background:var(--raise);color:var(--fg);font-size:13px;font-weight:600;border:1px solid var(--brd2);text-decoration:none}
 .gvinculo:hover{background:var(--hover)}
 .gvinculo span{margin-left:auto;color:var(--acc);white-space:nowrap}
 .gmas{display:inline-block;margin-top:8px;font-size:12.5px}
@@ -748,7 +738,7 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 /* Analítica por secciones (1.31): misma píldora que la barra de pestañas de arriba */
 .statsTabs{display:flex;gap:2px;background:var(--raise);border-radius:999px;padding:4px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 16px}
 .statsTabs::-webkit-scrollbar{display:none}
-.statsTabs button{height:34px;line-height:34px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--dim);font-size:13px;font-weight:600;white-space:nowrap;transition:background var(--t),color var(--t)}
+.statsTabs button{height:34px;line-height:34px;padding:0 16px;border:0;border-radius:0;background:transparent;color:var(--dim);font-size:13px;font-weight:600;white-space:nowrap;transition:background var(--t),color var(--t)}
 .statsTabs button:hover:not(.on){background:var(--hover);color:var(--fg)}
 .statsTabs button.on{background:var(--fg);color:var(--bg)}
 #tab-stats[data-sub="resumen"] [data-g]:not([data-g~="resumen"]),
@@ -761,7 +751,7 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 #tab-stats[data-sub="repetidor"] [data-o="3"]{order:3}
 .statsAlertas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 .statsAlertas:empty{display:none}
-.alerta{display:flex;gap:8px;align-items:center;border-radius:12px;padding:8px 12px;font-size:13px;border:1px solid}
+.alerta{display:flex;gap:8px;align-items:center;border-radius:0;padding:8px 12px;font-size:13px;border:1px solid}
 .alerta.warn{background:var(--warn-bg);border-color:rgba(242,178,58,.35);color:var(--warn)}
 .alerta.ok{background:var(--ok-bg);border-color:rgba(63,214,122,.3);color:var(--ok)}
 .alerta.info{background:var(--info-bg);border-color:rgba(90,174,240,.3);color:var(--info)}
@@ -778,7 +768,7 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 @keyframes fundido{from{opacity:0}to{opacity:1}}
 .statSvg .cel{transform-box:fill-box;transform-origin:center;animation:celIn .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes celIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
-.statSvg.cargando{min-height:150px;border-radius:12px;background:linear-gradient(90deg,var(--raise) 25%,var(--hover) 37%,var(--raise) 63%);background-size:400% 100%;animation:brillo 1.4s ease infinite}
+.statSvg.cargando{min-height:150px;border-radius:0;background:linear-gradient(90deg,var(--raise) 25%,var(--hover) 37%,var(--raise) 63%);background-size:400% 100%;animation:brillo 1.4s ease infinite}
 @keyframes brillo{0%{background-position:100% 50%}100%{background-position:0 50%}}
 #tab-stats.sinanim .statSvg *{animation:none!important}
 @media (prefers-reduced-motion:reduce){.tabview.on,.subIn,.statSvg *,.statSvg.cargando{animation:none!important}}
@@ -803,7 +793,7 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
   .msg .meta .resp{flex:1;justify-content:center;min-height:38px;padding:6px 10px;font-size:13px;color:#b9c4d2}
   .msg .meta .resp svg{width:16px;height:16px}}
 /* Botones de Gestión: una sola familia (alto 40, radio 10). Primario verde sobrio, peligro en rojo suave, desactivado neutro (no verde apagado). */
-#tab-gestion button:not(.quick-rak-cmd):not([data-sub]){min-height:40px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:600;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:var(--fg);box-shadow:none}
+#tab-gestion button:not(.quick-rak-cmd):not([data-sub]){min-height:40px;padding:0 16px;border-radius:0;font-size:13px;font-weight:600;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:var(--fg);box-shadow:none}
 #tab-gestion button:not(.quick-rak-cmd):not([data-sub]):hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24)}
 #tab-gestion button.p:not(.quick-rak-cmd):not([data-sub]){background:#2fbf6f;border-color:transparent;color:#05170c}
 #tab-gestion button.p:not(.quick-rak-cmd):not([data-sub]):hover:not(:disabled){background:#3acd7c}
@@ -811,22 +801,22 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 #tab-gestion button.peligro:not(.quick-rak-cmd):not([data-sub]):hover:not(:disabled){background:rgba(242,107,107,.16);border-color:rgba(242,107,107,.6)}
 #tab-gestion button.warn2:not(.quick-rak-cmd):not([data-sub]){background:rgba(242,178,58,.08);border-color:rgba(242,178,58,.38);color:var(--warn)}
 #tab-gestion button:not(.quick-rak-cmd):not([data-sub]):disabled,#tab-gestion button.p:not(.quick-rak-cmd):not([data-sub]):disabled{opacity:1;background:transparent;border:1px dashed rgba(255,255,255,.16);color:var(--dim2);cursor:not-allowed}
-#tab-gestion button:focus-visible{outline:2px solid #5eb3f5;outline-offset:2px}
+#tab-gestion button:focus-visible{outline:2px solid #5aaef0;outline-offset:2px}
 #tab-gestion .quick-rak-cmd:disabled{opacity:.6}
 .gestado{margin:12px 0 0;font-size:13px;line-height:1.4;color:var(--dim)}.gestado.err{color:#ff9d9d}.gestado.ok{color:#3fd67a}
 /* Acciones de cada WIO: Conectar + estado a la izquierda, «Más acciones en Gestión» como botón fantasma a la derecha (móvil: fila propia) */
 .cardactions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .cardactions .device-status{margin-left:0!important}
-.cardactions .gmas{margin:0 0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:var(--fg);text-decoration:none;font-weight:600;font-size:13px!important}
+.cardactions .gmas{margin:0 0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:0;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:var(--fg);text-decoration:none;font-weight:600;font-size:13px!important}
 .cardactions .gmas:hover,.cardactions .gmas:focus-visible{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24)}
 @media (max-width:560px){.cardactions .gmas{flex:1 0 100%;justify-content:center;margin:2px 0 0}}
 /* WIO en pausa: se ve apagado y dice por qué, no como un error */
-.devPanel.pausado .metrics,.devPanel.pausado .devPhoto{opacity:.4;filter:grayscale(1)}
-.devPanel.pausado .devPanelBody::before{content:'En pausa: lo marcaste como apagado y el relay no lo busca. Cuando lo enciendas, pulsa «Volver a buscarlo».';display:block;background:rgba(95,107,122,.14);color:var(--dim,#9aa6b3);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.45}
+.devPanel.pausado .metrics{opacity:.4;filter:grayscale(1)}
+.devPanel.pausado .devPanelBody::before{content:'En pausa: lo marcaste como apagado y el relay no lo busca. Cuando lo enciendas, pulsa «Volver a buscarlo».';display:block;background:rgba(95,107,122,.14);color:var(--dim,#9aa6b3);border-radius:0;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.45}
 .devTab .statusdot.pausa{background:transparent!important;box-shadow:inset 0 0 0 2px #5f6b7a!important}
-#chatAlFinal{position:absolute;right:28px;bottom:112px;z-index:5;background:var(--fg,#e6ebf1);color:#0a0d12;border:0;border-radius:999px;padding:8px 14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#chatAlFinal{position:absolute;right:28px;bottom:112px;z-index:5;background:var(--fg,#e6ebf1);color:#0c1013;border:0;border-radius:0;padding:8px 14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #chatAlFinal[hidden]{display:none}
-.dlgBorrar{background:#11161e;color:var(--fg,#e6ebf1);border:0;border-radius:16px;padding:22px 24px;max-width:min(92vw,380px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.dlgBorrar{background:var(--raise);color:var(--fg,#e6ebf1);border:0;border-radius:0;padding:22px 24px;max-width:min(92vw,380px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .dlgBorrar::backdrop{background:rgba(5,8,12,.65)}
 .dlgBorrar h3{font-size:17px;margin:0 0 8px}.dlgBorrar p{font-size:14px;color:var(--dim,#9aa6b3);margin:0 0 18px}
 .dlgRuta{max-width:min(94vw,520px)}.dlgRuta .dim{color:var(--dim,#9aa6b3);font-size:13px;margin:0 0 10px}.rutaT{font-weight:700;font-size:13px;margin:12px 0 4px!important;color:var(--fg,#e6ebf1)!important}.rutaCam{font-size:15px!important;line-height:1.6;color:var(--fg,#e6ebf1)!important}.rutaLista{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.7}.rutaLista li{margin:0}
@@ -835,7 +825,7 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .msg.sys.daysep#chatNuevos span{background:rgba(63,214,122,.16);color:#3fd67a}
 /* Pantalla de carga */
 html.cargando body>*:not(#splash){visibility:hidden!important}
-#splash{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:#0a0d12;transition:opacity .4s ease}
+#splash{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:#0c1013;transition:opacity .4s ease}
 html:not(.cargando) #splash{opacity:0;pointer-events:none}
 #splash .spCaja{text-align:center;color:var(--dim,#9aa6b3);font:500 14px var(--sans,system-ui)}
 #splash .spT{margin-top:14px}
@@ -868,7 +858,7 @@ body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
 /* Enlaces con corriente: raya de 12 px de periodo que avanza hacia el repetidor. */
 @keyframes flujo{to{stroke-dashoffset:-12}}
 @keyframes flujoInv{to{stroke-dashoffset:12}}
-.leaflet-control .flujoBtn{display:block;width:34px!important;height:34px!important;margin-top:6px;padding:0!important;border:1px solid #3a4656!important;border-radius:10px!important;background:rgba(13,17,22,.96)!important;color:#c8d2e0!important;font-size:21px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.leaflet-control .flujoBtn{display:block;width:34px!important;height:34px!important;margin-top:6px;padding:0!important;border:1px solid #3a4656!important;border-radius:0!important;background:var(--bg)!important;color:#dfe5e2!important;font-size:21px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .leaflet-control .flujoBtn[aria-pressed="true"]{background:#3fd67a!important;border-color:#3fd67a!important;color:#06210f!important}
 @media (prefers-reduced-motion:no-preference){
   body:not(.sin-flujo) .enlace-flujo{animation:flujo 1s linear infinite}
@@ -933,7 +923,7 @@ body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4
 @media (min-width:861px){
   .mapWrap{position:relative!important;display:block!important}
   #map{position:absolute!important;inset:0!important;height:auto!important}
-  .mapSidebar{position:absolute!important;top:72px;left:16px;bottom:16px;width:280px!important;z-index:500;border-radius:16px!important;border:none!important;background:rgba(13,17,22,.96)!important;overflow-y:auto}
+  .mapSidebar{position:absolute!important;top:72px;left:16px;bottom:16px;width:280px!important;z-index:500;border-radius:0!important;border:none!important;background:var(--bg)!important;overflow-y:auto}
   #map .leaflet-top.leaflet-left{left:304px;top:62px}
   #map .leaflet-top.leaflet-right{top:62px}
   #map .leaflet-bottom.leaflet-left{left:304px}
@@ -941,8 +931,8 @@ body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4
 .eqAviso{background:#2a2210!important;color:#f2b23a!important;font-weight:600}
 /* Cabecera del diseño nuevo: pestañas en pastillas, la activa resaltada */
 header{background:var(--bg2)!important;border-bottom:none!important}
-nav.tabs{background:var(--raise)!important;border-radius:999px!important;padding:4px!important;margin:0 auto!important;align-self:center!important;gap:2px!important}
-nav.tabs button{height:36px!important;line-height:36px!important;padding:0 16px!important;border-radius:999px!important;color:var(--dim)!important}
+nav.tabs{background:var(--raise)!important;border-radius:0!important;padding:4px!important;margin:0 auto!important;align-self:center!important;gap:2px!important}
+nav.tabs button{height:36px!important;line-height:36px!important;padding:0 16px!important;border-radius:0!important;color:var(--dim)!important}
 nav.tabs button.on{background:var(--fg)!important;color:var(--bg)!important}
 nav.tabs button.on::after{display:none!important}
 nav.tabs button:hover:not(.on){background:var(--hover)!important;color:var(--fg)!important}
@@ -950,7 +940,7 @@ nav.tabs button .badge2{margin-left:6px}
 /* Chat sobre el mapa: el mapa de fondo y la conversación flotando a la derecha */
 #tab-chat.on{position:relative;margin:-28px calc(50% - 50vw) 0;width:100vw;overflow:hidden;padding:0;height:calc(100dvh - 57px)}
 #tab-chat .grid{display:block;margin:0}
-#tab-chat .chatcard{position:absolute!important;top:16px;right:16px;bottom:16px;left:auto;width:min(720px,calc(100% - 32px))!important;height:auto!important;max-width:none!important;margin:0!important;z-index:500;background:rgba(13,17,22,.97)!important;border-radius:16px!important;padding:16px!important}
+#tab-chat .chatcard{position:absolute!important;top:16px;right:16px;bottom:16px;left:auto;width:min(720px,calc(100% - 32px))!important;height:auto!important;max-width:none!important;margin:0!important;z-index:500;background:var(--bg)!important;border-radius:0!important;padding:16px!important}
 #tab-chat .chatcard.chat-full{left:16px;width:auto!important}
 #tab-chat #chatBox{padding:8px 4px!important}
 #tab-chat .chatComposer{margin:8px 0 0!important}
@@ -960,15 +950,15 @@ nav.tabs button .badge2{margin-left:6px}
   #tab-chat.on{height:calc(100dvh - 96px)}
   #tab-chat #chatBox{min-height:0!important}   /* con la hoja baja, la lista de mensajes se encoge en vez de tapar el cuadro de escribir */
   #tab-chat .chatcard:not(.chat-full) .chatnote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;line-height:1.3}
-  #tab-chat .chatcard{top:auto;left:0;right:0;bottom:0;width:auto!important;height:56%!important;background:var(--panel,#0d1116)!important;border-radius:20px 20px 0 0!important}
+  #tab-chat .chatcard{top:auto;left:0;right:0;bottom:0;width:auto!important;height:56%!important;background:var(--panel,#11161a)!important;border-radius:0!important}
   #tab-chat .chatcard.chat-full{top:0!important;left:0!important;right:0;bottom:0;width:100vw!important;height:100dvh!important;max-height:none!important;border-radius:0!important;padding-top:calc(66px + env(safe-area-inset-top))!important}
-  nav.tabs{border-radius:999px!important;margin:4px 0 8px!important;width:auto!important}
+  nav.tabs{border-radius:0!important;margin:4px 0 8px!important;width:auto!important}
   nav.tabs button{height:34px!important;padding:0 12px!important;flex:0 0 auto!important}
 }
 @media (max-width:860px){
   #tab-equipos.on{height:calc(100dvh - 96px)}
   #tab-equipos .equiposWrap .grid{display:none}
-  #tab-equipos .devWrap{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:20px 20px 0 0!important}
+  #tab-equipos .devWrap{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:0!important}
   #tab-equipos #cfgAviso{left:12px;right:12px;top:12px;bottom:auto;max-width:none}
   .eqLeyenda{display:none}
 }
@@ -984,7 +974,7 @@ footer{color:var(--dim2)}
   .chatcard{padding:12px 16px}
   #chatBox{padding:8px 0}
   .msg{max-width:86%}
-  .chatComposer{margin:8px 0 0;padding:8px;border-radius:14px}
+  .chatComposer{margin:8px 0 0;padding:8px;border-radius:0}
   .chatComposer select{flex:1;height:34px}
   .chatInWrap{flex-basis:100%;order:3}
   .chatInWrap input{height:38px;padding-left:8px}
@@ -1020,14 +1010,14 @@ footer{color:var(--dim2)}
 /* Responder y Ruta: con ratón aparecen sobre la esquina al pasar; con el dedo, dos iconos a la derecha de los datos */
 .msg .meta .acc{flex:none!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;gap:0}
 .msg .meta .resp{width:30px;height:26px;padding:0!important;justify-content:center;flex:none!important}
-@media (hover:hover) and (pointer:fine){.msg .meta .acc{position:absolute;right:6px;top:5px;background:var(--raise);border-radius:7px}.msg.in.priv .acc{background:#1b1730}}
+@media (hover:hover) and (pointer:fine){.msg .meta .acc{position:absolute;right:6px;top:5px;background:var(--raise);border-radius:7px}.msg.in.priv .acc{background:#1b2b36}}
 @media (pointer:coarse){.msg .meta .resp{width:42px;min-height:0!important;height:38px;margin:-9px 0!important}.msg .meta .acc{margin-right:-8px!important}}
 .msg.in .dato{background:rgba(255,255,255,.055);border-radius:5px;padding:0 6px}
 .dato.bien{color:var(--ok)}.dato.justo{color:var(--warn)}.dato.mal{color:#ff9a9a}
 .msg.out .acuse.si{color:#fff}
 .ccItem .ccSub{display:flex;width:100%;gap:8px;align-items:center}
 .ccSub>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ccItem em{font:600 11px/18px var(--sans);min-width:18px;padding:0 5px;border-radius:9px;background:var(--ok);color:#06210f;text-align:center;font-variant-numeric:tabular-nums}
+.ccItem em{font:600 11px/18px var(--sans);min-width:18px;padding:0 5px;border-radius:0;background:var(--ok);color:#06210f;text-align:center;font-variant-numeric:tabular-nums}
 @media (min-width:861px){
   #tab-chat .chatcard{display:grid!important;grid-template:auto auto minmax(0,1fr) auto auto/220px minmax(0,1fr);column-gap:16px}
   #tab-chat .chatcard>*{grid-column:2}
@@ -1049,7 +1039,7 @@ footer{color:var(--dim2)}
   #ccBuscar{display:none}
   #ccLista{flex-direction:row;gap:6px;overflow-x:auto;scrollbar-width:none}
   #ccLista::-webkit-scrollbar{display:none}
-  #chatContacts:not(.buscando) .ccItem{flex:none;flex-direction:row;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:999px;background:var(--raise);max-width:200px}
+  #chatContacts:not(.buscando) .ccItem{flex:none;flex-direction:row;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:0;background:var(--raise);max-width:200px}
   #chatContacts:not(.buscando) .ccItem.on{background:var(--fg)}
   #chatContacts:not(.buscando) .ccItem.on b{color:var(--bg)}
   #chatContacts:not(.buscando) :is(.ccSec,.ccVacio,.ccTop i,.ccSub>span){display:none}
@@ -1080,7 +1070,7 @@ footer{color:var(--dim2)}
 .nVacio{padding:28px 12px;color:var(--dim);font-size:14px}
 .nodo{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 100px 116px 96px;gap:12px;align-items:center;width:100%;min-height:52px;padding:8px 12px;border:0;border-bottom:1px solid var(--brd);border-radius:0;background:transparent;color:var(--fg);text-align:left;font-size:13px;font-weight:400;content-visibility:auto;contain-intrinsic-size:auto 52px}
 .nodo:hover:not(:disabled){background:var(--hover)}
-.nodo:focus-visible{outline-offset:-2px;border-radius:8px}
+.nodo:focus-visible{outline-offset:-2px;border-radius:0}
 .nodo.propio{grid-template-columns:28px minmax(0,1fr) auto}
 .nIco{font-size:17px;text-align:center}
 .nNom{min-width:0}
@@ -1102,7 +1092,7 @@ footer{color:var(--dim2)}
 .fnCab button{flex:none;width:40px;height:40px;padding:0;border:0;background:transparent;font-size:17px;color:var(--dim)}
 .fnCab button:hover{background:var(--hover);color:var(--fg)}
 #fnFav{font-size:23px}#fnFav[aria-pressed="true"]{color:var(--warn)}
-.fnDatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin:0 0 16px;padding:14px 0;border-top:1px solid var(--brd);border-bottom:1px solid var(--brd)}
+.fnDatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin:0 0 20px;padding:4px 0}
 .fnDatos dt{font-size:12px;color:var(--dim)}
 .fnDatos dd{margin:2px 0 0;font-size:14px;overflow-wrap:anywhere}
 .fnDatos button{padding:0;border:0;background:transparent;color:var(--info);font-size:13px;min-height:24px;height:auto;text-align:left;overflow-wrap:anywhere;white-space:normal}
@@ -1110,7 +1100,7 @@ footer{color:var(--dim2)}
 .fnAcc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .fnAcc button{height:40px}
 .fnEd{display:flex;flex-direction:column;gap:12px}
-.fnEd input[type=text],.fnEd textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;color:var(--fg);background:var(--sunk);border:1px solid var(--brd2);border-radius:10px;padding:10px 12px}
+.fnEd input[type=text],.fnEd textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;color:var(--fg);background:var(--sunk);border:1px solid var(--brd2);border-radius:0;padding:10px 12px}
 .fnEd textarea{resize:vertical;min-height:76px}
 .dlgBorrar .fnEd .gcampo label{display:block;padding:0;font-size:12px}
 .dlgBorrar .fnOc{align-items:center;padding:2px 0}
@@ -1121,7 +1111,7 @@ footer{color:var(--dim2)}
 .popNota{display:block;margin:4px 0;white-space:pre-line;max-width:240px}
 .titFicha{all:unset;cursor:pointer;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .titFicha::after{content:" ›";color:var(--dim)}
-.titFicha:focus-visible{outline:2px solid var(--info);border-radius:4px}
+.titFicha:focus-visible{outline:2px solid var(--info);border-radius:0}
 .gadmin b{color:var(--fg)}
 .gadmin button{margin-left:10px;height:30px;padding:0 12px;font-size:12.5px}
 #gestionGrid>.redContent{grid-column:1/-1;padding:0;overflow:visible}
@@ -1129,6 +1119,7 @@ footer{color:var(--dim2)}
 .dlgEnlace{width:min(760px,calc(100vw - 24px));max-width:none}
 #enVer{margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--fg);min-height:4.5em}
 #enVer b{font-size:17px}#enVer .si{color:var(--acc)}#enVer .no{color:#ff9d9d}
+#enSitio{margin:-4px 0 14px;font-size:14px}#enSitio button{height:36px;margin:8px 0 0;display:block}#enSitio[hidden],#enSitio button[hidden]{display:none}
 #enSvg{display:block;width:100%;height:240px}
 .enAnt{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:16px 0 14px}
 .dlgBorrar .enAnt label{display:block;padding:0;font-size:14px;color:var(--fg)}
@@ -1145,7 +1136,7 @@ footer{color:var(--dim2)}
   .nodosBusca{flex-wrap:wrap}.nodosBusca input,.nodosBusca select{flex:1 1 100%}
   .nSec{padding-left:4px;padding-right:4px}
   #gestionTabs button{padding:0 11px}
-  .dlgNodo{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:90dvh;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+  .dlgNodo{width:100vw;max-width:100vw;margin:auto 0 0;max-height:90dvh;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
   .fnDatos{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* ===== 1.49: móvil y privacidad ===== */
@@ -1157,7 +1148,7 @@ footer{color:var(--dim2)}
 .gpriv dd{margin:0;color:var(--dim);max-width:70ch;line-height:1.45}
 .gpriv code{color:var(--fg)}
 #g-chat-caduca{min-height:40px}
-#toque{position:fixed;z-index:1200;max-width:calc(100vw - 16px);padding:7px 11px;border-radius:8px;background:#0b1017;border:1px solid #2a3748;color:var(--fg);font-size:12.5px;line-height:1.35;pointer-events:none}
+#toque{position:fixed;z-index:1200;max-width:calc(100vw - 16px);padding:7px 11px;border-radius:0;background:#0c1013;border:0;color:var(--fg);font-size:12.5px;line-height:1.35;pointer-events:none}
 #toque[hidden]{display:none}
 /* iPhone amplía la página al tocar un campo con letra de menos de 16 px */
 @media (pointer:coarse){:is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea):not(#_#_){font-size:16px!important}}
@@ -1167,8 +1158,103 @@ footer{color:var(--dim2)}
   #tab-gestion .quick-rak-cmd{min-height:38px!important}
   /* Los créditos del mapa son obligatorios y la hoja los tapaba: arriba, bajo el menú */
   :is(#tab-equipos,#tab-chat)>#map .leaflet-bottom.leaflet-right,#eqMap .leaflet-bottom.leaflet-right{top:calc(54px + env(safe-area-inset-top));bottom:auto;left:0;right:64px}
-  :is(#tab-equipos,#tab-chat)>#map .leaflet-control-attribution,#eqMap .leaflet-control-attribution{float:left;font-size:10px;border-radius:0 6px 6px 0}
+  :is(#tab-equipos,#tab-chat)>#map .leaflet-control-attribution,#eqMap .leaflet-control-attribution{float:left;font-size:12px;border-radius:0 6px 6px 0}
 }
+
+/* ===== El lenguaje de la portada (1.52): colores planos, esquinas rectas, titulares grandes y nada de cajas dentro de cajas ===== */
+.ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.12em}.ico .ll{fill:currentColor;stroke:none}
+.mapLegend .lg .ico{font-size:12px}
+.statsTitle,.redHead .statsTitle{font-size:clamp(32px,3.2vw,48px);font-weight:720;letter-spacing:-.035em;line-height:1.02}
+.statsSub{font-size:15px!important;margin-top:10px;max-width:62ch}
+.statName,.cardtitle,.gtit .n{font-size:20px!important;font-weight:680;letter-spacing:-.02em;line-height:1.2}
+button:not(.msg *):not(.linklike):not(.leaflet-container *){font-weight:600}
+/* Secciones de cada página: palabras grandes, la abierta en tinta */
+.statsTabs{background:none;padding:0;gap:26px;margin:0 0 30px}
+.statsTabs button{height:auto;min-height:44px;line-height:1.2;padding:8px 0;font-size:21px!important;font-weight:660!important;letter-spacing:-.025em;color:#7d8983}
+.statsTabs button:hover:not(.on){background:none;color:var(--fg)}
+.statsTabs button.on{background:none;color:var(--fg)}
+/* Sin cajas: cada bloque se separa por el aire */
+.statcard,#tab-gestion .card,#tab-red .card{background:none!important;border:0!important;padding:0!important}
+.statcard:hover{border:0}
+input,select,textarea{background-color:var(--raise)!important;border-color:transparent!important}
+.leaflet-container input,input[type=range],input[type=checkbox]{background:none!important}
+button,.gboton,.gvinculo,.mapLegend,.leaflet-bar,.leaflet-bar a,.leaflet-control-layers,.leaflet-control .flujoBtn,.chatComposer,.gresp,details{border-color:transparent!important}
+button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{background:var(--hover)}
+#tab-gestion button:disabled{background:var(--raise)!important;border-color:transparent!important;color:#7d8983}
+.quick-rak-cmd.accion{border-color:transparent!important}
+.gchip,.alerta,.gaviso{border:0}.gchip.off{padding:0}
+.nIco .ico{font-size:21px}
+@media (min-width:861px){
+  /* Una barra entera arriba y las columnas pegadas a los bordes: el mapa es lo único que queda en medio */
+  header{top:0!important;left:0!important;transform:none!important;width:100%!important;max-width:none!important;height:56px;padding:0 20px!important;background:var(--bg)!important}
+  header h1{font-size:19px!important;font-weight:720;letter-spacing:-.025em;margin-right:auto}
+  header nav.tabs{gap:4px!important}
+  nav.tabs button{height:56px!important;line-height:56px!important;padding:0 16px!important;font-size:15px!important}
+  nav.tabs button.on{background:var(--cielo)!important;color:#11161a!important}
+  #tab-equipos .devWrap{top:56px!important;left:0!important;bottom:0!important}
+  #tab-equipos .equiposWrap .grid{top:72px!important}
+  #tab-chat .chatcard{top:56px!important;right:0!important;bottom:0!important}
+  #tab-chat>#map .leaflet-top.leaflet-left{top:60px}
+  .tabview:not(#tab-equipos):not(#tab-chat).on{padding-top:64px} #tab-stats.on{padding-top:92px!important}
+  .statsKpis{gap:0!important;background:var(--raise)}
+  .statsKpis .kpi{border:0;padding:24px 26px}
+  .kpi .kpiV{font-size:44px!important;font-weight:720;letter-spacing:-.04em;line-height:1.05}
+  .statsGrid{gap:64px 5vw!important}
+}
+@media (max-width:860px){
+  header{top:0!important;left:0!important;transform:none!important;width:100%!important;max-width:none!important;padding:env(safe-area-inset-top) 0 0!important;background:var(--bg)!important}
+  header nav.tabs{margin:0!important;width:100%!important;padding:0!important;background:none!important}
+  header nav.tabs button{flex:1 0 auto!important;height:48px!important;line-height:48px!important}
+  nav.tabs button.on{background:var(--cielo)!important;color:#11161a!important}
+  .statsTabs{gap:20px;margin-bottom:22px}.statsTabs button{font-size:18px!important}
+  #gestionTabs{gap:4px 15px}#gestionTabs button{padding:8px 0;font-size:16px!important}
+  .statsKpis{gap:0!important}.statsKpis .kpi{border:0}.kpi .kpiV{font-size:32px!important;font-weight:720;letter-spacing:-.035em}
+  .statsGrid{gap:44px!important}
+}
+.gfilak,.gresp .l,.fnCab,.fnDatos,pre.loglet,.devMain button{border-color:transparent!important}
+.gfilak,.gresp .l{padding:9px 0}
+#tab-chat .chatcard.chat-full{left:0!important}
+.statsKpis{margin-bottom:44px!important}.statsKpis:has(+.statsAlertas:not(:empty)){margin-bottom:16px!important}.statsAlertas{margin-bottom:44px}
+/* Chat: el globo de la portada, y los datos del mensaje escritos sin cajitas */
+.msg.in{background:var(--raise);border-bottom-left-radius:4px!important}.msg.out{background:#1f7a4d;border-bottom-right-radius:4px!important}
+.msg .meta .dato{background:none!important;padding:0!important}
+#tab-chat #chatContacts{border:0!important}
+.ccItem .ccNo,.ccItem em{border-radius:999px}
+/* Nodos: filas sin rayas; al pasar por encima se marcan */
+#nodosLista .nodo{border:0!important;font-size:14px}#nodosLista .nodo:hover{background:var(--raise)}
+.nNom b{font-size:15px}.nNom small{font-size:13px}.nSec{font-size:13px}
+.nCab{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 100px 116px 96px;gap:12px;align-items:center;padding:22px 12px 4px;font-size:13px;color:var(--dim)}
+.nCab button{height:32px;padding:0;border:0;background:none!important;color:inherit;font-size:13px;text-align:left}.nCab button[data-orden=dist]{text-align:right}
+.nCab button:hover{color:var(--fg)}.nCab button[aria-pressed=true]{color:var(--fg)}.nCab button[aria-pressed=true]::after{content:"↓";margin-left:5px;color:var(--ok)}
+@media (min-width:761px){#nlSort{display:none}}
+@media (max-width:760px){.nCab{display:block;padding:20px 4px 4px;font-weight:600}.nCab>*{display:none}.nCab::before{content:"Lo que oyen"}}
+/* Un solo punto de estado: el de la pestaña. En el chat ya lo dice el cuadro de escribir */
+.devPanelHead .statusdot,#tab-chat .chatHead .statusdot{display:none}
+#statusBar .k{white-space:nowrap}.mapLegend{background:var(--bg);box-shadow:none}
+.sinWio:not(:empty){margin-top:26px;font-size:14px;line-height:1.5}.sinWio p{margin:0 0 12px;color:var(--dim);max-width:42ch}.sinWio button{margin:0 8px 8px 0}
+@media (max-width:860px){.statsActions :is(button,select),#tab-gestion :is(button,.gboton):not(#gestionTabs button),#tab-gestion :is(input,select):not([type=checkbox],[type=radio],[type=range]){min-height:44px!important}}
+.statsNote,.okbox,.warnbox{background:var(--raise);border:0;padding:16px 20px;font-size:14px;color:var(--fg)}
+.wiki{max-width:72ch;font-size:15px;line-height:1.55}.wiki p{margin:0 0 14px}.wiki h2{margin:34px 0 12px;font-size:18px;font-weight:680;letter-spacing:-.02em}
+.wiki dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:0}.wiki dt{font-weight:650}.wiki dd{margin:0;color:var(--dim)}
+@media (max-width:560px){.wiki dl{grid-template-columns:1fr;gap:2px}.wiki dd+dt{margin-top:10px}}
+#disp-form{margin-top:26px}
+@media (max-width:760px){.enAnt input{height:44px}}
+/* Plegables del Panel: todos iguales */
+#tab-equipos .rakBox summary,#tab-equipos .mapGroup[data-g="estacion"]>summary{font-size:14px;font-weight:600;color:var(--fg)}
+#tab-equipos .mapGroup[data-g="estacion"]>summary{padding-left:0;gap:6px}#tab-equipos .mapGroup[data-g="estacion"]>summary::before{margin:0 4px 0 2px;opacity:1;border-color:var(--dim)}
+/* Ventanas: un escalón más claras que la página */
+.dlgBorrar button:not(.p):not(.peligro):not(.fnQuitar):not(.fnCab button):not(.fnDatos button){background:var(--hover)}
+.dlgBorrar input[type=text],.dlgBorrar textarea{background:var(--bg)!important;border:0!important}
+.dlgBt button{min-height:44px;padding:0 18px}
+/* Nombres en el mapa */
+.pin{overflow:visible}.pinN{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:1px;max-width:150px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12px/17px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#11161a;color:#f0f3f1;visibility:hidden;pointer-events:none}.pinN.on{visibility:visible}
+.pin.mini>div{transform:scale(.4)}.pin.mini svg{display:none}
+/* Letra: lo que se lee, a 14; los datos que acompañan, a 13 */
+.gsub,.statHint{font-size:14px!important;line-height:1.5}
+#tab-gestion :is(button,.gboton):not(#gestionTabs button),.statsActions :is(button,select){font-size:14px!important}
+#tab-gestion label,.gchip,#g-t-leer,#g-t-accion,#g-t-resp,.kpiK,.kpiS{font-size:13px!important}
+#statusBar .k,#statusBar b,.ccItem b,.ccSec{font-size:13px!important}.msg b,.ccItem i,.ccItem em{font-size:13px}
+#enSvg{background:var(--cielo);height:260px}
 </style>
 </head>
 <body>
@@ -1195,19 +1281,19 @@ footer{color:var(--dim2)}
 <div class="wrap" role="main" id="contenido" tabindex="-1">
   <section class="tabview on" id="tab-equipos">
     <div id="eqMap" aria-label="Mapa de tus equipos y vecinos"></div>
-    <div class="eqLeyenda" aria-hidden="true"><span><i style="background:#3fd67a"></i>directo</span><span><i style="background:#a78bfa"></i>1–2 saltos</span><span><i style="background:#f0b429"></i>3+</span><span><i style="background:#5c6b7d"></i>sin ruta</span></div>
+    <div class="eqLeyenda" aria-hidden="true"><span><i style="background:#3fd67a"></i>directo</span><span><i style="background:#cbd8d1"></i>1–2 saltos</span><span><i style="background:#f0b429"></i>3+</span><span><i style="background:#5c6b7d"></i>sin ruta</span></div>
     <div id="cfgAviso" hidden style="border:1px solid #e0b04a;border-radius:8px;padding:6px 10px;margin-bottom:10px;font-size:12px;color:#e0b04a">Estás usando la configuración de ejemplo: edita config.js (ver config.example.js)</div>
   <div class="equiposWrap">
   <div class="grid">
 
     <!-- Estado del enlace: antes solo se veia entrando en cada tarjeta -->
     <div class="card rescard" id="statusBar" style="grid-column:1/-1;padding:12px 18px;display:flex;gap:28px;flex-wrap:wrap;align-items:center">
-      <div><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">Puente</div><b id="status-relay">—</b></div>
-      <div><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO1</div><b id="status-w1">—</b></div>
-      <div class="fila-w2"><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO2</div><b id="status-w2">—</b></div>
-      <div class="fila-w3"><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO3</div><b id="status-w3">—</b></div>
-      <div class="fila-w4"><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">WIO4</div><b id="status-w4">—</b></div>
-      <div><div class="k" style="font-size:11px;color:var(--dim2);text-transform:uppercase">RAK</div><b id="status-rak">—</b></div>
+      <div><div class="k" style="font-size:11px;color:var(--dim2)">Puente</div><b id="status-relay">—</b></div>
+      <div><div class="k" style="font-size:11px;color:var(--dim2)">WIO1</div><b id="status-w1">—</b></div>
+      <div class="fila-w2"><div class="k" style="font-size:11px;color:var(--dim2)">WIO2</div><b id="status-w2">—</b></div>
+      <div class="fila-w3"><div class="k" style="font-size:11px;color:var(--dim2)">WIO3</div><b id="status-w3">—</b></div>
+      <div class="fila-w4"><div class="k" style="font-size:11px;color:var(--dim2)">WIO4</div><b id="status-w4">—</b></div>
+      <div><div class="k cfg-rep" style="font-size:11px;color:var(--dim2)">Repetidor</div><b id="status-rak">—</b></div>
     </div>
 
   </div>
@@ -1215,27 +1301,22 @@ footer{color:var(--dim2)}
     <div class="devWrap">
       <div class="devSidebar">
         <button class="devTab on" data-dev="rak">
-          <span class="devTabIcon">📡</span>
           <span class="devTabInfo"><span class="devTabName cfg-rep">Repetidor</span><span class="devTabSub" id="devtabsub-rak">Repetidor · vía LoRa</span></span>
           <span class="statusdot" id="devtabdot-rak"></span>
         </button>
         <button class="devTab" data-dev="w1">
-          <span class="devTabIcon">📶</span>
           <span class="devTabInfo"><span class="devTabName">WIO1</span><span class="devTabSub" id="devtabsub-w1">Nodo MeshCore · Bluetooth</span></span>
           <span class="statusdot" id="devtabdot-w1"></span>
         </button>
         <button class="devTab" data-dev="w2">
-          <span class="devTabIcon">📶</span>
           <span class="devTabInfo"><span class="devTabName">WIO2</span><span class="devTabSub" id="devtabsub-w2">Nodo MeshCore · Bluetooth</span></span>
           <span class="statusdot" id="devtabdot-w2"></span>
         </button>
         <button class="devTab" data-dev="w3">
-          <span class="devTabIcon">📶</span>
           <span class="devTabInfo"><span class="devTabName">WIO3</span><span class="devTabSub" id="devtabsub-w3">Nodo MeshCore · Bluetooth</span></span>
           <span class="statusdot" id="devtabdot-w3"></span>
         </button>
         <button class="devTab" data-dev="w4">
-          <span class="devTabIcon">📶</span>
           <span class="devTabInfo"><span class="devTabName">WIO4</span><span class="devTabSub" id="devtabsub-w4">Nodo MeshCore · Bluetooth</span></span>
           <span class="statusdot" id="devtabdot-w4"></span>
         </button>
@@ -1502,7 +1583,6 @@ footer{color:var(--dim2)}
   <div class="grid">
     <div class="card mapcard">
       <div class="cardhead">
-        <div class="icon">🗺️</div>
         <div>
           <div class="cardtitle">Mapa de la red</div>
           <div class="cardsub cfg-lugar"></div>
@@ -1550,7 +1630,7 @@ footer{color:var(--dim2)}
               <div class="groupSep">Con esos datos</div>
               <button id="btn-neighbors-list" title="Todos los nodos, con su ficha">Ver la lista de nodos</button>
               <button id="btn-mesh-graph" title="Pregunta a cada repetidor a quién oye directamente">Grafo de malla</button>
-              <button id="btn-export-contacts" title="Descarga un CSV con nombres y posiciones: no lo publiques sin permiso">⬇️ Exportar a CSV</button>
+              <button id="btn-export-contacts" title="Descarga un CSV con nombres y posiciones: no lo publiques sin permiso">Exportar a CSV</button>
             </div>
           </details>
 
@@ -1603,13 +1683,11 @@ footer{color:var(--dim2)}
         </div>
         <div class="alcanceGrid" id="alcanceGrid"></div>
         <div class="statsNote">
-          <b>¿Por qué casi no sale el resto de España?</b> Galicia usa el preset «Portugal 868»
-          (869,618 MHz · 62,5 kHz · <b>SF7</b> · CR6), el mismo que Portugal, según la
-          <a href="https://mesh.gal/guias/meshcore/" target="_blank" rel="noopener">guía de mesh.gal</a>:
-          «calquera diferenza separa o dispositivo desta rede». El preset internacional EU/UK Narrow usa la misma
-          frecuencia pero <b>SF8</b> · CR8 (es el de Italia, por ejemplo); con distinto SF las radios no se
-          descodifican entre sí. Si una comunidad usa otro preset, o no hay una cadena de repetidores que llegue
-          hasta aquí, sus nodos no aparecen. Las regiones son aproximadas: en la raya puede fallar algún nodo.
+          <b>¿Por qué faltan zonas?</b> Solo se oyen las radios puestas igual que la tuya. Hay dos ajustes habituales
+          en 869,618 MHz, «Portugal 868» (SF7) y «EU/UK Narrow» (SF8), y entre sí no se entienden:
+          lo explica la <a href="https://mesh.gal/guias/meshcore/" target="_blank" rel="noopener">guía de mesh.gal</a>.
+          Tampoco salen los nodos a los que no llega una cadena de repetidores. Las zonas son aproximadas: cerca de
+          un límite puede fallar algún nodo.
         </div>
       </div>
       <!-- Compatibilidad: scanNeighbors() sigue escribiendo aqui el informe detallado
@@ -1655,24 +1733,21 @@ footer{color:var(--dim2)}
 
     <div class="statsGrid">
       <div class="card statcard" data-g="resumen senal">
-        <div class="statHead"><span class="statIcon">📶</span>
-          <div><div class="statName">Calidad de señal (SNR)</div>
+        <div class="statHead"><div><div class="statName">Calidad de señal (SNR)</div>
           <div class="statHint">Cuánto destaca la señal sobre el ruido. Por debajo de 0 dB LoRa aún decodifica, pero justo.</div></div>
         </div>
         <svg id="snrChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="senal">
-        <div class="statHead"><span class="statIcon">📡</span>
-          <div><div class="statName">Potencia recibida (RSSI)</div>
+        <div class="statHead"><div><div class="statName">Potencia recibida (RSSI)</div>
           <div class="statHint">Fuerza con la que llega. Dos grupos separados = vecinos cercanos vs. red lejana repetida.</div></div>
         </div>
         <svg id="rssiChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="senal" data-ancho="2">
-        <div class="statHead"><span class="statIcon">🌗</span>
-          <div><div class="statName">Cómo cambia la señal durante el día</div>
+        <div class="statHead"><div><div class="statName">Cómo cambia la señal durante el día</div>
           <div class="statHint">Mediana del SNR en cada hora del día (línea) y el 50 % central de los paquetes (banda).</div></div>
         </div>
         <svg id="snrHoraChart" class="statSvg"></svg>
@@ -1680,8 +1755,7 @@ footer{color:var(--dim2)}
       </div>
 
       <div class="card statcard" data-g="resumen">
-        <div class="statHead"><span class="statIcon">🗓️</span>
-          <div><div class="statName">Cuándo hay más tráfico</div>
+        <div class="statHead"><div><div class="statName">Cuándo hay más tráfico</div>
           <div class="statHint">Paquetes oídos por hora y día (últimos 7 días). Más verde = más tráfico.</div></div>
         </div>
         <svg id="mapaCalorChart" class="statSvg"></svg>
@@ -1689,25 +1763,22 @@ footer{color:var(--dim2)}
       </div>
 
       <div class="card statcard" data-g="trafico">
-        <div class="statHead"><span class="statIcon">⏱️</span>
-          <div><div class="statName">Actividad por hora</div>
+        <div class="statHead"><div><div class="statName">Actividad por hora</div>
           <div class="statHint">Paquetes oídos en cada hora. Sirve para ver las horas punta de la malla.</div></div>
         </div>
         <svg id="actChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="trafico">
-        <div class="statHead"><span class="statIcon">🔗</span>
-          <div><div class="statName">Vecinos por saltos</div>
-          <div class="statHint">De los contactos escaneados en el Mapa, cuántos saltos hay hasta cada uno.</div></div>
+        <div class="statHead"><div><div class="statName">Vecinos por saltos</div>
+          <div class="statHint">De los nodos que guardan tus WIO, cuántos saltos hay hasta cada uno.</div></div>
         </div>
         <div class="statExtra" id="hopsExtra"></div>
         <svg id="hopsChart" class="statSvg"></svg>
       </div>
 
-      <div class="card statcard" data-g="trafico">
-        <div class="statHead"><span class="statIcon">🔀</span>
-          <div><div class="statName">Cómo se mueve el tráfico</div>
+      <div class="card statcard" data-g="trafico" data-ancho="2">
+        <div class="statHead"><div><div class="statName">Cómo se mueve el tráfico</div>
           <div class="statHint">Paquetes recibidos por el repetidor cada hora: a todos (inundación) o con ruta fija (directo), y cuántos llegan repetidos.</div></div>
         </div>
         <div class="statExtra" id="traficoExtra"></div>
@@ -1716,8 +1787,7 @@ footer{color:var(--dim2)}
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="3">
-        <div class="statHead"><span class="statIcon">📻</span>
-          <div><div class="statName">Cuánto aire ocupa la radio</div>
+        <div class="statHead"><div><div class="statName">Cuánto aire ocupa la radio</div>
           <div class="statHint">Tiempo que el canal está ocupado: por lo que oye el repetidor y por lo que emite. Últimas 24 h.</div></div>
         </div>
         <div class="statExtra" id="aireExtra"></div>
@@ -1726,8 +1796,7 @@ footer{color:var(--dim2)}
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="2" style="grid-column:1/-1">
-        <div class="statHead"><span class="statIcon">🔇</span>
-          <div><div class="statName">Ruido de fondo del repetidor</div>
+        <div class="statHead"><div><div class="statName">Ruido de fondo del repetidor</div>
           <div class="statHint">Lo que oye el repetidor cuando nadie habla (últimos 7 días). Un pico sostenido suele ser una interferencia.</div></div>
         </div>
         <div class="statExtra" id="ruidoExtra"></div>
@@ -1736,8 +1805,7 @@ footer{color:var(--dim2)}
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="1" style="grid-column:1/-1">
-        <div class="statHead"><span class="statIcon">🔋</span>
-          <div><div class="statName">El repetidor en el tiempo</div>
+        <div class="statHead"><div><div class="statName">El repetidor en el tiempo</div>
           <div class="statHint">Medido por radio desde la Raspberry cada 15 min. Toca la gráfica (o pasa el ratón) para ver cada medida; las zonas rayadas son ratos sin ningún WIO conectado.</div></div>
         </div>
         <svg id="repHistChart" class="statSvg"></svg>
@@ -1746,9 +1814,8 @@ footer{color:var(--dim2)}
     </div>
 
     <div class="statsNote" data-g="senal trafico">
-      Los datos de SNR y RSSI vienen del propio nodo (aviso <code>0x88 LOG_RX_DATA</code>), que informa de cada
-      paquete que capta por radio aunque no sea para ti. Se guardan en la Raspberry (hasta 30 000 paquetes, más o menos una semana), así que
-      no se pierden al recargar esta página ni al reiniciar el gateway. Los saltos salen de "Leer vecinos por radio" en el Mapa.
+      Tu WIO avisa de cada paquete que capta por radio, aunque no sea para ti. La Raspberry guarda los últimos 30 000,
+      más o menos una semana.
     </div>
   </section>
 
@@ -1793,7 +1860,7 @@ footer{color:var(--dim2)}
             <input type="text" id="rak-remote-cmd" placeholder="ej: get freq" disabled autocomplete="off" spellcheck="false"></div>
           <button id="btn-rak-remote-send" disabled>Enviar</button>
         </div>
-        <div class="glabel" id="g-t-leer">LEER</div>
+        <div class="glabel" id="g-t-leer">Leer</div>
         <div class="gchips" role="group" aria-labelledby="g-t-leer" id="rak-remote-quick">
           <button class="quick-rak-cmd" data-cmd="ver" disabled>Firmware</button>
           <button class="quick-rak-cmd" data-cmd="clock" disabled>Reloj</button>
@@ -1804,11 +1871,11 @@ footer{color:var(--dim2)}
           <button class="quick-rak-cmd" data-cmd="get tx" disabled>TX</button>
           <button class="quick-rak-cmd" data-cmd="neighbors" disabled>Vecinos</button>
         </div>
-        <div class="glabel" id="g-t-accion">ACCIÓN</div>
+        <div class="glabel" id="g-t-accion">Acción</div>
         <div class="gchips" role="group" aria-labelledby="g-t-accion">
           <button class="quick-rak-cmd accion" data-cmd="advert" disabled title="El repetidor se anuncia a la malla: lo oyen todos los vecinos">Anunciarse</button>
         </div>
-        <div class="glabel" id="g-t-resp">RESPUESTAS</div>
+        <div class="glabel" id="g-t-resp">Respuestas</div>
         <div class="gresp" id="g-resp" role="log" aria-live="polite" aria-labelledby="g-t-resp"><div class="l vacio"><span class="r">Aquí saldrán las respuestas del repetidor, con su hora.</span></div></div>
         <p class="gfoot">El firmware no se puede actualizar en remoto: el bootloader exige USB y doble reset. Aquí solo se leen y ajustan parámetros.</p>
       </div>
@@ -1829,7 +1896,7 @@ footer{color:var(--dim2)}
           <div class="t">Añadir dispositivo</div>
           <div class="gform">
             <label>Hueco<select id="disp-hueco" aria-label="Hueco libre"></select></label>
-            <label>Nombre Bluetooth<input type="text" id="disp-nombre" maxlength="40" autocomplete="off" placeholder="MeshCore-Amigo"></label>
+            <label>Nombre Bluetooth<input type="text" id="disp-nombre" maxlength="40" autocomplete="off" placeholder="MeshCore-Amigo" aria-describedby="disp-estado"></label>
             <label>Dirección (opcional)<input type="text" id="disp-dir" maxlength="17" autocomplete="off" placeholder="AA:BB:CC:DD:EE:FF"></label>
           </div>
           <div class="gacc"><button class="p" id="disp-anadir">Añadir dispositivo</button></div>
@@ -2033,40 +2100,30 @@ footer{color:var(--dim2)}
 
     <div class="card rescard" id="red-wiki" style="grid-column:1/-1">
       <div class="cardhead">
-        <div class="icon">📖</div>
         <div><div class="cardtitle">Cómo funciona MeshCore</div><div class="cardsub">qué es, cómo viaja un mensaje y qué significan los números</div></div>
       </div>
-      <div class="okbox">
-        <b>En pocas palabras</b><br>
-        MeshCore es una red de radio LoRa: los equipos se comunican entre sí sin internet ni operador.
-        Este panel es la ventana desde la que ves y usas esa red.<br><br>
-        <b>Las piezas</b><br>
-        · <b>WIO (companion)</b> — tu equipo para escribir y leer mensajes. Se conecta por Bluetooth a un puente (la Raspberry o un PC), que lo muestra aquí. No reenvía los mensajes de otros.<br>
-        · <b>RAK (repetidor)</b> — un equipo fijo que reenvía los paquetes para que lleguen más lejos. Es el que da alcance a la red.<br>
-        · <b>Room server</b> — una sala de chat en un equipo fijo.<br>
-        · <b>Sensor / observer</b> — envían datos o solo escuchan; no retransmiten.
-      </div>
-      <div class="lead">
-        <b>Cómo viaja un mensaje</b>: lo escribes en el panel, el WIO lo emite por radio y, si el destino está cerca,
-        llega directo. Si no, uno o varios repetidores lo reenvían. Cada reenvío es un <b>salto</b>: menos saltos
-        significa un enlace más fiable (el mapa lo muestra con colores).<br>
-        <b>Canal o privado</b>: un canal (como "Public") lo leen todos los que están en él; un privado va solo a un contacto.<br>
-        <b>Contactos</b>: cuando un equipo se anuncia, los demás lo guardan como contacto. Por eso aparece en el mapa y en "Vecinos".
-      </div>
-      <div class="okbox">
-        <b>Para entender los números</b><br>
-        · <b>SNR</b> — cuánto destaca la señal sobre el ruido. Más alto, mejor; por debajo de 0 dB aún se puede decodificar, pero justo.<br>
-        · <b>RSSI</b> — la fuerza con la que llega la señal (en dBm; cuanto más cerca de 0, más fuerte).<br>
-        · <b>Duty cycle</b> — el tiempo que un equipo puede emitir por hora. En la banda de MeshCore (869,4–869,65 MHz) el límite legal es el 10 %; el panel lo vigila.<br>
-        · <b>Ruido de fondo</b> — lo que oye el repetidor cuando nadie habla. Un pico sostenido suele ser interferencia.
-      </div>
-      <div class="warnbox">
-        <b>Cambiar un repetidor</b>: para leer o cambiar algo de un RAK hace falta su contraseña de admin. Se envía
-        a través de un WIO conectado, por radio, con comandos como <code>get freq</code>. No hace falta Bluetooth directo con el repetidor.
-      </div>
-      <div class="lead">
-        Comparativa completa con Meshtastic (la otra red LoRa comunitaria, no interoperable con MeshCore):
-        <a href="https://mesh.gal/tecnoloxias/" target="_blank" rel="noopener">mesh.gal/tecnoloxias</a>.
+      <div class="wiki">
+        <p>MeshCore es una red de radio: los equipos se escriben entre sí sin internet ni operador. Este panel es la ventana desde la que ves y usas la tuya.</p>
+        <h2>Las piezas</h2>
+        <dl>
+          <dt>WIO</dt><dd>Tu equipo para leer y escribir. Habla por Bluetooth con un puente (la Raspberry o un PC), que lo trae aquí. No reenvía los mensajes de otros.</dd>
+          <dt>Repetidor</dt><dd>Un equipo fijo que reenvía lo que oye para que llegue más lejos. Es el que da alcance a la red.</dd>
+          <dt>Sala</dt><dd>Un chat que vive en un equipo fijo y guarda los mensajes.</dd>
+          <dt>Sensor</dt><dd>Envía medidas o solo escucha. No reenvía.</dd>
+        </dl>
+        <h2>Cómo viaja un mensaje</h2>
+        <p>Tu WIO lo emite por radio. Si el destino está cerca, llega directo; si no, lo reenvían uno o varios repetidores. Cada reenvío es un salto, y con menos saltos el enlace es más fiable: el mapa lo enseña con colores.</p>
+        <p>Un canal, como Public, lo lee todo el que lo tiene. Un privado va a una sola persona. Cuando un equipo se anuncia, los demás lo apuntan en su agenda, y por eso sale en el mapa y en Nodos.</p>
+        <h2>Los números</h2>
+        <dl>
+          <dt>SNR</dt><dd>Cuánto destaca la señal sobre el ruido. Más alto, mejor. Por debajo de 0 dB aún se entiende, pero justo.</dd>
+          <dt>RSSI</dt><dd>La fuerza con la que llega, en dBm. Cuanto más cerca de 0, más fuerte.</dd>
+          <dt>Duty cycle</dt><dd>La parte del tiempo que un equipo está emitiendo. En esta banda (869,4–869,65 MHz) la ley permite el 10 %, y el panel lo vigila.</dd>
+          <dt>Ruido de fondo</dt><dd>Lo que oye el repetidor cuando nadie habla. Un pico que no se va suele ser una interferencia.</dd>
+        </dl>
+        <h2>Cambiar un repetidor</h2>
+        <p>Hace falta su contraseña de administrador. Las órdenes, como <code>get freq</code>, van por radio a través de un WIO conectado: no hay que acercarse a él.</p>
+        <p>La otra red de este tipo es Meshtastic, y las dos no se entienden entre sí. <a href="https://mesh.gal/tecnoloxias/" target="_blank" rel="noopener">Comparativa en mesh.gal</a></p>
       </div>
     </div>
 
@@ -2075,7 +2132,6 @@ footer{color:var(--dim2)}
     <!-- 5 · NORMAS -->
     <div class="card rescard" id="red-normas" style="grid-column:1/-1">
       <div class="cardhead">
-        <div class="icon">🤝</div>
         <div><div class="cardtitle">Comunidad y normas</div><div class="cardsub">resumen de las normas habituales de la comunidad</div></div>
       </div>
       <div class="okbox">
@@ -2099,7 +2155,6 @@ footer{color:var(--dim2)}
     <!-- 6 · HERRAMIENTAS -->
     <div class="card rescard" id="red-herramientas" style="grid-column:1/-1">
       <div class="cardhead">
-        <div class="icon">🛠️</div>
         <div><div class="cardtitle">Herramientas de la comunidad</div><div class="cardsub">enlaces externos</div></div>
       </div>
       <ul>

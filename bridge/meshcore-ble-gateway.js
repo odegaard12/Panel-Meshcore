@@ -687,10 +687,10 @@
     const clave='mc-wio-prev-'+idx;
     let armado=null;
     const pintarErp=()=>{
-      const tx=+$i('tx').value, f=+$i('freq').value, erp=window.wioErp(tx,$i('dbi').value,$i('perd').value), lim=window.limiteErp(f), m=Math.round((lim-erp)*10)/10;
+      const tx=+$i('tx').value, f=+$i('freq').value, erp=window.wioErp(tx,$i('dbi').value,$i('perd').value), lim=window.limiteErp(f), m=Math.round((lim-erp)*10)/10, es=v=>String(v).replace('.',',');
       const el=$i('erp'); el.hidden=!tx;
       el.className='d '+(erp>lim?'erp-mal':'erp-ok');
-      el.textContent='Potencia radiada: '+erp+' dBm ERP. Límite en '+f+' MHz: '+lim+' dBm ERP. '+(erp>lim?'Te pasas '+(-m)+' dB: baja la potencia o usa otra antena.':'Dentro, con '+m+' dB de margen.');
+      el.textContent='Potencia radiada: '+es(erp)+' dBm ERP. Límite en '+es(f)+' MHz: '+lim+' dBm ERP. '+(erp>lim?'Te pasas '+es(-m)+' dB: baja la potencia o usa otra antena.':'Dentro, con '+es(m)+' dB de margen.');
       return erp<=lim;
     };
     async function pintarModelo(){

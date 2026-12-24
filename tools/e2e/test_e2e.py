@@ -272,7 +272,7 @@ with sync_playwright() as p:
     ok(pg.get_attribute('#p', 'type') == 'password', 'acceso: «Ocultar» la vuelve a esconder')
     pg.click('#b')
     pg.wait_for_timeout(500)
-    ok(pg.evaluate("document.getElementById('m').classList.contains('on') && document.querySelector('.card').classList.contains('sacude')"),
+    ok(pg.evaluate("document.getElementById('m').classList.contains('on') && document.getElementById('f').classList.contains('sacude') && document.getElementById('hoja').classList.contains('no')"),
        'acceso: un fallo se muestra y el formulario se sacude')
     ok(pg.input_value('#p') == '', 'acceso: la contraseña se vacía al fallar')
     ok(not errs, 'acceso sin errores %s' % errs[:2])

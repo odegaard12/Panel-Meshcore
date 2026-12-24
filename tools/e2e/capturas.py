@@ -32,7 +32,7 @@ PANTALLAS = [
     ('gestion', "showTab('gestion'); gestionIr('equipos')", 900, None),
 ]
 TROZOS = [
-    ('enlace', "showTab('equipos'); abrirEnlace(nodosUnidos(WIOS).find(n=>n.name==='RPT-COLLADO'))", 1200, '#dlgEnlace'),
+    ('enlace', "showTab('equipos'); abrirEnlace(nodosUnidos(WIOS).find(n=>n.name==='RPT-LLANO'))", 1200, '#dlgEnlace'),
     ('ficha', "showTab('nodos'); document.querySelector('#dlgEnlace').close(); abrirFicha(nodosUnidos(WIOS).find(n=>n.name==='Ana').pubkey)", 900, '#dlgNodo'),
 ]
 

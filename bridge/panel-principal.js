@@ -20,10 +20,10 @@ const WIOS=[1,2,3,4];
 for(const i of [3,4]) if(!CFG.wios[i]) CFG.wios[i]={nombre:'MeshCore-WIO'+i, sitio:'Casa '+i, lat:CFG.repetidor.lat+0.004*(i-2), lon:CFG.repetidor.lon+0.004};
 const DEVS={};   // dispositivos que la Raspberry tiene guardados (por hueco)
 const activo=i=>i<=2||!!DEVS[i];
-const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f0b429',4:'#c78bff'};
+const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.51.0';
+const PANEL_VERSION='1.52.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -208,19 +208,32 @@ map.attributionControl.setPrefix(false);
 FONDOS[fondoGuardado].addTo(map);
 L.control.layers(FONDOS,null,{position:'topright'}).addTo(map);
 map.on('baselayerchange',e=>{ try{ localStorage.setItem('meshcore-map-fondo',e.name); }catch(err){} });
+// Iconos propios: iguales en todos los aparatos y del color del texto que los rodea.
+const ICONOS={
+  repetidor:'<path d="M8 7.2V14M5.4 14h5.2M5.6 9.4a3.4 3.4 0 0 1 0-4.8M10.4 4.6a3.4 3.4 0 0 1 0 4.8M3.5 11.5a6.4 6.4 0 0 1 0-9M12.5 2.5a6.4 6.4 0 0 1 0 9"/><circle cx="8" cy="7" r="1.3" class="ll"/>',
+  wio:'<path d="M4.5 4.5h7v10h-7zM10 4.5v-3M6.6 7h2.8M6.6 11.8h2.8"/>',
+  persona:'<circle cx="8" cy="5" r="2.7"/><path d="M2.8 14c.5-3 2.5-4.4 5.2-4.4s4.7 1.4 5.2 4.4"/>',
+  sala:'<path d="M2 3h12v8H7.5L4.5 13.8V11H2z"/>',
+  sensor:'<path d="M6.4 9.2V3.4a1.6 1.6 0 0 1 3.2 0v5.8a3 3 0 1 1-3.2 0z"/><circle cx="8" cy="11.6" r="1" class="ll"/>',
+  torre:'<path d="M8 2 4 14M8 2l4 12M5.6 9.5h4.8M6.8 6h2.4"/>',
+  nodo:'<circle cx="8" cy="8" r="4"/>',
+};
+const icono=n=>'<svg class="ico" viewBox="0 0 16 16" aria-hidden="true">'+(ICONOS[n]||ICONOS.nodo)+'</svg>';
+const TIPOS_NODO={0:['nodo','Nodo'],1:['persona','Persona'],2:['repetidor','Repetidor'],3:['sala','Sala'],4:['sensor','Sensor']};
+const tipoNodo=t=>TIPOS_NODO[t]||TIPOS_NODO[0];
 // Leyenda: que es cada simbolo y que significa el color del borde.
 const leyenda=L.control({position:'bottomleft'});
 leyenda.onAdd=()=>{
   const d=L.DomUtil.create('div','mapLegend');
   d.innerHTML='<details'+(window.innerWidth<700?'':' open')+'><summary>Leyenda</summary>'+
-    '<div><span class="lg" style="border-color:#3fd67a;background:#0d3a24">📡</span>Tu repetidor</div>'+
-    '<div><span class="lg" style="border-color:#4a5666">📶</span>Tus WIO</div>'+
-    '<div><span class="lg" style="border-color:#5eb3f5;background:#0d1a26">🗼</span>Infraestructura ajena</div>'+
+    '<div><span class="lg" style="border-color:#3fd67a;background:#17452f">'+icono('repetidor')+'</span>Tu repetidor</div>'+
+    '<div><span class="lg" style="border-color:#7d8983">'+icono('wio')+'</span>Tus WIO</div>'+
+    '<div><span class="lg" style="border-color:#5aaef0">'+icono('torre')+'</span>Infraestructura ajena</div>'+
     '<div class="lgSep">Vecinos (color = saltos)</div>'+
     '<div><span class="lgDot" style="background:#3fd67a"></span>directo</div>'+
-    '<div><span class="lgDot" style="background:#a78bfa"></span>1–2 saltos</div>'+
-    '<div><span class="lgDot" style="background:#f0b429"></span>3 o más</div>'+
-    '<div><span class="lgDot" style="background:#5c6b7d"></span>sin ruta fija (flood)</div></details>';
+    '<div><span class="lgDot" style="background:#cbd8d1"></span>1–2 saltos</div>'+
+    '<div><span class="lgDot" style="background:#f2b23a"></span>3 o más</div>'+
+    '<div><span class="lgDot" style="background:#7d8983"></span>sin ruta fija (flood)</div></details>';
   L.DomEvent.disableClickPropagation(d);
   return d;
 };
@@ -235,17 +248,17 @@ const layerFresnel=L.layerGroup().addTo(map);
 
 // Un emoji suelto sobre el tile claro de OSM se ve fatal y sin ancla queda
 // descolocado del punto real. Fondo circular + borde + sombra + centrado.
-function mapPin(emoji,size,bg,border){
+function mapPin(ico,size,bg,border,nombre){
   const s=size||30;
   return L.divIcon({
-    html:'<div style="width:'+s+'px;height:'+s+'px;border-radius:50%;background:'+(bg||'#141b26')+
-      ';border:2px solid '+(border||'#232e3d')+';box-shadow:0 1px 4px rgba(0,0,0,.5);'+
-      'display:flex;align-items:center;justify-content:center;font-size:'+Math.round(s*0.55)+'px">'+emoji+'</div>',
-    className:'',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2]
+    html:'<div style="width:'+s+'px;height:'+s+'px;border-radius:50%;color:#f0f3f1;background:'+(bg||'#1c2429')+
+      ';border:2px solid '+(border||'#3a464e')+';'+
+      'display:flex;align-items:center;justify-content:center;font-size:'+Math.round(s*0.55)+'px">'+icono(ico)+'</div>'+(nombre?'<span class="pinN">'+esc(nombre)+'</span>':''),
+    className:'pin',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2]
   });
 }
-const rakIcon=mapPin('📡',32,'#0d3a24','#3fd67a');
-L.marker(REPEATER_POS,{icon:rakIcon}).addTo(layerRak).bindPopup('<b>'+esc(REP_NOMBRE)+'</b><br>Tu repetidor');
+const rakIcon=mapPin('repetidor',32,'#17452f','#3fd67a',REP_NOMBRE);
+L.marker(REPEATER_POS,{icon:rakIcon,title:REP_NOMBRE,rango:0}).addTo(layerRak).bindPopup('<b>'+esc(REP_NOMBRE)+'</b><br>Tu repetidor');
 // Cobertura orientativa, no una promesa: SF7/BW62.5 en llano da unos 3-5 km,
 // con línea de vista despejada (como a un monte cercano) puede llegar mucho más lejos.
 L.circle(REPEATER_POS,{radius:4000,color:'#3fd67a',weight:1,opacity:.4,fillOpacity:.04,dashArray:'4,6'})
@@ -275,17 +288,17 @@ function markerPopup(idx,aprox){
   const online = wNodes[idx] && wNodes[idx].device && wNodes[idx].device.gatt.connected && wNodes[idx]._hydrated;
   let h='<b>'+esc(st.name||('WIO'+idx))+'</b><br>';   // el nombre viene del nodo y de localStorage
   h+= online ? '<span style="color:#3fd67a">● conectado ahora</span><br>'
-             : '<span style="color:#8b98a8">○ visto '+humanAgo(st.seen)+'</span><br>';
+             : '<span style="color:#a9b4ae">○ visto '+humanAgo(st.seen)+'</span><br>';
   if(st.batt!=null) h+='Batería: <b>'+st.batt+'%</b> ('+(st.mv/1000).toFixed(2).replace('.',',')+'V)<br>';
   if(st.freq)      h+='Radio: '+txtMHz(st.freq)+' · SF'+st.sf+'<br>';
   if(st.tx!=null)  h+='TX: '+st.tx+' dBm';
-  h+='<br><span style="color:#8b98a8">'+esc(NODE_SITES[idx].label)+'</span>';
+  h+='<br><span style="color:#a9b4ae">'+esc(NODE_SITES[idx].label)+'</span>';
   const pos=wMarkers[idx];
   if(pos){
     const d=distKm([pos.getLatLng().lat,pos.getLatLng().lng],REPEATER_POS);
     h+='<br>A '+d.toFixed(2).replace('.',',')+' km del repetidor';
   }
-  if(aprox) h+='<br><i style="color:#f0b429">Posición aproximada (centro del municipio).<br>Arrástrala al portal exacto.</i>';
+  if(aprox) h+='<br><i style="color:#f2b23a">Posición aproximada (centro del municipio).<br>Arrástrala al portal exacto.</i>';
   return h;
 }
 function placeMarker(idx,lat,lon,aprox){
@@ -294,8 +307,9 @@ function placeMarker(idx,lat,lon,aprox){
   const existing = wMarkers[idx];
   if(existing) map.removeLayer(existing);
   const online = wNodes[idx] && wNodes[idx].device && wNodes[idx].device.gatt.connected;
-  const ic=mapPin('📶',30,online?'#0d3a24':'#141b26',online?COL_WIO[idx]:'#4a5666');
-  const m=L.marker(pos,{icon:ic,draggable:true}).addTo(layerWio).bindPopup(markerPopup(idx,aprox));
+  const quien=String(CFG.wios[idx].nombre||'WIO'+idx).replace(/^MeshCore-/,'');
+  const ic=mapPin('wio',30,online?'#17452f':'#1c2429',online?COL_WIO[idx]:'#7d8983',quien);
+  const m=L.marker(pos,{icon:ic,draggable:true,title:quien,rango:.5}).addTo(layerWio).bindPopup(markerPopup(idx,aprox));
   m.on('dragend',()=>{
     const p=m.getLatLng();
     try{ localStorage.setItem('meshcore-w'+idx+'-pos',JSON.stringify({lat:p.lat,lon:p.lng})); }catch(e){}
@@ -313,7 +327,7 @@ function drawLink(idx,pos,online){
   if(links[idx]) map.removeLayer(links[idx]);
   const d=distKm(pos,REPEATER_POS);
   links[idx]=L.polyline([pos,REPEATER_POS],{
-    color: online?'#3fd67a':'#4a5666', weight:2, dashArray:'6,6', opacity:.8, className: online?'enlace-flujo':''
+    color: online?'#3fd67a':'#7d8983', weight:2, dashArray:'6,6', opacity:.8, className: online?'enlace-flujo':''
   }).addTo(layerWio).bindTooltip(d.toFixed(2).replace('.',',')+' km al repetidor',{permanent:false});
 }
 // Redibuja marcadores usando la última posición conocida (anunciada o fijada a mano)
@@ -357,11 +371,10 @@ WIOS.forEach(idx=>{
   };
 });
 // Infraestructura de referencia: repetidores ajenos que nos interesan
-const infraIcon=mapPin('🗼',30,'#0d1a26','#5eb3f5');
 INFRA.forEach(n=>{
   const pos=[n.lat,n.lon];
   const d=distKm(REPEATER_POS,pos), b=bearingDeg(REPEATER_POS,pos);
-  L.marker(pos,{icon:infraIcon}).addTo(layerInfra).bindPopup(()=>{
+  L.marker(pos,{icon:mapPin('torre',30,'#1c2429','#5aaef0',n.name),title:n.name,rango:1}).addTo(layerInfra).bindPopup(()=>{
     // «Última vez visto»: se cruza con los contactos que guardan los WIO (por posición, a menos de 1,5 km, o por nombre).
     const nn=String(n.name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     let hit=null, via='';
@@ -371,13 +384,13 @@ INFRA.forEach(n=>{
         const cerca=(c.lat||c.lon)&&distKm(pos,[c.lat,c.lon])<1.5, nombre=nn.length>=4&&cn.length>=4&&(cn.includes(nn)||nn.includes(cn));
         if((cerca||nombre)&&(!hit||(c.lastAdvert||0)>(hit.lastAdvert||0))){ hit=c; via='WIO'+idx; } } }
     const visto=hit?(hit.lastAdvert?'<b>'+humanAgo(hit.lastAdvert*1000)+'</b> · vía '+via+(hit.hops==null?'':hit.hops===0?' · directo':' · '+hit.hops+' salto'+(hit.hops===1?'':'s')):'está en la lista de '+via+', sin hora anotada')
-      :'<span style="color:#f0b429">ningún WIO lo tiene en su lista todavía</span> (no se ha oído su anuncio)';
-    return '<b>'+esc(n.name)+'</b><br><span style="color:#8b98a8">'+esc(n.tipo)+' · ajeno</span><br>'+
+      :'<span style="color:#f2b23a">ningún WIO lo tiene en su lista todavía</span> (no se ha oído su anuncio)';
+    return '<b>'+esc(n.name)+'</b><br><span style="color:#a9b4ae">'+esc(n.tipo)+' · ajeno</span><br>'+
       esc(n.radio)+'<br><b>A '+d.toFixed(2).replace('.',',')+' km</b> · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')<br>'+
-      '<span style="color:#8b98a8">Última vez visto:</span> '+visto+'<br>'+
-      '<i style="color:#8b98a8">'+esc(n.nota)+'</i>';
+      '<span style="color:#a9b4ae">Última vez visto:</span> '+visto+'<br>'+
+      '<i style="color:#a9b4ae">'+esc(n.nota)+'</i>';
   });
-  L.polyline([REPEATER_POS,pos],{color:'#5eb3f5',weight:2.5,opacity:.7})
+  L.polyline([REPEATER_POS,pos],{color:'#5aaef0',weight:2.5,opacity:.7})
     .addTo(layerInfra).bindTooltip(n.name+' · '+d.toFixed(2).replace('.',',')+' km',{permanent:false});
 });
 
@@ -406,13 +419,46 @@ $$('.mapSidebar .layer-toggle').forEach(btn=>{
   };
 });
 
+// Qué se ve en el mapa cuando hay muchos nodos: primero lo tuyo y tus favoritos, luego repetidores y los de menos saltos.
+// El que cae encima de otro más importante se queda en un punto, y solo llevan nombre los que caben sin pisar nada.
+const letraPin=document.createElement('canvas').getContext('2d'); letraPin.font='600 12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+function rotular(){
+  const t=map.getSize(), puestos=[], cajas=[], pisa=(a,l)=>l.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]);
+  for(const capa of [layerRak,layerWio,layerInfra,layerNeighbors]) capa.eachLayer(m=>{
+    if(!m._icon||m.options.rango==null) return;
+    const p=map.latLngToContainerPoint(m.getLatLng()), s=m.options.icon.options.iconSize[0]/2;
+    if(p.x<-20||p.y<-20||p.x>t.x+20||p.y>t.y+20) return;
+    puestos.push([m.options.rango,m,p,s]);
+  });
+  puestos.sort((a,b)=>a[0]-b[0]);
+  for(const f of puestos){
+    const [r,m,p,s]=f, k=s*.55, c=[p.x-k,p.y-k,p.x+k,p.y+k]; f[4]=r>0&&pisa(c,cajas);
+    m._icon.classList.toggle('mini',f[4]); m.setZIndexOffset(Math.round((25-r)*200));   // el importante, siempre encima
+    if(!f[4]) cajas.push([p.x-s,p.y-s,p.x+s,p.y+s]);
+  }
+  for(const [,m,p,s,mini] of puestos){
+    const e=m._icon.querySelector('.pinN'); if(!e) continue;
+    const w=Math.min(150,letraPin.measureText(e.textContent).width+8)/2, c=[p.x-w,p.y+s+1,p.x+w,p.y+s+18], cabe=!mini&&!pisa(c,cajas);
+    e.classList.toggle('on',cabe); if(cabe) cajas.push(c);
+  }
+}
+let rotulaT; const rotularLuego=()=>{ clearTimeout(rotulaT); rotulaT=setTimeout(rotular,60); };
+map.on('moveend zoomend resize layeradd layerremove',rotularLuego);
+// Lo que tapan las columnas: el mapa se encuadra y se centra en lo que queda a la vista.
+function huecoMapa(){
+  const m=$('#map').getBoundingClientRect(), c=s=>{ const e=$(s); return e&&e.offsetParent!==null?e.getBoundingClientRect():null; };
+  if(innerWidth<=860) return {i:0,d:0,b:Math.round(m.height*.45)};
+  const izq=c('#tab-equipos.on .devWrap'), der=c('#tab-chat.on .chatcard:not(.chat-full)')||c('#tab-equipos.on #statusBar');
+  return {i:izq?Math.max(0,izq.right-m.left):0,d:der?Math.max(0,m.right-der.left):0,b:0};
+}
+const margenes=()=>{ const h=huecoMapa(); return {paddingTopLeft:[h.i+30,60],paddingBottomRight:[h.d+30,h.b+50]}; };
 function fitMapToEverything(){
   const pts=[REPEATER_POS,...INFRA.map(n=>[n.lat,n.lon])];
   for(const m of Object.values(wMarkers)) if(m) pts.push(m.getLatLng());
   // Los vecinos leidos por los WIO pueden estar a cientos de km (red iberica):
   // sin esto, "Ver todo" se queda solo con tu zona y no los incluye.
   layerNeighbors.eachLayer(m=>{ if(m.getLatLng) pts.push(m.getLatLng()); });
-  map.fitBounds(pts,{padding:[30,30]});
+  map.fitBounds(pts,margenes());
 }
 $('#btn-map-fit').onclick=fitMapToEverything;
 $('#btn-map-fullscreen').onclick=()=>{
@@ -430,12 +476,12 @@ document.addEventListener('keydown',e=>{
 // nº de saltos (out_path_len). A partir de HOP_WARN saltos el enlace es cada
 // vez más frágil (más nodos por medio = más probabilidad de que uno falle).
 const HOP_WARN=3;
-// Borde por saltos (verde directo, violeta 1-2, ambar 3+, gris flood) y los
+// Borde por saltos (verde directo, claro 1-2, ambar 3+, gris flood) y los
 // repetidores algo mas grandes: de un vistazo se ve la columna de la malla.
 const neighborIcon=(c)=>mapPin(
-  c.advType===2?'📡':c.advType===3?'🗨️':c.advType===1?'👤':'📟',
-  c.advType===2?26:21,'#141b26',
-  c.hops==null?'#5c6b7d':c.hops===0?'#3fd67a':c.hops<=2?'#a78bfa':'#f0b429'
+  tipoNodo(c.advType)[0],
+  c.advType===2?26:21,'#1c2429',
+  c.hops==null?'#7d8983':c.hops===0?'#3fd67a':c.hops<=2?'#cbd8d1':'#f2b23a',nombreVisto(c)
 );
 // Lo leido por cada WIO se guarda aparte (sobrevive a recargas, como el
 // chat) y el mapa siempre pinta la union de ambos, no solo el ultimo escaneo.
@@ -494,7 +540,7 @@ function plotNeighbors(nodos,maxKm){
     // Varios en el mismo punto: se abren en corro (unos 30 m) para poder tocarlos todos.
     const sitio=c.lat.toFixed(4)+','+c.lon.toFixed(4), k=sitios.get(sitio)||0; sitios.set(sitio,k+1);
     const pos=k?[c.lat+0.0003*Math.sin(k*1.05),c.lon+0.0004*Math.cos(k*1.05)]:[c.lat,c.lon];
-    const tipo = c.advType===2?'📡 Repetidor':c.advType===3?'🗨️ Sala de chat':c.advType===1?'👤 Usuario':'📟 Nodo';
+    const tipo = tipoNodo(c.advType)[1];
     const hopsTxt = c.hops==null ? 'flood (sin ruta fija)' : c.hops===0 ? '<b style="color:#3fd67a">directo</b>' : c.hops+' salto'+(c.hops===1?'':'s');
     // Interconexion: a 0 saltos es contacto de radio directo con tu repetidor,
     // asi que trazamos el enlace real, no solo el pin.
@@ -502,15 +548,15 @@ function plotNeighbors(nodos,maxKm){
       L.polyline([REPEATER_POS,pos],{color:'#3fd67a',weight:1.5,opacity:.55,dashArray:'4,8',className:'enlace-flujo inv'})
         .addTo(layerNeighbors).bindTooltip('Enlace directo · '+esc(c.name||'nodo'),{permanent:false});
     }
-    const fila=(a,b)=>'<tr><td style="color:#8b98a8;padding-right:8px">'+a+'</td><td>'+b+'</td></tr>';
+    const fila=(a,b)=>'<tr><td style="color:#a9b4ae;padding-right:8px">'+a+'</td><td>'+b+'</td></tr>';
     const popup=
       '<b>'+esc(nombreVisto(c))+(ficha.fav?' ★':'')+'</b>'+'<br>'+(ficha.nota?'<span class="popNota">'+esc(ficha.nota)+'</span>':'')+
-      '<span style="color:#8b98a8">'+tipo+(ficha.apodo?' · '+esc(c.name):'')+' · lo oye '+[...c.via].map(i=>'WIO'+i).join(' y ')+'</span>'+
+      '<span style="color:#a9b4ae">'+tipo+(ficha.apodo?' · '+esc(c.name):'')+' · lo oye '+[...c.via].map(i=>'WIO'+i).join(' y ')+'</span>'+
       '<table style="margin-top:6px;font-size:12px;border-collapse:collapse">'+
       fila('Distancia','<b>'+c.dist.toFixed(2).replace('.',',')+' km</b>')+fila('Saltos',hopsTxt)+
       fila('Última vez visto',c.visto?humanAgo(c.visto*1000):'desconocido')+'</table>'+
       (c.pubkey?'<div class="popBt">'+(c.advType!==2&&c.name?'<button type="button" class="escribirle" data-pk="'+esc(c.pubkey)+'" data-nombre="'+esc(c.name)+'">Escribirle</button>':'')+'<button type="button" class="verFicha" data-pk="'+esc(c.pubkey)+'">Ficha</button></div>':'');
-    const mk=L.marker(pos,{icon:neighborIcon(c),opacity:dias>7&&!ficha.fav?.45:1,zIndexOffset:ficha.fav?500:0}).addTo(layerNeighbors).bindPopup(popup);
+    const mk=L.marker(pos,{icon:neighborIcon(c),title:nombreVisto(c)||tipo,rango:ficha.fav?1:(c.advType===2?2:6)+(dias==null||dias>7?8:0)+(c.hops??4),opacity:dias>7&&!ficha.fav?.45:1}).addTo(layerNeighbors).bindPopup(popup);
     mk.on('click',e=>{ if(measuring||placingIdx){ mk.closePopup(); map.fire('click',{latlng:mk.getLatLng(),originalEvent:e.originalEvent}); } });
     if(c.pubkey) marcadorVecino.set(c.pubkey,mk);
   }
@@ -631,13 +677,13 @@ async function scanNeighbors(idx){
       const far = c.hops!=null && c.hops>HOP_WARN;
       if(far) farCount++;
       if(c.advType===2) repCount++; // AdvType.REPEATER
-      const tipo = c.advType===2?'📡 repetidor':c.advType===3?'🏠 sala':c.advType===1?'💬 chat':'· nodo';
+      const tipo = tipoNodo(c.advType)[1].toLowerCase();
       lines.push((far?'· lejos · ':'· ')+(c.name||'(sin nombre)')+'  —  '+tipo+'  —  '+hopsTxt);
     }
     let header='WIO'+idx+' ve '+contacts.length+' nodo(s), '+repCount+' de ellos repetidores.';
     if(farCount>0) header+='\n'+farCount+' a más de '+HOP_WARN+' saltos: enlace probablemente poco fiable con ellos.';
     else header+='\nTodos a '+HOP_WARN+' saltos o menos: buena señal de que el enlace es sólido.';
-    header+='\n📍 '+withPos+' de '+contacts.length+' anuncian posición: puestos en el mapa.';
+    header+='\n'+withPos+' de '+contacts.length+' anuncian posición: puestos en el mapa.';
     out.textContent=header+'\n\n'+lines.join('\n');
   }catch(e){ out.textContent='Error consultando contactos: '+e.message; if(mapStatus) mapStatus.textContent='WIO'+idx+' no ha dado los vecinos: '+e.message; }
 }
@@ -677,14 +723,14 @@ $('#alcanceClose').onclick=()=>{ $('#alcancePanel').style.display='none'; };
 
 // ===== Nodos: la lista entera, y la ficha de cada uno, que es donde se edita =====
 // Lo que apuntas tú (apodo, nota, favorito, oculto) vive en la Raspberry y lo ven todos tus navegadores.
-const TIPOS_NODO={0:['📟','Nodo'],1:['👤','Persona'],2:['📡','Repetidor'],3:['🗨️','Sala'],4:['🌡️','Sensor']};
-const tipoNodo=t=>TIPOS_NODO[t]||TIPOS_NODO[0];
 const saltosTxt=h=>h==null?'sin ruta fija':h===0?'directo':h+(h===1?' salto':' saltos');
 const kmTxt=d=>d==null?'sin posición':d>DIST_MAX_MAPA?'posición rara':d.toFixed(1).replace('.',',')+' km';
 const VER_NODOS=[['todos','Todos',()=>true],['personas','Personas',n=>!n.advType||n.advType===1],['repetidores','Repetidores',n=>n.advType===2],
   ['salas','Salas y sensores',n=>n.advType>2],['favoritos','Favoritos',n=>fichaDe(n.pubkey).fav],['ocultos','Ocultos',n=>fichaDe(n.pubkey).oculto]];
 let nodosVer='todos';
 const wioEnlazado=i=>!!(wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
+const COLS_NODOS=[['name','Nombre'],['dist','Distancia'],['hops','Saltos'],['visto','Oído'],['','Lo oye']];
+if(COLS_NODOS.some(c=>c[0]&&c[0]===leeLocal('meshcore-nodos-orden'))) $('#nlSort').value=leeLocal('meshcore-nodos-orden');
 function pintarNodos(){
   const todos=nodosUnidos(WIOS), modo=$('#nlSort').value, q=plano($('#nlFilter').value.trim());
   const van=k=>{ const f=VER_NODOS.find(v=>v[0]===k)[2]; return todos.filter(n=>f(n)&&(k==='ocultos'||!fichaDe(n.pubkey).oculto)); };
@@ -698,24 +744,27 @@ function pintarNodos(){
   filas.sort((a,b)=>(!!fichaDe(b.pubkey).fav-!!fichaDe(a.pubkey).fav)||
     (modo==='name'?nombreVisto(a).localeCompare(nombreVisto(b),'es'):modo==='dist'?(a.dist??1e9)-(b.dist??1e9):modo==='hops'?(a.hops??99)-(b.hops??99):visto(b)-visto(a)));
   const propios=nodosVer!=='todos'||q?'':'<li class="nSec">Tus equipos</li>'+[0,...WIOS.filter(i=>!document.body.classList.contains('sin-w'+i))].map(i=>
-    '<li><button type="button" class="nodo propio" data-eq="'+i+'"><span class="nIco" aria-hidden="true">'+(i?'📶':'📡')+'</span><span class="nNom"><b>'+esc(i?String(CFG.wios[i].nombre).replace(/^MeshCore-/,''):REP_NOMBRE)+'</b><small>'+
-    (i?(wioEnlazado(i)?'Conectado':'Sin conectar')+' · nombre, radio y ajustes':'Tu repetidor · entrar para cambiarlo')+'</small></span><span class="nIr">Ajustes</span></button></li>').join('')+'<li class="nSec">Lo que oyen</li>';
+    '<li><button type="button" class="nodo propio" data-eq="'+i+'"><span class="nIco" aria-hidden="true">'+icono(i?'wio':'repetidor')+'</span><span class="nNom"><b>'+esc(i?String(CFG.wios[i].nombre).replace(/^MeshCore-/,''):REP_NOMBRE)+'</b><small>'+
+    (i?(wioEnlazado(i)?'Conectado':'Sin conectar')+' · nombre, radio y ajustes':'Tu repetidor · entrar para cambiarlo')+'</small></span><span class="nIr">Ajustes</span></button></li>').join('');
+  const cab='<li class="nCab"><span></span>'+COLS_NODOS.map(([k,t])=>k?'<button type="button" data-orden="'+k+'" aria-pressed="'+(k===modo)+'">'+t+'</button>':'<span>'+t+'</span>').join('')+'</li>';
   const fila=n=>{
     const f=fichaDe(n.pubkey), [ico,tipo]=tipoNodo(n.advType), v=n.visto?humanAgo(n.visto*1000):'—';
     const sub=[f.apodo?n.name:'',f.nota?f.nota.split('\n')[0]:''].filter(Boolean).join(' · ');
-    return '<li><button type="button" class="nodo'+(edadDias(n.visto)>7?' viejo':'')+'" data-pk="'+esc(n.pubkey||'')+'"'+(n.pubkey?'':' disabled')+'><span class="nIco" role="img" aria-label="'+tipo+'">'+ico+'</span>'+
+    return '<li><button type="button" class="nodo'+(edadDias(n.visto)>7?' viejo':'')+'" data-pk="'+esc(n.pubkey||'')+'"'+(n.pubkey?'':' disabled')+'><span class="nIco" role="img" aria-label="'+tipo+'">'+icono(ico)+'</span>'+
       '<span class="nNom"><b>'+esc(nombreVisto(n))+(f.fav?' <i class="nFav" role="img" aria-label="Favorito">★</i>':'')+(esMio(n.name)?' <i class="nlMine">tuyo</i>':'')+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+
       '<small class="nMov">'+saltosTxt(n.hops)+' · '+v+'</small></span>'+
       '<span class="nKm">'+kmTxt(n.dist)+'</span><span class="nPc'+(n.hops===0?' dir':'')+'">'+saltosTxt(n.hops)+'</span><span class="nPc">'+v+'</span><span class="nPc">'+[...n.via].map(i=>'WIO'+i).join(' y ')+'</span></button></li>';
   };
-  const h=propios+(filas.map(fila).join('')||'<li class="nVacio">'+(!todos.length?'Aún no hay nodos. Conecta un WIO y pulsa «Actualizar».':q?'Ningún nodo coincide con «'+esc($('#nlFilter').value.trim())+'».':
+  const h=propios+(filas.length?cab:'')+(filas.map(fila).join('')||'<li class="nVacio">'+(!todos.length?'Aún no hay nodos. Conecta un WIO y pulsa «Actualizar».':q?'Ningún nodo coincide con «'+esc($('#nlFilter').value.trim())+'».':
     nodosVer==='favoritos'?'Abre un nodo y toca la estrella para tenerlo siempre arriba.':'No hay ninguno.')+'</li>');
   const ul=$('#nodosLista'); if(ul._h!==h){ ul.innerHTML=h; ul._h=h; }
   const ts=Math.max(0,...WIOS.map(i=>(loadNeighbors(i)||{}).ts||0));
   $('#nodosSub').textContent=todos.length?'Toca uno para abrir su ficha y editarlo. Lista leída '+humanAgo(ts)+'.':'Lo que oyen tus WIO por radio.';
 }
 $('#nodosTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-ver]'); if(b){ nodosVer=b.dataset.ver; pintarNodos(); $('#nodosTabs .on')?.focus(); } });
-$('#nlSort').onchange=pintarNodos;
+$('#nlSort').onchange=()=>{ guardaLocal('meshcore-nodos-orden',$('#nlSort').value); pintarNodos(); };
+$('#nodosLista').addEventListener('click',e=>{ const b=e.target.closest('[data-orden]'); if(!b) return;
+  $('#nlSort').value=b.dataset.orden; $('#nlSort').onchange(); $('#nodosLista [data-orden="'+b.dataset.orden+'"]').focus(); });
 $('#nlFilter').oninput=pintarNodos;
 $('#btn-neighbors-list').onclick=()=>showTab('nodos');
 $('#nodosActualizar').onclick=async e=>{
@@ -765,7 +814,7 @@ function abrirFicha(pk){
   const suyos=loadChatLog().filter(e=>e.cls==='in'&&autorYTexto(e)[0]===n.name), snr=mediana(suyos.map(e=>e.snr).filter(Number.isFinite));
   const agenda=[...n.via].filter(wioEnlazado);
   const dato=(a,b)=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>';
-  dlg.innerHTML='<div class="fnCab"><span class="nIco" aria-hidden="true">'+ico+'</span><div><h3 id="fnT" tabindex="-1" autofocus>'+esc(nombreVisto(n))+'</h3><p>'+tipo+(mio?' · tuyo':'')+(f.apodo?' · se anuncia como '+esc(n.name):'')+'</p></div>'+
+  dlg.innerHTML='<div class="fnCab"><span class="nIco" aria-hidden="true">'+icono(ico)+'</span><div><h3 id="fnT" tabindex="-1" autofocus>'+esc(nombreVisto(n))+'</h3><p>'+tipo+(mio?' · tuyo':'')+(f.apodo?' · se anuncia como '+esc(n.name):'')+'</p></div>'+
       '<button type="button" id="fnFav" aria-pressed="'+!!f.fav+'" aria-label="Favorito" title="Favorito: sale siempre arriba">'+(f.fav?'★':'☆')+'</button><button type="button" id="fnX" aria-label="Cerrar">✕</button></div>'+
     '<dl class="fnDatos">'+dato('A tu repetidor',kmTxt(n.dist)+(conPos&&n.dist>.05?' '+rumbo(bearingDeg(REPEATER_POS,[n.lat,n.lon])):''))+dato('Ruta',saltosTxt(n.hops))+dato('Visto',n.visto?humanAgo(n.visto*1000):'—')+
       dato('Lo oye',[...n.via].map(i=>'WIO'+i).join(' y '))+(suyos.length?dato('Mensajes suyos',suyos.length+(snr==null||isNaN(snr)?'':' · señal '+snr.toFixed(1).replace('.',',')+' dB')):'')+
@@ -861,18 +910,18 @@ $('#btn-trace').onclick=async()=>{
   btn.disabled=true; out.style.display='';
   // La ruta es solo el propio destino: si no es vecino directo nadie lo reenvia.
   out.textContent='Enviando traceroute vía WIO'+via+' con ruta a '+dest.name+'...'+
-    (dest.hops!=null && dest.hops>0 ? '\n⚠️ Está a '+dest.hops+' saltos: el traceroute solo llega a vecinos directos, lo normal es que no vuelva.' : '');
+    (dest.hops!=null && dest.hops>0 ? '\nEstá a '+dest.hops+' saltos: el traceroute solo llega a vecinos directos, lo normal es que no vuelva.' : '');
   try{
     const r=await rakSendTrace(via,pathHex);
     if(!r.hops.length){
       out.textContent='Respuesta recibida sin saltos registrados (SNR final '+r.finalSnr+' dB).';
     }else{
       const lineas=r.hops.map((h,i)=>'  '+(i+1)+'. hash '+h.hash+' · SNR '+h.snr+' dB');
-      out.textContent='✅ Ruta confirmada ('+r.hops.length+' salto'+(r.hops.length===1?'':'s')+'):\n'+lineas.join('\n')+
+      out.textContent='Ruta confirmada ('+r.hops.length+' salto'+(r.hops.length===1?'':'s')+'):\n'+lineas.join('\n')+
         (r.finalSnr!=null?'\n  SNR final: '+r.finalSnr+' dB':'');
     }
   }catch(e){
-    out.textContent='❌ Sin respuesta: '+e.message+'. Si "Analizar enlace" da Obstruido para este destino, es coherente: el paquete no llega, no es fallo del traceroute.';
+    out.textContent='Sin respuesta: '+e.message+'. Si "Analizar enlace" da Obstruido para este destino, es coherente: el paquete no llega, no es fallo del traceroute.';
   }
   finally{ btn.disabled=false; }
 };
@@ -894,7 +943,17 @@ function calculaEnlace(elev,D,h1,h2){
   }
   return {ok:margen>=0,margen,km,cota,solo1:Math.ceil(solo1),solo2:Math.ceil(solo2),altoKm:D*alto/N,altoCota:elev[alto],terreno,los,fres};
 }
-const ANTENAS={h1:6,h2:6}, MASTIL_MAX=60;
+// Mejor sitio del camino para un repetidor que oiga a los dos extremos: el que más margen deja. null si no hay ninguno.
+function sitioRepetidor(elev,D,h1,h2,h=6){
+  const N=elev.length-1; let mejor=null;
+  for(let i=2;i<=N-2;i++){
+    const a=calculaEnlace(elev.slice(0,i+1),D*i/N,h1,h); if(!a.ok) continue;
+    const b=calculaEnlace(elev.slice(i),D*(N-i)/N,h,h2); if(!b.ok) continue;
+    const margen=Math.min(a.margen,b.margen); if(!mejor||margen>mejor.margen) mejor={i,km:D*i/N,cota:elev[i],margen};
+  }
+  return mejor;
+}
+const ANTENAS={h1:6,h2:6}, MASTIL_MAX=60, layerSitio=L.layerGroup().addTo(map);
 $('#btn-link-analyze').onclick=()=>{
   const dst=puntoDestinoEnlace();
   if(dst) abrirEnlace(dst); else avisoMapa('No encuentro el destino del enlace: elígelo de nuevo.','var(--warn)');
@@ -910,7 +969,7 @@ async function abrirEnlace(dst){
   }
   const mando=(k,t)=>'<label for="en-'+k+'">'+t+' <output id="en-'+k+'-v"></output><input type="range" id="en-'+k+'" min="1" max="'+MASTIL_MAX+'" value="'+ANTENAS[k]+'"></label>';
   dlg.innerHTML='<div class="fnCab"><div><h3 id="enT" tabindex="-1" autofocus>¿Llega a '+esc(dst.name)+'?</h3><p>'+km(D)+' km al '+rumbo(bearingDeg(A,B))+', desde '+esc(REP_NOMBRE)+'</p></div><button type="button" id="enX" aria-label="Cerrar">✕</button></div>'+
-    '<p id="enVer" role="status">Midiendo el terreno…</p><svg id="enSvg" role="img" aria-label="Perfil del terreno entre las dos antenas"></svg>'+
+    '<p id="enVer" role="status">Midiendo el terreno…</p><p id="enSitio" hidden><span id="enSitioTxt"></span> <button type="button" id="enSitioVer">Ver el sitio en el mapa</button></p><svg id="enSvg" role="img" aria-label="Perfil del terreno entre las dos antenas"></svg>'+
     '<div class="enAnt">'+mando('h1','Tu antena, a')+mando('h2','La suya, a')+'</div>'+
     '<p class="enLey">La línea une las dos antenas. La franja de debajo es el hueco que la señal necesita libre. El terreno ya lleva la curvatura de la Tierra; no cuenta árboles ni casas.</p>';
   const el=q=>dlg.querySelector(q); el('#enX').onclick=()=>dlg.close();
@@ -929,26 +988,36 @@ async function abrirEnlace(dst){
     const r=calculaEnlace(elev,D,ANTENAS.h1,ANTENAS.h2), cabe=[r.solo1<=MASTIL_MAX&&'con la tuya a '+r.solo1+' m',r.solo2<=MASTIL_MAX&&'con la suya a '+r.solo2+' m'].filter(Boolean);
     el('#enVer').innerHTML=r.ok?'<b class="si">Hay paso.</b> En el punto más justo, el km '+km(r.km)+', sobran '+m(r.margen)+'.'
       :'<b class="no">El terreno tapa la señal.</b> En el km '+km(r.km)+' (a '+m(r.cota)+' de altitud) faltan '+m(-r.margen)+'. '+
-        (cabe.length?'Pasaría '+cabe.join(' o ')+'.':'Subir las antenas no basta: hace falta un repetidor por el medio. Lo más alto del camino es el km '+km(r.altoKm)+', a '+m(r.altoCota)+'.');
-    dibujarPerfil(el('#enSvg'),r,D);
+        (cabe.length?'Pasaría '+cabe.join(' o ')+'.':'Subir las antenas no basta.');
+    // Un repetidor por el medio: solo se busca si hace falta, y se puede ver el sitio en el mapa.
+    const s=r.ok?null:sitioRepetidor(elev,D,ANTENAS.h1,ANTENAS.h2), t=s&&s.i/(N-1), ps=s&&[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];
+    el('#enSitio').hidden=r.ok;
+    el('#enSitioTxt').textContent=s?'Un repetidor en el km '+km(s.km)+', a '+m(s.cota)+' de altitud y con la antena a 6 m, oiría a los dos.'
+      :'Por el camino recto no hay un punto con paso limpio hacia los dos: harían falta dos repetidores, o un monte a un lado.';
+    el('#enSitioVer').hidden=!s;
+    el('#enSitioVer').onclick=()=>{ dlg.close(); showTab('mapa'); layerSitio.clearLayers();
+      const pin=L.circleMarker(ps,{radius:9,color:'#3fd67a',weight:3,fillOpacity:.35}).addTo(layerSitio).bindPopup('<b>Buen sitio para un repetidor</b><br>Oiría a '+esc(REP_NOMBRE)+' y a '+esc(dst.name)+'.<br>'+m(s.cota)+' de altitud<br>'+ps.map(v=>v.toFixed(5)).join(', '));
+      setTimeout(()=>{ map.invalidateSize(); map.setView(ps,13); pin.openPopup(); },280); };
+    dibujarPerfil(el('#enSvg'),r,D,s);
     // La misma respuesta queda pintada en el mapa; si se repite el destino, sustituye a la anterior.
     layerFresnel.eachLayer(l=>{ if(l._fresnelDst===dst.name) layerFresnel.removeLayer(l); });
-    const linea=L.polyline([A,B],{color:r.ok?'#3fd67a':'#ff6b6b',weight:3,opacity:.85,dashArray:r.ok?null:'8,6'}).addTo(layerFresnel).bindTooltip((r.ok?'Hay paso a ':'Tapado: ')+esc(dst.name)+' · '+km(D)+' km',{sticky:true});
+    const linea=L.polyline([A,B],{color:r.ok?'#3fd67a':'#f26b6b',weight:3,opacity:.85,dashArray:r.ok?null:'8,6'}).addTo(layerFresnel).bindTooltip((r.ok?'Hay paso a ':'Tapado: ')+esc(dst.name)+' · '+km(D)+' km',{sticky:true});
     linea._fresnelDst=dst.name;
   };
   el('#en-h1').oninput=el('#en-h2').oninput=pinta; pinta();
 }
-function dibujarPerfil(svg,r,D){
-  const W=Math.max(280,svg.clientWidth), H=svg.clientHeight||230, n=r.terreno.length-1, color=r.ok?'#3fd67a':'#ff8a8a';
+function dibujarPerfil(svg,r,D,sitio){
+  const W=Math.max(280,svg.clientWidth), H=svg.clientHeight||230, n=r.terreno.length-1, color=r.ok?'#11161a':'#a3271b';
   const min=Math.min(...r.terreno,...r.fres), max=Math.max(...r.terreno,...r.los), pie=22;
   const x=i=>(W*i/n).toFixed(1), y=v=>(14+(H-pie-24)*(1-(v-min)/((max-min)||1))).toFixed(1), pts=a=>a.map((v,i)=>x(i)+','+y(v)).join(' ');
   const peor=Math.round(r.km/D*n), km=v=>v.toFixed(D<10?1:0).replace('.',',')+' km';
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  svg.innerHTML='<polygon fill="'+color+'" opacity=".16" points="'+pts(r.los)+' '+pts(r.fres).split(' ').reverse().join(' ')+'"/>'+
-    '<polygon fill="#2b3644" points="'+pts(r.terreno)+' '+W+','+(H-pie)+' 0,'+(H-pie)+'"/>'+
+  svg.innerHTML='<polygon fill="'+(r.ok?'#1f7a4d':color)+'" opacity=".18" points="'+pts(r.los)+' '+pts(r.fres).split(' ').reverse().join(' ')+'"/>'+
+    '<polygon fill="#11161a" points="'+pts(r.terreno)+' '+W+','+(H-pie)+' 0,'+(H-pie)+'"/>'+
     '<polyline fill="none" stroke="'+color+'" stroke-width="2"'+(r.ok?'':' stroke-dasharray="6 6"')+' points="'+pts(r.los)+'"/>'+
+    (sitio?'<polyline fill="none" stroke="#1f7a4d" stroke-width="3" points="0,'+y(r.los[0])+' '+x(sitio.i)+','+(y(r.terreno[sitio.i])-12)+' '+W+','+y(r.los[n])+'"/><circle cx="'+x(sitio.i)+'" cy="'+(y(r.terreno[sitio.i])-12)+'" r="6" fill="#1f7a4d"/>':'')+
     '<circle cx="'+x(peor)+'" cy="'+y(r.terreno[peor])+'" r="4.5" fill="'+color+'"/>'+
-    '<g fill="#aeb9c7" font-size="12"><text x="0" y="'+(H-5)+'">0 km</text><text x="'+(W/2)+'" y="'+(H-5)+'" text-anchor="middle">'+km(D/2)+'</text><text x="'+W+'" y="'+(H-5)+'" text-anchor="end">'+km(D)+'</text></g>';
+    '<path fill="#11161a" d="M0 '+(H-pie-.5)+'h'+W+'v'+(pie+1)+'H0z"/><g fill="#cbd8d1" font-size="13"><text x="8" y="'+(H-6)+'">0 km</text><text x="'+(W/2)+'" y="'+(H-6)+'" text-anchor="middle">'+km(D/2)+'</text><text x="'+(W-8)+'" y="'+(H-6)+'" text-anchor="end">'+km(D)+'</text></g>';
 }
 
 // Grafo de malla: pregunta a cada repetidor conocido a quien oye DIRECTAMENTE
@@ -999,7 +1068,7 @@ $('#btn-mesh-graph').onclick=async()=>{
           if(trazados.has(par)) continue; // A oye a B y B oye a A: una sola linea
           trazados.add(par);
           L.polyline([[rep.lat,rep.lon],[otro.lat,otro.lon]],
-            {color:'#5eb3f5',weight:2,opacity:.7})
+            {color:'#5aaef0',weight:2,opacity:.7})
             .addTo(layerMeshGraph)
             .bindTooltip(esc(rep.name||'?')+' ↔ '+esc(otro.name||'?')+' · SNR '+esc(n.snr)+' dB');
           enlaces++;
@@ -1052,7 +1121,7 @@ $('#btn-measure').onclick=()=>{
   measureReset();
   const btn=$('#btn-measure');
   btn.style.background = measuring ? '#182130' : '';
-  btn.style.borderColor = measuring ? '#3a4a60' : '';
+  btn.style.borderColor = measuring ? '#cbd8d1' : '';
   avisoMapa(measuring ? 'Modo medir: toca dos puntos del mapa.' : '', measuring ? 'var(--warn)' : '');
   map.getContainer().style.cursor = measuring ? 'crosshair' : '';
 };
@@ -1069,12 +1138,12 @@ map.on('click',(e)=>{
   if(measuring){
     const p=[e.latlng.lat,e.latlng.lng];
     measurePts.push(p);
-    measureMarkers.push(L.circleMarker(p,{radius:5,color:'#f0b429',fillColor:'#f0b429',fillOpacity:1}).addTo(map));
+    measureMarkers.push(L.circleMarker(p,{radius:5,color:'#f2b23a',fillColor:'#f2b23a',fillOpacity:1}).addTo(map));
     if(measurePts.length===2){
       const d=distKm(measurePts[0],measurePts[1]);
       const b=bearingDeg(measurePts[0],measurePts[1]);
       if(measureLine) map.removeLayer(measureLine);
-      measureLine=L.polyline(measurePts,{color:'#f0b429',weight:2,dashArray:'6,4'}).addTo(map)
+      measureLine=L.polyline(measurePts,{color:'#f2b23a',weight:2,dashArray:'6,4'}).addTo(map)
         .bindTooltip(d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+')',{permanent:true,direction:'center'}).openTooltip();
       $('#mapHint').textContent='Distancia: '+d.toFixed(2).replace('.',',')+' km · rumbo '+b.toFixed(0)+'° ('+rumbo(b)+'). Toca para medir otra vez.';
       measurePts=[]; measureMarkers.forEach(m=>map.removeLayer(m)); measureMarkers=[];
@@ -1186,16 +1255,16 @@ function veredictoLegal(radio,tx,af,dutyMedido){
   if(f!=null && bw!=null){
     const lo=f-bw/2000, hi=f+bw/2000, dentro=lo>=869.4-1e-9 && hi<=869.65+1e-9;
     ok=ok&&dentro;
-    lineas.push((dentro?'✅':'❌')+' Frecuencia '+coma(f)+' MHz, ancho '+coma(bw)+' kHz: ocupa '+coma(lo.toFixed(4))+'–'+coma(hi.toFixed(4))+' MHz '+
+    lineas.push((dentro?'Bien:':'Mal:')+' frecuencia '+coma(f)+' MHz, ancho '+coma(bw)+' kHz: ocupa '+coma(lo.toFixed(4))+'–'+coma(hi.toFixed(4))+' MHz '+
       (dentro?'(dentro de 869,40–869,65)':'(¡se sale de la sub-banda 869,40–869,65!)'));
     const red=Math.abs(f-869.618)<0.001 && bw==62.5 && sf==7 && cr==6;
-    lineas.push((red?'Bien:':'Ojo:')+' SF'+sf+' CR'+cr+(red?': preset Portugal 868, el de Portugal y Galicia'
+    lineas.push((red?'Bien:':'Ojo:')+' SF'+sf+' CR'+cr+(red?': es el preset Portugal 868'
       :': distinto del preset Portugal 868 (869,618 · 62,5 · SF7 · CR6), no hablaría con esa red'));
   }
   if(tx!=null){
     const pra=tx+ANTENA_DBI-PERDIDA_CABLE_DB-2.15, mw=Math.pow(10,pra/10), bien=pra<=27+1e-9;
     ok=ok&&bien;
-    lineas.push((bien?'✅':'❌')+' Potencia '+tx+' dBm: con antena de '+coma(ANTENA_DBI)+' dBi ≈ '+pra.toFixed(1).replace('.',',')+' dBm PRA ('+mw.toFixed(0)+' mW, límite 500 mW)');
+    lineas.push((bien?'Bien:':'Mal:')+' potencia '+tx+' dBm: con antena de '+coma(ANTENA_DBI)+' dBi ≈ '+pra.toFixed(1).replace('.',',')+' dBm PRA ('+mw.toFixed(0)+' mW, límite 500 mW)');
   }
   if(af!=null){
     const max=100/(1+af);
@@ -1205,7 +1274,7 @@ function veredictoLegal(radio,tx,af,dutyMedido){
   }
   if(dutyMedido!=null){
     const bien=dutyMedido<=10; ok=ok&&bien;
-    lineas.push((bien?'✅':'❌')+' Ciclo de trabajo medido: '+dutyMedido.toFixed(2).replace('.',',')+' % (límite 10 %)');
+    lineas.push((bien?'Bien:':'Mal:')+' ciclo de trabajo medido: '+dutyMedido.toFixed(2).replace('.',',')+' % (límite 10 %)');
   }
   return {ok:ok&&!faltan.length,lineas,faltan};
 }
@@ -1238,8 +1307,8 @@ $('#btn-rak-legal').onclick=async()=>{
   }catch(e){}
   const radio=numerosDe(r.radio||'');
   const v=veredictoLegal(radio.slice(0,4), numerosDe(r.tx||'')[0], numerosDe(r.af||'')[0], dutyMedido);
-  const titulo=v.faltan.length?'❓ SIN VEREDICTO: falta '+v.faltan.join(' y ')+'. Vuelve a probar.'
-    :(v.ok?'✅ LEGAL':'❌ REVISAR');
+  const titulo=v.faltan.length?'Sin veredicto: falta '+v.faltan.join(' y ')+'. Vuelve a probar.'
+    :(v.ok?'Cumple':'Revisar');
   out.textContent+='\n\n'+titulo+' · ERC/REC 70-03, sub-banda 869,40–869,65 MHz (500 mW PRA, 10 %)\n'+v.lineas.join('\n')+
     (dutyEdad?'\n  (ciclo de trabajo: media desde el último arranque'+dutyEdad+')':'');
 };
@@ -1317,7 +1386,7 @@ function drawHistoryChart(samples){
   const bat=serie(x=>x.bat_mv), duty=serie(x=>x.duty_cycle);
   $('#rak-history-chart').innerHTML=
     '<polyline fill="none" stroke="#3fd67a" stroke-width="2" points="'+bat+'"/>'+
-    '<polyline fill="none" stroke="#f0b429" stroke-width="2" points="'+duty+'"/>';
+    '<polyline fill="none" stroke="#f2b23a" stroke-width="2" points="'+duty+'"/>';
 }
 
 // Diagnostico remoto: contadores del repetidor por LoRa, sin login ni BLE.
@@ -1705,7 +1774,7 @@ $('#chatClear').onclick=()=>abrirBorrado(false);
 // acumula el gateway en la Pi: aqui solo se agrupan y se dibujan.
 // Cada grafica se dibuja al tamaño real de su hueco (viewBox = pixeles): con un
 // viewBox fijo estirado el texto salia diminuto en pantallas anchas.
-const G_TXT='#8b98a8', G_DIM='#5c6b7d', G_GRID='#1a2430';
+const G_TXT='#a9b4ae', G_DIM='#7d8983', G_GRID='#20292e';
 function svgTam(el,alto){
   const w=Math.max(260,Math.round(el.getBoundingClientRect().width||el.parentNode.clientWidth||320));
   el.setAttribute('viewBox','0 0 '+w+' '+alto);
@@ -1718,12 +1787,6 @@ function pasoBonito(max,n){
 }
 function svgVacio(el,w,h,texto){
   el.innerHTML='<text x="'+(w/2)+'" y="'+(h/2)+'" font-size="12.5" fill="'+G_DIM+'" text-anchor="middle">'+texto+'</text>';
-}
-function barraRedonda(x,y,w,h,r){
-  r=Math.max(0,Math.min(r,h,w/2));
-  const f=v=>v.toFixed(1);
-  return 'M'+f(x)+','+f(y+h)+'V'+f(y+r)+'Q'+f(x)+','+f(y)+' '+f(x+r)+','+f(y)+'H'+f(x+w-r)+
-         'Q'+f(x+w)+','+f(y)+' '+f(x+w)+','+f(y+r)+'V'+f(y+h)+'Z';
 }
 // buckets: [{label,n,actual?}] · opts: {color (str o fn(b,i)), unidad, eje, alto}
 function statBars(sel,buckets,opts){
@@ -1740,7 +1803,7 @@ function statBars(sel,buckets,opts){
   let s='';
   for(let v=0;v<=tope;v+=paso){
     s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
-       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="10" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
+       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="12" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
   }
   const n=buckets.length, ancho=W-L-R;
   const gap=Math.max(2,Math.min(12,ancho/n*0.2)), bw=(ancho-gap*(n-1))/n;
@@ -1753,24 +1816,24 @@ function statBars(sel,buckets,opts){
     const pct=Math.round(100*b.n/total);
     s+='<g class="gbar" style="--d:'+(i*28)+'ms"><title>'+esc(b.label+(opts.unidad?' '+opts.unidad:''))+': '+b.n+' ('+pct+' %)</title>';
     s+='<rect x="'+x.toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+(H-T-B)+'" fill="transparent"/>';
-    s+= b.n ? '<path d="'+barraRedonda(x,y,bw,Math.max(h,2),Math.min(5,bw/3))+'" fill="'+col+'"'+
-              (b.actual?' stroke="#e8eef4" stroke-opacity=".55" stroke-width="1.2"':'')+'/>'
-            : '<rect x="'+x.toFixed(1)+'" y="'+(H-B-2)+'" width="'+bw.toFixed(1)+'" height="2" rx="1" fill="'+col+'" opacity=".25"/>';
-    if(b.n && bw>=18) nums+='<text class="cifra" x="'+(x+bw/2).toFixed(1)+'" y="'+(y-6).toFixed(1)+'" font-size="10.5" font-weight="700" fill="#c8d2e0" text-anchor="middle">'+b.n+'</text>';
-    if(i%cada===0) s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-B+16)+'" font-size="10.5" fill="'+(b.actual?'#e8eef4':G_TXT)+
+    s+= b.n ? '<rect x="'+x.toFixed(1)+'" y="'+Math.min(y,H-B-2).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(h,2).toFixed(1)+'" fill="'+col+'"'+
+              (b.actual?' stroke="#f0f3f1" stroke-opacity=".55" stroke-width="1.2"':'')+'/>'
+            : '<rect x="'+x.toFixed(1)+'" y="'+(H-B-2)+'" width="'+bw.toFixed(1)+'" height="2" fill="'+col+'" opacity=".25"/>';
+    if(b.n && bw>=String(max).length*7+2) nums+='<text class="cifra" x="'+(x+bw/2).toFixed(1)+'" y="'+(y-6).toFixed(1)+'" font-size="12" font-weight="700" fill="#dfe5e2" text-anchor="middle">'+b.n+'</text>';
+    if(i%cada===0) s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-B+16)+'" font-size="12" fill="'+(b.actual?'#f0f3f1':G_TXT)+
                       '"'+(b.actual?' font-weight="700"':'')+' text-anchor="middle">'+esc(b.label)+'</text>';
     s+='</g>';
   });
   // Umbrales: línea discontinua vertical con su etiqueta (k = posición en barras, con decimales).
   marcas.forEach(m=>{
-    const x=L+m.k*(bw+gap)-gap/2, col=m.color||'#f2b23a', t=esc(m.texto), tw=t.length*5.4+10;
+    const x=L+m.k*(bw+gap)-gap/2, col=m.color||'#f2b23a', t=esc(m.texto), tw=t.length*6.3+14;
     const ax=Math.max(2,Math.min(W-tw-2,m.anchor==='end'?x-tw-3:x+3));   // sin salirse del gráfico (en móvil la etiqueta de la izquierda se cortaba)
-    s+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="16" y2="'+(H-B)+'" stroke="'+col+'" stroke-width="1.4" stroke-dasharray="4 3" opacity=".9"/>'
-     + '<rect x="'+ax.toFixed(1)+'" y="1" width="'+tw.toFixed(1)+'" height="15" rx="7.5" fill="#11161e" stroke="'+col+'" stroke-opacity=".5"/>'
-     + '<text x="'+(ax+tw/2).toFixed(1)+'" y="11.8" font-size="10" font-weight="600" fill="'+col+'" text-anchor="middle">'+t+'</text>';
+    s+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="19" y2="'+(H-B)+'" stroke="'+col+'" stroke-width="1.4" stroke-dasharray="4 3" opacity=".9"/>'
+     + '<rect x="'+ax.toFixed(1)+'" y="1" width="'+tw.toFixed(1)+'" height="18" fill="#11161a"/>'
+     + '<text x="'+(ax+tw/2).toFixed(1)+'" y="14" font-size="12" font-weight="600" fill="'+col+'" text-anchor="middle">'+t+'</text>';
   });
   s+=nums;
-  if(opts.eje) s+='<text x="'+(L+ancho/2).toFixed(1)+'" y="'+(H-6)+'" font-size="10.5" fill="'+G_DIM+'" text-anchor="middle">'+esc(opts.eje)+'</text>';
+  if(opts.eje) s+='<text x="'+(L+ancho/2).toFixed(1)+'" y="'+(H-6)+'" font-size="12" fill="'+G_DIM+'" text-anchor="middle">'+esc(opts.eje)+'</text>';
   el.innerHTML=s;
 }
 // Posición (en barras) de un valor dentro de un histograma con bordes e[0..]; null si cae fuera.
@@ -1795,10 +1858,10 @@ function deltaKpi(v,unidad,mejorSiSube,umbral,dec){
   const igual=Math.abs(v)<umbral;
   const cls=igual||mejorSiSube==null?'eq':((v>0)===mejorSiSube?'up':'dn');
   const n=(+Math.abs(v).toFixed(dec)===0?'':v>0?'+':'−')+Math.abs(v).toFixed(dec).replace('.',',');
-  return '<div class="kpiD '+cls+'">'+(igual?'●':v>0?'▲':'▼')+' '+n+unidad+' <span>vs. periodo anterior</span></div>';
+  return '<div class="kpiD '+cls+'">'+(igual?'<span>igual que antes</span>':(v>0?'▲':'▼')+' '+n+unidad+' <span>que antes</span>')+'</div>';
 }
 // Calidad de enlace LoRa por SNR: rojo al limite, ambar justo, verde holgado.
-const COL_SNR=['#ff6b6b','#ff8f5a','#f0b429','#d8cf4f','#9bdc6a','#3fd67a','#2fb968'];
+const COL_SNR=['#f26b6b','#ff8f5a','#f2b23a','#d8cf4f','#9bdc6a','#3fd67a','#2fb968'];
 // Cada llamada lleva su numero: si llega la respuesta de una vieja (cambio de
 // rango rapido) despues de una nueva, no pinta encima.
 let renderStatsSeq=0, histRakSeq=0;
@@ -1881,17 +1944,17 @@ async function renderStats(forzar,silencioso){
     kpi('Ritmo',porHora,ritmoSub)+
     kpi('SNR mediana',medSnr==null?'—':medSnr.toFixed(1).replace('.',',')+' dB',
         medSnr==null?'':(medSnr>5?'buena':medSnr>0?'aceptable':'al límite'),
-        medSnr==null?null:(medSnr>5?'#3fd67a':medSnr>0?'#f0b429':'#ff6b6b'),
+        medSnr==null?null:(medSnr>5?'#3fd67a':medSnr>0?'#f2b23a':'#f26b6b'),
         prev&&medSnr!=null&&prev.snr!=null?deltaKpi(medSnr-prev.snr,' dB',true,0.5,1):'')+
     kpi('RSSI mediana',medRssi==null?'—':medRssi+' dBm','potencia típica')+
-    kpi('Al límite',snr.length?pctDebil+' %':'—','paquetes con SNR < 0 dB',pctDebil>50?'#f0b429':null,
+    kpi('Al límite',snr.length?pctDebil+' %':'—','paquetes con SNR < 0 dB',pctDebil>50?'#f2b23a':null,
         prev&&snr.length&&prev.deb!=null?deltaKpi(pctDebil-prev.deb,' pts',false,2,0):'')+
     kpi('Ruido de fondo',ruidoAhora==null?'—':Math.round(ruidoAhora)+' dBm','mediana · últimas '+hv+' h',null,
         ruidoAhora!=null&&ruidoAntes!=null?deltaKpi(ruidoAhora-ruidoAntes,' dB',false,1,0):'')+
     kpi('Duplicados',dupAhora==null?'—':Math.round(dupAhora)+' %','de lo que recibe el repetidor',null,
         dupAhora!=null&&dupAntes!=null?deltaKpi(dupAhora-dupAntes,' pts',null,2,0):'')+
-    kpi('Batería',batU?(batU.bat_mv/1000).toFixed(2).replace('.',',')+' V':'—',batU?'última medida '+humanAgo(batU.at*1000):'del repetidor',!batU?null:batU.bat_mv<BAT_REP.baja?'#ff6b6b':batU.bat_mv<BAT_REP.justa?'#f0b429':null)+
-    kpi('Emisión',dutyU?dutyU.duty_cycle.toFixed(2).replace('.',',')+' %':'—','del tiempo · límite legal 10 %',dutyU?(dutyU.duty_cycle<=10?'#3fd67a':'#ff6b6b'):null);
+    kpi('Batería',batU?(batU.bat_mv/1000).toFixed(2).replace('.',',')+' V':'—',batU?'última medida '+humanAgo(batU.at*1000):'del repetidor',!batU?null:batU.bat_mv<BAT_REP.baja?'#f26b6b':batU.bat_mv<BAT_REP.justa?'#f2b23a':null)+
+    kpi('Emisión',dutyU?dutyU.duty_cycle.toFixed(2).replace('.',',')+' %':'—','del tiempo · límite legal 10 %',dutyU?(dutyU.duty_cycle<=10?'#3fd67a':'#f26b6b'):null);
   [...$('#statsKpis').children].forEach((k,i)=>{ k.dataset.g=KPI_G[i]||''; });
   kpiAncha();
   pintarAlertas({muestras,hist,snr:snr.length,pctDebil});
@@ -1926,9 +1989,9 @@ async function renderStats(forzar,silencioso){
     if(v<-125) rssiB[0].n++; else if(v<-115) rssiB[1].n++; else if(v<-105) rssiB[2].n++;
     else if(v<-95) rssiB[3].n++; else if(v<-85) rssiB[4].n++; else if(v<-70) rssiB[5].n++; else rssiB[6].n++;
   }
-  statBars('#rssiChart',rssiB,{vacio,color:(b,i)=>'rgba(94,179,245,'+(0.38+0.62*i/6).toFixed(2)+')',unidad:'dBm',
+  statBars('#rssiChart',rssiB,{vacio,color:(b,i)=>'rgba(203,216,209,'+(0.34+0.66*i/6).toFixed(2)+')',unidad:'dBm',
     eje:'RSSI (dBm) · a la derecha, más fuerte',rotulo:62,
-    marcas:(window.rakEstado&&window.rakEstado.noise!=null)?[{k:posBarra(window.rakEstado.noise,[-125,-115,-105,-95,-85,-70]),texto:'ruido de fondo '+window.rakEstado.noise+' dBm',color:'#a78bfa',anchor:'start'}]:[]});
+    marcas:(window.rakEstado&&window.rakEstado.noise!=null)?[{k:posBarra(window.rakEstado.noise,[-125,-115,-105,-95,-85,-70]),texto:'ruido de fondo '+window.rakEstado.noise+' dBm',color:'#cbd8d1',anchor:'start'}]:[]});
 
   // Actividad por hora (la hora en curso resaltada)
   // En la última hora, tramos de 10 minutos: una sola barra por hora salía casi vacía a las 10:03.
@@ -1946,7 +2009,7 @@ async function renderStats(forzar,silencioso){
     }
   }
   const top=actB.map(b=>b.n).sort((a,b)=>b-a)[2]||1;
-  statBars('#actChart',actB,{vacio,color:b=>b.n>=top&&b.n>0?'#f2b23a':'#3a4452',unidad:'',eje:min10?'tramos de 10 minutos · en ámbar, los 3 con más tráfico':'hora del día · en ámbar, las 3 horas con más tráfico',rotulo:40});
+  statBars('#actChart',actB,{vacio,color:b=>b.n>=top&&b.n>0?'#f2b23a':'#4a5760',unidad:'',eje:min10?'tramos de 10 minutos · en ámbar, los 3 con más tráfico':'hora del día · en ámbar, las 3 horas con más tráfico',rotulo:40});
 
   // Saltos de vecinos. "flood" va aparte: suele ser la mayoria y aplastaba el resto.
   const hopsB=[{label:'directo',n:0},{label:'1 salto',n:0},{label:'2',n:0},{label:'3',n:0},
@@ -1962,7 +2025,7 @@ async function renderStats(forzar,silencioso){
       else hopsB[h].n++;
     }
   }
-  statBars('#hopsChart',hopsB,{color:(b,i)=>i===0?'#3fd67a':'#a78bfa',unidad:'',eje:'saltos hasta el nodo'});
+  statBars('#hopsChart',hopsB,{color:(b,i)=>i===0?'#3fd67a':'#cbd8d1',unidad:'',eje:'saltos hasta el nodo'});
   const extra=$('#hopsExtra');
   if(extra) extra.innerHTML=conocidos
     ? '<b>'+(conocidos-flood)+'</b> con ruta conocida · <b>'+flood+'</b> sin ruta fija (flood) · '+conocidos+' contactos'
@@ -1992,9 +2055,9 @@ function limiteSf(){
 }
 // Etiqueta redondeada sobre el gráfico (se queda dentro del ancho).
 function pildora(cx,cy,t,col,W){
-  const tw=t.length*5.6+16, x=Math.max(2,Math.min(W-tw-2,cx-tw/2));
-  return '<rect x="'+x.toFixed(1)+'" y="'+(cy-10)+'" width="'+tw.toFixed(1)+'" height="20" rx="10" fill="#11161e" stroke="'+col+'" stroke-opacity=".6"/>'+
-         '<text x="'+(x+tw/2).toFixed(1)+'" y="'+(cy+3.6)+'" font-size="10.5" font-weight="600" fill="'+col+'" text-anchor="middle">'+esc(t)+'</text>';
+  const tw=t.length*6.4+16, x=Math.max(2,Math.min(W-tw-2,cx-tw/2));
+  return '<rect x="'+x.toFixed(1)+'" y="'+(cy-10)+'" width="'+tw.toFixed(1)+'" height="20" fill="#11161a" stroke="'+col+'" stroke-opacity=".6"/>'+
+         '<text x="'+(x+tw/2).toFixed(1)+'" y="'+(cy+3.6)+'" font-size="12" font-weight="600" fill="'+col+'" text-anchor="middle">'+esc(t)+'</text>';
 }
 // Los contadores del repetidor suman desde que arrancó: lo útil es la diferencia entre
 // dos medidas seguidas. Un hueco largo o un reinicio (uptime que baja) no se compara.
@@ -2039,9 +2102,9 @@ function pintarSnrHora(muestras,vacio){
   const paso=(ymax-ymin)>30?10:5;
   for(let v=Math.ceil(ymin/paso)*paso;v<=ymax;v+=paso)
     s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+G_GRID+'"/>'+
-       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="10" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
+       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="12" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
   const marca=(v,col,t)=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+col+'" stroke-opacity=".6" stroke-dasharray="4 4"/>'+
-    '<text x="'+(W-R-2)+'" y="'+(Y(v)-4).toFixed(1)+'" font-size="9.5" fill="'+col+'" text-anchor="end">'+t+'</text>';
+    '<text x="'+(W-R-2)+'" y="'+(Y(v)-4).toFixed(1)+'" font-size="12" fill="'+col+'" text-anchor="end">'+t+'</text>';
   s+=marca(0,'#f2b23a','0 dB · justo');
   if(lim>=ymin) s+=marca(lim,'#f26b6b','límite SF'+sf+' · '+String(lim).replace('.',',')+' dB');
   // tramos de horas seguidas con datos
@@ -2064,7 +2127,7 @@ function pintarSnrHora(muestras,vacio){
     const peor=hs.reduce((a,h)=>med[h]<med[a]?h:a,hs[0]), mejor=Math.max(...hs.map(h=>med[h]));
     if(mejor-med[peor]>=3) s+=pildora(Math.min(Math.max(X(peor),L+55),W-R-55),Math.max(T+8,Y(med[peor])-20),'peor a las '+hh2(peor)+' h','#f2b23a',W);
   }
-  for(let h=0;h<24;h+=3) s+='<text x="'+X(h).toFixed(1)+'" y="'+(H-8)+'" font-size="10.5" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
+  for(let h=0;h<24;h+=3) s+='<text x="'+X(h).toFixed(1)+'" y="'+(H-8)+'" font-size="12" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
   el.innerHTML=s;
 }
 
@@ -2082,14 +2145,14 @@ function pintarMapaCalor(datos){
   for(let r=0;r<7;r++){
     const dia=new Date(hoy); dia.setDate(hoy.getDate()-(6-r));
     const y=T+r*(ch+3), nom=DIAS_ES[dia.getDay()];
-    s+='<text x="'+(L-7)+'" y="'+(y+ch/2+3.5).toFixed(1)+'" font-size="10.5" fill="'+(r===6?'#e8eef4':G_TXT)+'"'+(r===6?' font-weight="700"':'')+' text-anchor="end">'+nom+'</text>';
+    s+='<text x="'+(L-7)+'" y="'+(y+ch/2+3.5).toFixed(1)+'" font-size="12" fill="'+(r===6?'#f0f3f1':G_TXT)+'"'+(r===6?' font-weight="700"':'')+' text-anchor="end">'+nom+'</text>';
     for(let h=0;h<24;h++){
       const ini=new Date(dia.getFullYear(),dia.getMonth(),dia.getDate(),h).getTime()/1000;
       const fin=new Date(dia.getFullYear(),dia.getMonth(),dia.getDate(),h+1).getTime()/1000;
       let e=null;   // las horas repetidas del cambio de octubre se suman en una casilla
       for(let t=Math.floor(ini/3600)*3600;t<fin;t+=3600){ const q=mapa.get(t); if(q) e=e?{n:e.n+q.n,snr:q.n>e.n?q.snr:e.snr}:q; }
       const x=(L+h*cw).toFixed(1);
-      const base='x="'+x+'" y="'+y.toFixed(1)+'" width="'+(cw-2).toFixed(1)+'" height="'+ch.toFixed(1)+'" rx="4"';
+      const base='x="'+x+'" y="'+y.toFixed(1)+'" width="'+(cw-2).toFixed(1)+'" height="'+ch.toFixed(1)+'"';
       const cuando=nom+' '+dia.getDate()+'/'+(dia.getMonth()+1)+' · '+hh2(h)+' h';
       if(ini>ahoraS) s+='<rect '+base+' fill="none" stroke="'+G_GRID+'"/>';
       else if(e) s+='<rect '+base+' class="cel" style="animation-delay:'+(h*16+r*30)+'ms" fill="#3fd67a" fill-opacity="'+(0.14+0.8*Math.sqrt(e.n/max)).toFixed(2)+'"><title>'+cuando+' · '+e.n+(e.n===1?' paquete':' paquetes')+(e.snr!=null?' · SNR mediana '+e.snr.toFixed(1).replace('.',',')+' dB':'')+'</title></rect>';
@@ -2097,7 +2160,7 @@ function pintarMapaCalor(datos){
       else s+='<rect '+base+' fill="#3fd67a" fill-opacity=".05"><title>'+cuando+' · ningún paquete (o nadie escuchando: puente o WIO apagado)</title></rect>';
     }
   }
-  for(let h=0;h<24;h+=3) s+='<text x="'+(L+h*cw+(cw-2)/2).toFixed(1)+'" y="'+(H-6)+'" font-size="10.5" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
+  for(let h=0;h<24;h+=3) s+='<text x="'+(L+h*cw+(cw-2)/2).toFixed(1)+'" y="'+(H-6)+'" font-size="12" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
   el.innerHTML=s;
   const pie=$('#mapaCalorPie');
   if(pie){
@@ -2121,29 +2184,29 @@ function pintarTrafico(hist){
   const totFl=b.reduce((a,x)=>a+x.fl,0), totDi=b.reduce((a,x)=>a+x.di,0), totDu=b.reduce((a,x)=>a+x.du,0);
   if(!(totFl+totDi)){ svgVacio(el,W,H,'Aún sin medidas del repetidor en las últimas 24 h'); if(extra) extra.textContent=''; return; }
   if(extra) extra.innerHTML='<b>'+(totFl+totDi).toLocaleString('es-ES')+'</b> recibidos · <b>'+Math.round(100*totFl/(totFl+totDi))+' %</b> por inundación · duplicados <b>'+Math.min(100,Math.round(100*totDu/(totFl+totDi)))+' %</b>';
-  const L=36,R=34,T=26,B=26, bw=(W-L-R)/24;
+  const L=36,R=46,T=26,B=26, bw=(W-L-R)/24;
   const max=Math.max(1,...b.map(x=>x.fl+x.di)), paso=Math.max(1,pasoBonito(max,4)), tope=Math.ceil(max/paso)*paso;
   const Y=v=>T+(H-T-B)*(1-v/tope), YP=p=>T+(H-T-B)*(1-p/100);
   let s='';
   for(let v=0;v<=tope;v+=paso)
     s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
-       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="10" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
-  for(const p of [0,50,100]) s+='<text x="'+(W-R+6)+'" y="'+(YP(p)+3.5).toFixed(1)+'" font-size="10" fill="#f2b23a" fill-opacity=".8">'+p+' %</text>';
+       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="12" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
+  for(const p of [0,50,100]) s+='<text x="'+(W-R+6)+'" y="'+(YP(p)+3.5).toFixed(1)+'" font-size="12" fill="#f2b23a" fill-opacity=".8">'+p+' %</text>';
   const pts=[];
   b.forEach((x,i)=>{
     const xx=L+i*bw, h=new Date((ini+i*3600)*1000).getHours(), tot=x.fl+x.di, pd=tot?Math.min(100,100*x.du/tot):null;
     s+='<g class="gbar" style="--d:'+(i*22)+'ms"><title>'+hh2(h)+' h · '+x.fl+' a todos (inundación) · '+x.di+' directos'+(pd!=null?' · '+Math.round(pd)+' % duplicados':'')+'</title>'+
        '<rect x="'+xx.toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+(H-T-B)+'" fill="transparent"/>';
-    if(x.fl) s+='<rect x="'+xx.toFixed(1)+'" y="'+Y(x.fl).toFixed(1)+'" width="'+(bw-3).toFixed(1)+'" height="'+(Y(0)-Y(x.fl)).toFixed(1)+'" rx="2" fill="#a78bfa"/>';
-    if(x.di) s+='<rect x="'+xx.toFixed(1)+'" y="'+Y(x.fl+x.di).toFixed(1)+'" width="'+(bw-3).toFixed(1)+'" height="'+(Y(x.fl)-Y(x.fl+x.di)).toFixed(1)+'" rx="2" fill="#5aaef0"/>';
+    if(x.fl) s+='<rect x="'+xx.toFixed(1)+'" y="'+Y(x.fl).toFixed(1)+'" width="'+(bw-3).toFixed(1)+'" height="'+(Y(0)-Y(x.fl)).toFixed(1)+'" fill="#cbd8d1"/>';
+    if(x.di) s+='<rect x="'+xx.toFixed(1)+'" y="'+Y(x.fl+x.di).toFixed(1)+'" width="'+(bw-3).toFixed(1)+'" height="'+(Y(x.fl)-Y(x.fl+x.di)).toFixed(1)+'" fill="#5aaef0"/>';
     s+='</g>';
     if(pd!=null) pts.push((pts.length?'L':'M')+(xx+(bw-3)/2).toFixed(1)+','+YP(pd).toFixed(1));
-    if(i%3===0) s+='<text x="'+(xx+bw/2).toFixed(1)+'" y="'+(H-8)+'" font-size="10.5" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
+    if(i%3===0) s+='<text x="'+(xx+bw/2).toFixed(1)+'" y="'+(H-8)+'" font-size="12" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
   });
   if(pts.length>1) s+='<path d="'+pts.join(' ')+'" fill="none" stroke="#f2b23a" stroke-width="2" stroke-linejoin="round"/>';
-  s+='<rect x="'+L+'" y="6" width="9" height="9" rx="2" fill="#a78bfa"/><text x="'+(L+14)+'" y="14.5" font-size="10" fill="'+G_TXT+'">inundación (a todos)</text>'+
-     '<rect x="'+(L+128)+'" y="6" width="9" height="9" rx="2" fill="#5aaef0"/><text x="'+(L+142)+'" y="14.5" font-size="10" fill="'+G_TXT+'">directo</text>'+
-     '<rect x="'+(L+192)+'" y="9" width="14" height="3" fill="#f2b23a"/><text x="'+(L+211)+'" y="14.5" font-size="10" fill="'+G_TXT+'">duplicados</text>';
+  s+='<rect x="'+L+'" y="6" width="9" height="9" fill="#cbd8d1"/><text x="'+(L+14)+'" y="14.5" font-size="12" fill="'+G_TXT+'">inundación (a todos)</text>'+
+     '<rect x="'+(L+150)+'" y="6" width="9" height="9" fill="#5aaef0"/><text x="'+(L+164)+'" y="14.5" font-size="12" fill="'+G_TXT+'">directo</text>'+
+     '<rect x="'+(L+222)+'" y="9" width="14" height="3" fill="#f2b23a"/><text x="'+(L+241)+'" y="14.5" font-size="12" fill="'+G_TXT+'">duplicados</text>';
   el.innerHTML=s;
 }
 
@@ -2156,7 +2219,7 @@ function pintarAire(hist){
     .map(d=>({at:d.at,rx:100*d.rx/d.up,tx:100*d.tx/d.up}));
   if(pts.length<3){ svgVacio(el,W,H,'Aún sin medidas del repetidor en las últimas 24 h'); if(extra) extra.textContent=''; return; }
   const mRx=pts.reduce((a,p)=>a+p.rx,0)/pts.length, mTx=pts.reduce((a,p)=>a+p.tx,0)/pts.length;
-  if(extra) extra.innerHTML='Media 24 h: oye <b>'+mRx.toFixed(1).replace('.',',')+' %</b> · emite <b style="color:'+(mTx<=10?'#3fd67a':'#ff6b6b')+'">'+mTx.toFixed(1).replace('.',',')+' %</b> (límite 10 %)';
+  if(extra) extra.innerHTML='Media 24 h: oye <b>'+mRx.toFixed(1).replace('.',',')+' %</b> · emite <b style="color:'+(mTx<=10?'#3fd67a':'#f26b6b')+'">'+mTx.toFixed(1).replace('.',',')+' %</b> (límite 10 %)';
   const L=36,R=10,T=26,B=26;
   const ymax=Math.max(12,Math.ceil(Math.max(...pts.map(p=>Math.max(p.rx,p.tx)))*1.15/5)*5);
   const X=at=>L+(W-L-R)*((at-t0)/(24*3600)), Y=v=>T+(H-T-B)*(1-v/ymax);
@@ -2164,9 +2227,9 @@ function pintarAire(hist){
   const paso=ymax>40?10:5;
   for(let v=0;v<=ymax;v+=paso)
     s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
-       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="10" fill="'+G_DIM+'" text-anchor="end">'+v+' %</text>';
+       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="12" fill="'+G_DIM+'" text-anchor="end">'+v+' %</text>';
   s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(10).toFixed(1)+'" y2="'+Y(10).toFixed(1)+'" stroke="#f26b6b" stroke-opacity=".6" stroke-dasharray="4 4"/>'+
-     '<text x="'+(W-R-2)+'" y="'+(Y(10)-4).toFixed(1)+'" font-size="9.5" fill="#f26b6b" text-anchor="end">límite legal de emisión · 10 %</text>';
+     '<text x="'+(W-R-2)+'" y="'+(Y(10)-4).toFixed(1)+'" font-size="12" fill="#f26b6b" text-anchor="end">límite legal de emisión · 10 %</text>';
   for(const tr of tramos(pts,5400)){
     if(tr.length>1){
       s+='<path d="M'+X(tr[0].at).toFixed(1)+','+Y(0).toFixed(1)+' '+tr.map(p=>'L'+X(p.at).toFixed(1)+','+Y(p.rx).toFixed(1)).join(' ')+' L'+X(tr[tr.length-1].at).toFixed(1)+','+Y(0).toFixed(1)+'Z" fill="#5aaef0" fill-opacity=".22"/>';
@@ -2181,10 +2244,10 @@ function pintarAire(hist){
   const h0=new Date(t0*1000); h0.setMinutes(0,0,0);
   for(let k=1;k<=24;k++){
     const t=h0.getTime()/1000+k*3600, hr=new Date(t*1000).getHours();
-    if(hr%3===0 && t>=t0 && t<=ahoraS) s+='<text x="'+X(t).toFixed(1)+'" y="'+(H-8)+'" font-size="10.5" fill="'+G_TXT+'" text-anchor="middle">'+hh2(hr)+'h</text>';
+    if(hr%3===0 && t>=t0 && t<=ahoraS) s+='<text x="'+X(t).toFixed(1)+'" y="'+(H-8)+'" font-size="12" fill="'+G_TXT+'" text-anchor="middle">'+hh2(hr)+'h</text>';
   }
-  s+='<rect x="'+L+'" y="9" width="14" height="3" fill="#5aaef0"/><text x="'+(L+19)+'" y="14.5" font-size="10" fill="'+G_TXT+'">el aire ocupado (oír)</text>'+
-     '<rect x="'+(L+140)+'" y="9" width="14" height="3" fill="#3fd67a"/><text x="'+(L+159)+'" y="14.5" font-size="10" fill="'+G_TXT+'">lo que emite tu repetidor</text>';
+  s+='<rect x="'+L+'" y="9" width="14" height="3" fill="#5aaef0"/><text x="'+(L+19)+'" y="14.5" font-size="12" fill="'+G_TXT+'">el aire ocupado (oír)</text>'+
+     '<rect x="'+(L+158)+'" y="9" width="14" height="3" fill="#3fd67a"/><text x="'+(L+177)+'" y="14.5" font-size="12" fill="'+G_TXT+'">lo que emite tu repetidor</text>';
   el.innerHTML=s;
 }
 
@@ -2203,12 +2266,12 @@ function pintarRuido(hist){
   let s='';
   for(let v=Math.ceil(lo/5)*5;v<=hi;v+=5)
     s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
-       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="10" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
+       '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="12" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
   s+='<rect x="'+L+'" y="'+Y(base+2).toFixed(1)+'" width="'+(W-L-R)+'" height="'+(Y(base-2)-Y(base+2)).toFixed(1)+'" fill="#3fd67a" fill-opacity=".08"/>'+
-     '<text x="'+(L+4)+'" y="'+(Y(base+2)-3).toFixed(1)+'" font-size="9.5" fill="#3fd67a">zona normal</text>';
+     '<text x="'+(L+4)+'" y="'+(Y(base+2)-3).toFixed(1)+'" font-size="12" fill="#3fd67a">zona normal</text>';
   for(const tr of tramos(pts,7200)){
-    if(tr.length>1) s+='<path d="'+tr.map((p,i)=>(i?'L':'M')+X(p.at).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')+'" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linejoin="round"/>';
-    else s+='<circle cx="'+X(tr[0].at).toFixed(1)+'" cy="'+Y(tr[0].v).toFixed(1)+'" r="2" fill="#a78bfa"/>';
+    if(tr.length>1) s+='<path d="'+tr.map((p,i)=>(i?'L':'M')+X(p.at).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')+'" fill="none" stroke="#cbd8d1" stroke-width="1.6" stroke-linejoin="round"/>';
+    else s+='<circle cx="'+X(tr[0].at).toFixed(1)+'" cy="'+Y(tr[0].v).toFixed(1)+'" r="2" fill="#cbd8d1"/>';
   }
   for(const p of pts){
     const f=new Date(p.at*1000);
@@ -2223,7 +2286,7 @@ function pintarRuido(hist){
   const dia=new Date(tIni*1000); dia.setHours(0,0,0,0);
   for(let d=new Date(dia);d.getTime()/1000<t1;d.setDate(d.getDate()+1)){
     const a=Math.max(d.getTime()/1000,tIni), b2=Math.min(d.getTime()/1000+86400,t1);
-    if(X(b2)-X(a)>26) s+='<text x="'+((X(a)+X(b2))/2).toFixed(1)+'" y="'+(H-8)+'" font-size="10.5" fill="'+G_TXT+'" text-anchor="middle">'+DIAS_ES[d.getDay()]+'</text>';
+    if(X(b2)-X(a)>26) s+='<text x="'+((X(a)+X(b2))/2).toFixed(1)+'" y="'+(H-8)+'" font-size="12" fill="'+G_TXT+'" text-anchor="middle">'+DIAS_ES[d.getDay()]+'</text>';
   }
   el.innerHTML=s;
 }
@@ -2409,9 +2472,9 @@ function gestionRepetidorEstado(){
 }
 new MutationObserver(()=>{
   const t=$('#rak-legal-out').textContent, c=$('#g-legal-chip');
-  if(/✅ LEGAL/.test(t)){ c.className='gchip ok'; c.textContent='Todo en regla'; }
-  else if(/❌ REVISAR/.test(t)){ c.className='gchip warn'; c.textContent='Revisar'; }
-  else if(/❓/.test(t)){ c.className='gchip warn'; c.textContent='Sin veredicto'; }
+  if(/^Cumple/m.test(t)){ c.className='gchip ok'; c.textContent='Todo en regla'; }
+  else if(/^Revisar/m.test(t)){ c.className='gchip warn'; c.textContent='Revisar'; }
+  else if(/^Sin veredicto/m.test(t)){ c.className='gchip warn'; c.textContent='Sin veredicto'; }
   else { c.className='gchip off'; c.textContent='Sin comprobar'; }
 }).observe($('#rak-legal-out'),{childList:true,characterData:true,subtree:true});
 
@@ -2440,7 +2503,7 @@ function gestionSync(){
   });
   const rel=(($('#status-relay')||{}).textContent||'—').trim(), rc=$('#g-relay-chip');
   $('#g-relay-txt').textContent=rel;
-  const ok=/activo/i.test(rel);
+  const ok=rel!=='—'&&!/^(Ninguno|sin conexión)/i.test(rel);
   rc.className='gchip '+(ok?'ok':(rel==='—'?'off':'warn')); rc.textContent=ok?'● Conectado':(rel==='—'?'—':'● Sin enlace');
   gestionRepetidorEstado();
   // Sin ningún WIO no se puede abrir sesión: se dice antes de escribir la contraseña.
@@ -2569,7 +2632,7 @@ async function pintarHistoricoRak(){
   if(s.length>=2){
     const bat=s.map(x=>x.bat_mv/1000), maxDuty=Math.max(...s.map(x=>x.duty_cycle));
     $('#repHistInfo').innerHTML='<b>'+s.length+'</b> medidas · batería '+Math.min(...bat).toFixed(2).replace('.',',')+'–'+Math.max(...bat).toFixed(2).replace('.',',')+
-      ' V · emisión máxima <b style="color:'+(maxDuty<=10?'#3fd67a':'#ff6b6b')+'">'+maxDuty.toFixed(2).replace('.',',')+' %</b> '+
+      ' V · emisión máxima <b style="color:'+(maxDuty<=10?'#3fd67a':'#f26b6b')+'">'+maxDuty.toFixed(2).replace('.',',')+' %</b> '+
       (maxDuty<=10?'(dentro del 10 % legal)':'(¡por encima del 10 % legal!)')+
       (Date.now()/1000-s[s.length-1].at>3600?' · <b style="color:#e0b04a">última medida '+humanAgo(s[s.length-1].at*1000)+'</b>':'');
   }
@@ -2606,15 +2669,12 @@ function dibujarHistoricoRak(){
     return out.filter(c=>c.length);
   };
   const camino=pts=>'M'+pts.map(p=>f(p[0])+','+f(p[1])).join('L');
-  const serie=(vals,Yf,base,col,grad)=>tramos(vals,Yf).map(pts=>pts.length>1
-    ? '<path d="'+camino(pts)+'L'+f(pts[pts.length-1][0])+','+f(base)+'L'+f(pts[0][0])+','+f(base)+'Z" fill="url(#'+grad+')"/>'+
+  const serie=(vals,Yf,base,col)=>tramos(vals,Yf).map(pts=>pts.length>1
+    ? '<path d="'+camino(pts)+'L'+f(pts[pts.length-1][0])+','+f(base)+'L'+f(pts[0][0])+','+f(base)+'Z" fill="'+col+'" fill-opacity=".13"/>'+
       '<path d="'+camino(pts)+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round"/>'
     : '<circle cx="'+f(pts[0][0])+'" cy="'+f(pts[0][1])+'" r="2.5" fill="'+col+'"/>').join('');
-  const txt=(x,y,v,anchor,col,extra)=>'<text x="'+f(x)+'" y="'+f(y)+'" font-size="10.5" fill="'+(col||G_TXT)+'" text-anchor="'+anchor+'"'+(extra||'')+'>'+v+'</text>';
-  let svg='<defs>'+
-    '<linearGradient id="gBat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fd67a" stop-opacity=".28"/><stop offset="1" stop-color="#3fd67a" stop-opacity="0"/></linearGradient>'+
-    '<linearGradient id="gDuty" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0b429" stop-opacity=".30"/><stop offset="1" stop-color="#f0b429" stop-opacity="0"/></linearGradient>'+
-    '</defs>';
+  const txt=(x,y,v,anchor,col,extra)=>'<text x="'+f(x)+'" y="'+f(y)+'" font-size="12" fill="'+(col||G_TXT)+'" text-anchor="'+anchor+'"'+(extra||'')+'>'+v+'</text>';
+  let svg='';
   // Rejilla de cada panel
   for(let v=bLo;v<=bHi+1e-9;v+=bPaso){
     svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YB(v))+'" y2="'+f(YB(v))+'" stroke="'+G_GRID+'" stroke-dasharray="3,4"/>'+
@@ -2624,8 +2684,8 @@ function dibujarHistoricoRak(){
     svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YD(v))+'" y2="'+f(YD(v))+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
          txt(L-8,YD(v)+3.5,String(+v.toFixed(2)).replace('.',',')+' %','end','#e0b04a');
   }
-  if(dHi>=10) svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YD(10))+'" y2="'+f(YD(10))+'" stroke="#ff6b6b" stroke-dasharray="6,4"/>'+
-                   txt(W-R-4,YD(10)-4,'límite legal 10 %','end','#ff6b6b');
+  if(dHi>=10) svg+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(YD(10))+'" y2="'+f(YD(10))+'" stroke="#f26b6b" stroke-dasharray="6,4"/>'+
+                   txt(W-R-4,YD(10)-4,'límite legal 10 %','end','#f26b6b');
   // Marcas de tiempo: medianoches si hay varios dias, cada 6 h si no.
   const span=t1-t0, marcas=[];
   const d=new Date(t0*1000);
@@ -2642,7 +2702,7 @@ function dibujarHistoricoRak(){
   for(const [at,et] of marcas){
     if(at<=t0) continue;
     const x=X(at);
-    svg+='<line x1="'+f(x)+'" x2="'+f(x)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="'+G_GRID+'"/>'+txt(x,H-B+17,et,'middle');
+    svg+='<line x1="'+f(x)+'" x2="'+f(x)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="'+G_GRID+'"/>'+txt(Math.min(x,W-et.length*3.2-2),H-B+17,et,'middle');
   }
   // Huecos largos: se sombrean en los dos paneles, rotulados una sola vez.
   for(let i=1;i<s.length;i++){
@@ -2651,9 +2711,9 @@ function dibujarHistoricoRak(){
     if(x1-x0<8) continue;
     svg+='<rect x="'+f(x0)+'" y="'+T+'" width="'+f(x1-x0)+'" height="'+(H-T-B)+'" fill="url(#rayas)" opacity=".9"/>';
     if(x1-x0>62){
-      const h=Math.round((s[i].at-s[i-1].at)/3600), t=(x1-x0>110?'sin datos · '+h+' h':h+' h'), tw=t.length*5.6+14, cx=(x0+x1)/2, cy=yB0+hB+SEP/2;
-      svg+='<rect x="'+f(cx-tw/2)+'" y="'+f(cy-8)+'" width="'+f(tw)+'" height="17" rx="8.5" fill="#11161e" stroke="#f2b23a" stroke-opacity=".5"/>'
-         + '<text x="'+f(cx)+'" y="'+f(cy+4)+'" text-anchor="middle" font-size="10.5" font-weight="600" fill="#f2b23a">'+t+'</text>';
+      const h=Math.round((s[i].at-s[i-1].at)/3600), t=(x1-x0>110?'sin datos · '+h+' h':h+' h'), tw=t.length*6.4+14, cx=(x0+x1)/2, cy=yB0+hB+SEP/2;
+      svg+='<rect x="'+f(cx-tw/2)+'" y="'+f(cy-8)+'" width="'+f(tw)+'" height="17" fill="#11161a" stroke="#f2b23a" stroke-opacity=".5"/>'
+         + '<text x="'+f(cx)+'" y="'+f(cy+4)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#f2b23a">'+t+'</text>';
     }
   }
   if(t1>ultima){
@@ -2664,13 +2724,13 @@ function dibujarHistoricoRak(){
     }
   }
   svg='<defs><pattern id="rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'+
-      '<rect width="6" height="6" fill="#0c1118"/><line x1="0" y1="0" x2="0" y2="6" stroke="#161f2b" stroke-width="3"/></pattern></defs>'+svg;
-  svg+=serie(bat,YB,yB0+hB,'#3fd67a','gBat');
-  svg+=serie(duty,YD,yD0+hD,'#f0b429','gDuty');
+      '<rect width="6" height="6" fill="#161c21"/><line x1="0" y1="0" x2="0" y2="6" stroke="#28323a" stroke-width="3"/></pattern></defs>'+svg;
+  svg+=serie(bat,YB,yB0+hB,'#3fd67a');
+  svg+=serie(duty,YD,yD0+hD,'#f2b23a');
   // Rotulos al final: si no, el rayado de un hueco los tapaba.
-  const rotulo=(y,t,col)=>'<rect x="'+(L-2)+'" y="'+(y-12)+'" width="'+(t.length*6.6+10)+'" height="17" rx="4" fill="#0f151f" opacity=".85"/>'+
+  const rotulo=(y,t,col)=>'<rect x="'+(L-2)+'" y="'+(y-12)+'" width="'+(t.length*6.6+10)+'" height="17" fill="#11161a" opacity=".85"/>'+
     txt(L+3,y,t,'start',col,' font-weight="700"');
-  svg+=rotulo(T-10,'🔋 Batería','#3fd67a')+rotulo(yD0-14,'📡 Emisión (duty cycle)','#f0b429');
+  svg+=rotulo(T-10,'Batería','#3fd67a')+rotulo(yD0-14,'Emisión (duty cycle)','#f2b23a');
   svg+='<g id="repHover" style="pointer-events:none"></g>'+
        '<rect id="repHoverZona" x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(H-T-B)+'" fill="transparent"/>';
   el.innerHTML=svg;
@@ -2687,11 +2747,11 @@ function dibujarHistoricoRak(){
     const cuando=new Date(p.at*1000).toLocaleString('es-ES', {weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
     const l1=cuando, l2=(p.bat_mv/1000).toFixed(2).replace('.',',')+' V · '+p.duty_cycle.toFixed(2).replace('.',',')+' % emisión';
     const bw=Math.max(l1.length,l2.length)*6.4+18, bx=Math.min(Math.max(px+10,L),W-R-bw), by=T+4;
-    capa.innerHTML='<line x1="'+f(px)+'" x2="'+f(px)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#e8eef4" stroke-opacity=".35"/>'+
-      '<circle cx="'+f(px)+'" cy="'+f(YB(bat[k]))+'" r="4" fill="#3fd67a" stroke="#0b1017" stroke-width="2"/>'+
-      '<circle cx="'+f(px)+'" cy="'+f(YD(duty[k]))+'" r="4" fill="#f0b429" stroke="#0b1017" stroke-width="2"/>'+
-      '<rect x="'+f(bx)+'" y="'+by+'" width="'+f(bw)+'" height="40" rx="7" fill="#0b1017" stroke="#2a3748"/>'+
-      txt(bx+9,by+16,esc(l1),'start','#c8d2e0',' font-weight="700"')+txt(bx+9,by+31,esc(l2),'start',G_TXT);
+    capa.innerHTML='<line x1="'+f(px)+'" x2="'+f(px)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#f0f3f1" stroke-opacity=".35"/>'+
+      '<circle cx="'+f(px)+'" cy="'+f(YB(bat[k]))+'" r="4" fill="#3fd67a" stroke="#0c1013" stroke-width="2"/>'+
+      '<circle cx="'+f(px)+'" cy="'+f(YD(duty[k]))+'" r="4" fill="#f2b23a" stroke="#0c1013" stroke-width="2"/>'+
+      '<rect x="'+f(bx)+'" y="'+by+'" width="'+f(bw)+'" height="40" fill="#28323a"/>'+
+      txt(bx+9,by+16,esc(l1),'start','#dfe5e2',' font-weight="700"')+txt(bx+9,by+31,esc(l2),'start',G_TXT);
   };
   zona.addEventListener('mousemove',mover);
   zona.addEventListener('touchstart',mover,{passive:true});
@@ -2977,7 +3037,7 @@ $('#ccBuscar').addEventListener('input',pintarContactos);
   $('#mapHint')?.remove();
   $('#btn-map-fullscreen')?.remove();
   const btn=document.createElement('button'); btn.className='devTab'; btn.dataset.dev='mapa';
-  btn.innerHTML='<span class="devTabIcon">🗺️</span><span class="devTabInfo"><span class="devTabName">Mapa</span><span class="devTabSub">capas, vecinos y enlaces</span></span>';
+  btn.innerHTML='<span class="devTabInfo"><span class="devTabName">Mapa</span><span class="devTabSub">capas, vecinos y enlaces</span></span>';
   $('.devSidebar').appendChild(btn);
   // Al cambiar de ficha cambia el alto del panel: el mapa debe recolocarse o
   // deja rectángulos negros (visto en el teléfono, 19/10).
@@ -3138,16 +3198,18 @@ function pintarEqMap(){
   pintarVecEstado();
   if(typeof map==='undefined' || !$('#map').offsetParent) return;
   map.invalidateSize();
+  // Al pasar del Panel al Chat cambia la columna que tapa: lo que estabas mirando sigue a la vista.
+  if(!$('#tab-chat.on .chat-full')){ const h=huecoMapa(), c=(h.i-h.d)/2, dx=(map._corrido??c)-c; map._corrido=c; if(dx) map.panBy([dx,0],{animate:false}); }
   const est=window.rakEstado, sinRak=!est||est.vieja;
   const usbOff=!!(window.cajaInfo&&window.cajaInfo.usb==='off');
   if(avisoRak){ map.removeLayer(avisoRak); avisoRak=null; }
   if(usbOff && !sinRak){
-    avisoRak=L.marker(REPEATER_POS,{icon:mapPin('📡',38,'#2a2210','#f2b23a'),zIndexOffset:2000,interactive:false}).addTo(map)
+    avisoRak=L.marker(REPEATER_POS,{icon:mapPin('repetidor',38,'#2e2717','#f2b23a'),zIndexOffset:9000,interactive:false}).addTo(map)
       .bindTooltip(esc(REP_NOMBRE)+' · USB de la caja cortado'+(window.cajaInfo.temp?' · caja '+(+window.cajaInfo.temp).toFixed(1).replace('.',',')+' °C':''),
         {permanent:true,direction:'right',className:'eqTag eqAviso',offset:[18,0]});
   }
   if(sinRak){
-    avisoRak=L.marker(REPEATER_POS,{icon:mapPin('📡',38,'#2a2210','#f2b23a'),zIndexOffset:2000,interactive:false}).addTo(map)
+    avisoRak=L.marker(REPEATER_POS,{icon:mapPin('repetidor',38,'#2e2717','#f2b23a'),zIndexOffset:9000,interactive:false}).addTo(map)
       .bindTooltip(esc(REP_NOMBRE)+' · sin señal del repetidor'+(est&&est.at?' · '+esc(humanAgo(est.at*1000)):'')+(usbOff?' · USB cortado':''),
         {permanent:true,direction:'right',className:'eqTag eqAviso',offset:[18,0]});
   }
@@ -3156,8 +3218,7 @@ function pintarEqMap(){
     const pts=[REPEATER_POS];
     for(const m of Object.values(wMarkers)) if(m) pts.push(m.getLatLng());
     layerNeighbors.eachLayer(m=>{ if(m.getLatLng && distKm(REPEATER_POS,[m.getLatLng().lat,m.getLatLng().lng])<=30) pts.push(m.getLatLng()); });
-    const ancho=window.innerWidth>860;
-    map.fitBounds(L.latLngBounds(pts).pad(.2),ancho?{paddingTopLeft:[Math.round(436*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--esc'))||1))+30,40],paddingBottomRight:[Math.round(340*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--esc'))||1))+30,60],maxZoom:13}:{paddingBottomRight:[0,Math.round(window.innerHeight*.45)],maxZoom:13});
+    map.fitBounds(L.latLngBounds(pts).pad(.12),{...margenes(),maxZoom:13});
     map._centradoPanel=true;
   }
 }
@@ -3279,7 +3340,7 @@ async function updateStatusBar(){
     // mas la bateria del ultimo estado guardado si esta baja.
     const resumenWio=(w,idx)=>{
       const st=loadNodeState(idx)||{};
-      const bateria = st.batt!=null && st.batt<BATERIA_BAJA ? '🔋 '+st.batt+' %' : '';
+      const bateria = st.batt!=null && st.batt<BATERIA_BAJA ? 'batería '+st.batt+' %' : '';
       let txt, color;
       if(!s.relay) return {txt:'sin puente',color:'var(--warn)',bateria,motivo:SIN_PUENTE};
       if(w.connected){ txt='conectado'; color='var(--acc)'; }
@@ -3297,7 +3358,7 @@ async function updateStatusBar(){
       document.getElementById('devtabdot-w'+i)?.classList.toggle('pausa',!!w.pausado);
     });
     // El repetidor solo se mide por LoRa (no tiene Bluetooth): su estado sale del historico.
-    rakEl.textContent = rakResumen || 'por LoRa · sin medidas aún';
+    rakEl.textContent = rakResumen || 'sin medidas aún';
     rakEl.style.color = rakResumenColor || 'var(--dim2)';
 
     // Mismo dato, reflejado en el punto de estado de cada pestana de Equipos.
@@ -3316,12 +3377,24 @@ async function updateStatusBar(){
       const w=W[i], rr=R[i];
       marcaTab('w'+i, vivo(w), w.last_push_at, vivo(w) ? rr.bateria : (w.connected ? 'enlazado, no contesta' : (rr.motivo ? 'no responde' : rr.bateria)));
       $('#devtabdot-w'+i)?.classList.toggle('warn', w.connected && !vivo(w));
+      pintarSinWio(i,w,s.relay);
     });
     marcaTab('rak', rakVivo, null);
     $('#devtabdot-rak')?.classList.toggle('warn', !rakVivo && !!rakResumen);
 
   }catch(e){ relayEl.textContent='sin conexión al puente'; relayEl.style.color='var(--err)'; }
 }
+// Con el WIO apagado la ficha se quedaba en blanco: qué hacer y qué se puede mirar mientras tanto.
+function pintarSinWio(i,w,relay){
+  const c=$('#devpanel-w'+i+' .devPanelBody'); if(!c) return;
+  let d=c.querySelector('.sinWio'); if(!d){ d=document.createElement('div'); d.className='sinWio'; c.append(d); }
+  const n=((loadNeighbors(i)||{}).contacts||[]).length;
+  const h=w.connected||w.pausado?'':'<p>'+(relay?'Se busca solo: enciéndelo cerca del puente Bluetooth y aparece aquí sin tocar nada.'
+      :'Los WIO vuelven solos en cuanto arranque un puente, en la Raspberry o en un PC.')+'</p><p>Lo que ya oyó sigue guardado:</p>'+
+    (n?'<button type="button" data-tab-ir="nodos">Ver sus '+n+' nodos</button>':'')+'<button type="button" data-tab-ir="chat">Leer los mensajes</button>';
+  if(d._h!==h){ d.innerHTML=h; d._h=h; }
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-tab-ir]'); if(b) showTab(b.dataset.tabIr); });
 updateStatusBar();
 window.addEventListener('load',updateStatusBar);
 
@@ -3341,7 +3414,7 @@ async function pintarRakVivo(){
     const v=s.bat_mv/1000, pctBat=Math.round(Math.max(0,Math.min(100,(v-3.3)/0.9*100)));
     const hace24=todas.reduce((a,x)=>Math.abs(x.at-(s.at-86400))<Math.abs(a.at-(s.at-86400))?x:a,todas[0]);
     const dV=(Math.abs(hace24.at-(s.at-86400))<3*3600) ? v-hace24.bat_mv/1000 : null;
-    const tend = dV==null ? '' : Math.abs(dV)<0.02 ? ' <span class="tend">= 24 h</span>'
+    const tend = dV==null ? '' : Math.abs(dV)<0.02 ? ' <span class="tend">como ayer</span>'
                : ' <span class="tend '+(dV>0?'sube':'baja')+'">'+(dV>0?'▲':'▼')+' '+Math.abs(dV).toFixed(2).replace('.',',')+' V</span>';
     $('#rl-bat').innerHTML=v.toFixed(2).replace('.',',')+' V <span class="pctBat">'+pctBat+' %</span>'+tend;
     $('#rl-bat').className='v '+(s.bat_mv<BAT_REP.baja?'bad':s.bat_mv<BAT_REP.justa?'mid':'ok');
@@ -3368,7 +3441,7 @@ async function pintarRakVivo(){
       ? 'Sin medidas nuevas desde '+humanAgo(s.at*1000).replace(/^hace /,'hace ')+': '+motivoSinMedidas(h.last_error)
       : 'Medido por radio desde la Raspberry cada '+Math.round((h.every_seconds||900)/60)+' min. Límite legal del duty cycle: 10 %.';
     $('#rl-note').classList.toggle('avisoViejo',vieja);
-    rakResumen='por LoRa · '+(s.bat_mv/1000).toFixed(2).replace('.',',')+' V · duty '+(duty==null?'—':duty.toFixed(1).replace('.',',')+' %')+' · '+humanAgo(s.at*1000);
+    rakResumen=(s.bat_mv/1000).toFixed(2).replace('.',',')+' V · '+humanAgo(s.at*1000);
     rakResumenColor = vieja ? 'var(--warn)' : 'var(--acc)';
     rakVivo = !vieja;
     updateStatusBar();
@@ -3410,22 +3483,22 @@ function pintarSparkRak(ms,ultimaAt){
   let g='<defs><pattern id="rkHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#f2b23a" stroke-opacity=".30" stroke-width="1.4"/></pattern></defs>';
   huecos.forEach(([a,b])=>{
     const x0=X(Math.max(a,t0)), x1=X(Math.min(b,t1)), w=Math.max(1,x1-x0), horas=Math.round((Math.min(b,t1)-Math.max(a,t0))/3600);
-    g+='<rect x="'+x0.toFixed(1)+'" y="'+TOP+'" width="'+w.toFixed(1)+'" height="'+(BAJO-TOP)+'" rx="3" fill="url(#rkHatch)" stroke="#f2b23a" stroke-opacity=".28" stroke-dasharray="3 3"/>';
+    g+='<rect x="'+x0.toFixed(1)+'" y="'+TOP+'" width="'+w.toFixed(1)+'" height="'+(BAJO-TOP)+'" fill="url(#rkHatch)" stroke="#f2b23a" stroke-opacity=".28" stroke-dasharray="3 3"/>';
     const txt=w>96?'sin medir · '+horas+' h':(w>40?horas+' h':'');
     if(txt){
-      const tw=txt.length*5.6+14, cx=(x0+x1)/2, cy=(TOP+BAJO)/2;
-      g+='<rect x="'+(cx-tw/2).toFixed(1)+'" y="'+(cy-9).toFixed(1)+'" width="'+tw.toFixed(1)+'" height="18" rx="9" fill="#11161e" stroke="#f2b23a" stroke-opacity=".55"/>'
-       + '<text x="'+cx.toFixed(1)+'" y="'+(cy+3.6).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="500" fill="#f2b23a">'+txt+'</text>';
+      const tw=txt.length*6.4+14, cx=(x0+x1)/2, cy=(TOP+BAJO)/2;
+      g+='<rect x="'+(cx-tw/2).toFixed(1)+'" y="'+(cy-9).toFixed(1)+'" width="'+tw.toFixed(1)+'" height="18" fill="#11161a" stroke="#f2b23a" stroke-opacity=".55"/>'
+       + '<text x="'+cx.toFixed(1)+'" y="'+(cy+3.6).toFixed(1)+'" text-anchor="middle" font-size="12" font-weight="500" fill="#f2b23a">'+txt+'</text>';
     }
   });
   let d='', prev=null;
   ms.forEach((x,i)=>{ d+=((!prev||x.at-prev.at>HUECO)?'M':'L')+X(x.at).toFixed(1)+','+Y(vs[i]).toFixed(1); prev=x; });
   g+='<path d="'+d+'" fill="none" stroke="#3fd67a" stroke-width="1.6" stroke-linejoin="round"/>';
   ms.forEach((x,i)=>{ g+='<circle cx="'+X(x.at).toFixed(1)+'" cy="'+Y(vs[i]).toFixed(1)+'" r="'+(i===ms.length-1?3.2:1.5)+'" fill="#3fd67a"/>'; });
-  g+='<text x="'+PX+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8">hace '+ventana+' h</text>'
-   + '<text x="'+(W-PX)+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8" text-anchor="end">'+(vieja?'última medida':'ahora')+'</text>'
-   + '<text x="'+(W/2)+'" y="'+(H-4)+'" font-size="10.5" fill="#8d99a8" text-anchor="middle">hace '+Math.round(ventana/2)+' h</text>';
-  g+='<line id="rkCruz" y1="'+TOP+'" y2="'+BAJO+'" stroke="#c8d2e0" stroke-opacity=".55" stroke-dasharray="2 3" visibility="hidden"/><circle id="rkPunto" r="4.5" fill="#11161e" stroke="#c8d2e0" stroke-width="2" visibility="hidden"/>';
+  g+='<text x="'+PX+'" y="'+(H-4)+'" font-size="12" fill="#a9b4ae">hace '+ventana+' h</text>'
+   + '<text x="'+(W-PX)+'" y="'+(H-4)+'" font-size="12" fill="#a9b4ae" text-anchor="end">'+(vieja?'última medida':'ahora')+'</text>'
+   + '<text x="'+(W/2)+'" y="'+(H-4)+'" font-size="12" fill="#a9b4ae" text-anchor="middle">hace '+Math.round(ventana/2)+' h</text>';
+  g+='<line id="rkCruz" y1="'+TOP+'" y2="'+BAJO+'" stroke="#dfe5e2" stroke-opacity=".55" stroke-dasharray="2 3" visibility="hidden"/><circle id="rkPunto" r="4.5" fill="#11161a" stroke="#dfe5e2" stroke-width="2" visibility="hidden"/>';
   el.setAttribute('viewBox','0 0 '+W+' '+H); el.setAttribute('preserveAspectRatio','xMidYMid meet');
   el.innerHTML=g;
   const ultV=vs[vs.length-1], pct=Math.round(Math.max(0,Math.min(100,(ultV-3.3)/0.9*100)));

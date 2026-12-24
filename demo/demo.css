@@ -1,8 +1,8 @@
 /* Aviso de la demostración: donde haya sitio libre en cada pantalla. */
-#demoAviso{position:fixed;left:16px;bottom:14px;z-index:1150;margin:0;display:flex;gap:10px;align-items:center;padding:8px 14px;border-radius:10px;background:#0f1520f2;border:1px solid #2a3646;color:#aeb9c7;font-size:12.5px}
-#demoAviso b{color:#f0b429;font-weight:700}
-#demoAviso a{color:#8ecbff}
-body:has(#tab-equipos.on) #demoAviso{left:auto;right:72px;bottom:34px}
+#demoAviso{position:fixed;left:16px;bottom:14px;z-index:1150;margin:0;display:flex;gap:10px;align-items:center;padding:8px 14px;background:#cbd8d1;color:#11161a;font-size:14px}
+#demoAviso b{font-weight:720}
+#demoAviso a{color:inherit;font-weight:600;white-space:nowrap}
+body:has(#tab-equipos.on) #demoAviso{left:auto;right:72px;bottom:34px;white-space:nowrap}
 body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso{bottom:auto;top:15px}
 body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso span{display:none}
 @media (max-width:1200px){body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso{display:none}}
@@ -11,3 +11,4 @@ body:has(#tab-stats.on,#tab-gestion.on,#tab-nodos.on) #demoAviso span{display:no
   #demoAviso span{display:none}
   body:has(.chat-full,#tab-chat.on) #demoAviso{display:none}   /* tapaba los botones de la conversación */
 }
+body:has(#tab-chat.on .chat-full) #demoAviso{display:none}   /* a pantalla completa tapaba el cuadro de escribir */

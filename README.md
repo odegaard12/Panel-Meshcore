@@ -25,15 +25,15 @@
 
 | | |
 |---|---|
-| **📡 Panel** | El mapa con tu repetidor, tus companion y los vecinos por saltos, y encima el estado: batería con tendencia, duty cycle, ruido, paquetes y (opcional) la temperatura de la caja. La Raspberry mide el repetidor por radio cada 15 min aunque nadie tenga el panel abierto. Un WIO apagado se marca «en pausa» y el relay deja de buscarlo |
-| **🛡️ Gestión remota** | Login y comandos CLI al repetidor por LoRa, con política de seguridad (bloquea lo destructivo, pide confirmación en lo arriesgado, no deja salirse de la banda legal) y comprobación de legalidad ERC/REC 70-03 |
-| **💬 Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
-| **🗺️ Mapa** (dentro del Panel) | Capas, vecinos por radio, comprobación de enlace con el terreno que hay en medio y la altura de antena que haría falta, traceroute, alcance por regiones y exportación a CSV |
-| **🧭 Zonas y contactos** | Filtra los vecinos del mapa por región («Solo Galicia», Asturias, Cataluña… las 17 comunidades más Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
-| **👥 Nodos** | Todo lo que oyen tus companion, con buscador y filtros. Al tocar uno se abre su ficha: apodo, nota, favorito, ocultar, escribirle, verlo en el mapa, comprobar el enlace o administrarlo si tienes su contraseña |
-| **📊 Analítica** | Cuatro secciones: **Resumen** (cifras con su variación frente al periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
-| **🛠️ Gestión** | Lo que cambia cosas, aparte del Panel (que solo mira): sesión de administración del repetidor con consola y comprobación de legalidad, acciones de cada WIO (pausa, posición, copia de clave), tu sesión y la terminal, y tus datos (chat, CSV, preferencias) |
-| **🖥️ Terminal** | Terminal web opcional de la Raspberry, tras el mismo login |
+| **Panel** | El mapa con tu repetidor, tus companion y los vecinos por saltos, y encima el estado: batería con tendencia, duty cycle, ruido, paquetes y (opcional) la temperatura de la caja. La Raspberry mide el repetidor por radio cada 15 min aunque nadie tenga el panel abierto. Un WIO apagado se marca «en pausa» y el relay deja de buscarlo |
+| **Gestión remota** | Login y comandos CLI al repetidor por LoRa, con política de seguridad (bloquea lo destructivo, pide confirmación en lo arriesgado, no deja salirse de la banda legal) y comprobación de legalidad ERC/REC 70-03 |
+| **Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
+| **Mapa** (dentro del Panel) | Capas, vecinos por radio, comprobación de enlace con el terreno que hay en medio y la altura de antena que haría falta, traceroute, alcance por regiones y exportación a CSV |
+| **Zonas y contactos** | Filtra los vecinos del mapa por región (las 17 comunidades y Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
+| **Nodos** | Todo lo que oyen tus companion, con buscador y filtros. Al tocar uno se abre su ficha: apodo, nota, favorito, ocultar, escribirle, verlo en el mapa, comprobar el enlace o administrarlo si tienes su contraseña |
+| **Analítica** | Cuatro secciones: **Resumen** (cifras comparadas con el periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
+| **Gestión** | Lo que cambia cosas, aparte del Panel (que solo mira): sesión de administración del repetidor con consola y comprobación de legalidad, acciones de cada WIO (pausa, posición, copia de clave), tu sesión y la terminal, y tus datos (chat, CSV, preferencias) |
+| **Terminal** | Terminal web opcional de la Raspberry, tras el mismo login |
 
 <table>
   <tr>
@@ -63,7 +63,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
   Cada companion lo lleva el puente que lo alcance; si ese se va, lo coge el otro.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.51.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.52.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -74,7 +74,7 @@ Versión actual: **1.51.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 - **Un repetidor MeshCore**: se gestiona por LoRa a través de un companion, sin Bluetooth.
 - **Python 3.11+** en la Pi (y en el PC, si lo usas de puente). **Node** solo para pasar los tests.
 
-El preset de radio y las regiones del mapa vienen preparados para la península (Galicia/Portugal);
+El preset de radio y las regiones del mapa vienen preparados para España y Portugal;
 se cambian en `config.js`.
 
 ## Instalación
@@ -259,5 +259,5 @@ python tools/e2e/capturas.py            # regenera las fotos de este README y de
 
 ## Licencia
 
-MIT. El panel se probó con el preset Portugal/Galicia (869,618 MHz · 62,5 kHz · SF7 · CR6),
+MIT. El panel se probó con el preset estrecho de la península (869,618 MHz · 62,5 kHz · SF7 · CR6),
 pero vale para cualquier preset EU868.
