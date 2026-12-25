@@ -7,6 +7,7 @@ fallos=()
 corre() { echo "== $*"; "$@" || fallos+=("$*"); }
 
 for t in bridge/test_*.py; do corre "$PY" "$t"; done
+corre bash deploy/test_instaladores.sh
 corre node bridge/test_gateway_js.js
 corre node bridge/test_panel_pull.js
 corre node tools/test_legal.js dashboard.html

@@ -5,7 +5,7 @@
 # Orden:  1) bridge/install-pi.sh   (gateway, token y scripts del puente)
 #         2) deploy/install.sh      (esto: panel, terminal web, TLS y nginx)
 # Antes:  exporta PANEL_PASS con la contrasena del panel y de la terminal
-#         (si no, se genera una aleatoria y se muestra al final).
+#         (si no, se genera una aleatoria y se muestra al crearla).
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -60,6 +60,8 @@ if ! sudo test -s /etc/nginx/meshcore-tls/htpasswd; then
   # La contrasena va por stdin (-i), nunca en la linea de ordenes.
   printf '%s' "$PANEL_PASS" | sudo htpasswd -B -i -c /etc/nginx/meshcore-tls/htpasswd "$USER_NAME"
   NUEVA=1
+  # Ya: si algo falla más abajo, al repetir no se vuelve a crear ni a enseñar.
+  echo "   Usuario: $USER_NAME   Contrasena: $PANEL_PASS   (apuntala: no se vuelve a mostrar)"
 fi
 # El gateway valida contra este fichero: grupo compartido (lo crea install-pi.sh).
 sudo chgrp meshcore /etc/nginx/meshcore-tls/htpasswd 2>/dev/null || sudo chgrp www-data /etc/nginx/meshcore-tls/htpasswd
@@ -84,6 +86,6 @@ echo "Listo."
 echo "  Panel:    https://$PI_IP/        (login propio; la sesion vale tambien para la terminal)"
 echo "  Terminal: https://$PI_IP:7443/"
 if [ "${NUEVA:-0}" = 1 ]; then
-  echo "  Usuario: $USER_NAME   Contrasena: $PANEL_PASS   (apuntala: no se vuelve a mostrar)"
+  echo "  Usuario y contrasena: los que salen mas arriba, en «TLS + contrasena»."
 fi
 echo "  Certificado autofirmado: el navegador avisa una vez, aceptar."

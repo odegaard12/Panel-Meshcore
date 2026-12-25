@@ -40,6 +40,8 @@ def b64(raw):
 assert gw.politica_cli('set af 1_0', True)[0] == 400
 assert gw.politica_cli('set af 1e1', True)[0] == 400
 assert gw.politica_cli('set tx 2_0', True)[0] == 400
+for raro in ('set af \uff19', 'set\u00a0af 9', 'set af\u00a09', 'set tx \u0662'):   # Python lo lee como un número; el firmware, no
+    assert gw.politica_cli(raro, True)[0] == 400, raro
 assert gw.politica_cli('set af 9', True) is None
 assert gw.politica_cli('set freq 869.525', True) is None
 

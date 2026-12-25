@@ -62,6 +62,14 @@ async def main():
         assert [(p['nombre'], p['wios']) for p in s['puentes']] == [('Raspberry', [2]), ('PC', [1])], s['puentes']
         assert [w['puente'] for w in s['wios']] == ['PC', 'Raspberry'] and '_at' not in s['wios'][0]
 
+        # Con un solo WIO (MESHCORE_WIO2_NAME='-') no se enseña un segundo que no existe.
+        assert g._hay_segundo()
+        guardado = [p['estado'].pop(2, None) for p in g.puentes.values()]
+        s = await (await c.get('/api/ble/status', headers=H)).json()
+        assert [w['idx'] for w in s['wios']] == [1], s['wios']
+        for p, e in zip(g.puentes.values(), guardado):
+            p['estado'][2] = e
+
         # La pausa va a los dos: si no, el otro puente lo seguiría buscando.
         await c.post('/api/ble/wio/1/pausa', headers=H, json={'on': True})
         await hasta(lambda: ('pausa', 1) in pi.ops and ('pausa', 1) in pc.ops)

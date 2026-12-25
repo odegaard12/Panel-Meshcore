@@ -161,7 +161,35 @@ try:
         expect(pg.locator('#g-admin-quien')).not_to_have_text('RPT-3')
         pg.evaluate("showTab('chat'); elegirConv('Ana Costa','%s')" % ANA)
         expect(pg.locator('#chatTitulo')).to_have_text('Ana la del puerto')
-        # 9. Sesión caducada: a la entrada, y lo que escribías espera a la vuelta.
+        # 9. Copia de seguridad: se baja, se pierde todo, se recupera igual, sin avisar de nada y sin duplicar.
+        lee = lambda r, k: json.loads(pide('GET', '/api/ble/' + r)[1])[k]
+        pide('POST', '/api/ble/chat', json.dumps({'entries': [{'cls': 'in' if k % 3 else 'out', 'who': 'Canal 0' if k % 3 else None, 'text': 'Eva: viejo %d' % k,
+             'kind': 'chan0', 'at': 1760000000000 + k * 60000, 'snr': 3.5, 'hops': 2} for k in range(120)]}).encode())
+        antes, fichas = lee('chat', 'log'), lee('fichas', 'fichas')
+        assert len(antes) > 120 and fichas, (len(antes), fichas)
+        pg.evaluate("showTab('gestion'); gestionIr('datos')")
+        with pg.expect_download() as d:
+            pg.click('#g-copia')
+        copia = d.value.path()
+        assert d.value.suggested_filename.startswith('meshcore-copia-')
+        expect(pg.locator('#g-copia-t')).to_contain_text('La última desde este navegador')
+        pide('POST', '/api/ble/chat/borrar', b'{"todo":true}')
+        for k in fichas:
+            pide('PUT', '/api/ble/ficha/' + k, b'{"apodo":"","nota":"","fav":false,"oculto":false}')
+        assert not lee('chat', 'log') and not lee('fichas', 'fichas')
+        pg.reload(wait_until='domcontentloaded')   # recargar con contactos guardados: un fallo al arrancar dejaba el panel a medias
+        pg.evaluate("window._avisos=0; notifyNewMessage=()=>{ window._avisos++; }; showTab('gestion'); gestionIr('datos')")
+        for vuelta in ('Recuperados', 'Ya lo tenías todo'):
+            pg.set_input_files('#g-copia-f', copia)
+            pg.click('#dlgPSi')
+            expect(pg.locator('#g-copia-t')).to_contain_text(vuelta, timeout=T)
+            assert lee('chat', 'log') == antes and lee('fichas', 'fichas') == fichas, vuelta
+        pg.wait_for_timeout(2500)
+        assert pg.evaluate("window._avisos") == 0
+        pg.set_input_files('#g-copia-f', {'name': 'x.json', 'mimeType': 'application/json', 'buffer': b'{"a":1}'})
+        expect(pg.locator('#g-copia-t')).to_contain_text('no es una copia')
+        pg.evaluate("showTab('chat'); elegirConv('Ana Costa','%s')" % ANA)
+        # 10. Sesión caducada: a la entrada, y lo que escribías espera a la vuelta.
         pg.fill('#chatInput', 'a medio escribir')
         pg.route('**/api/ble/**', lambda r: r.fulfill(status=401, content_type='application/json', body='{"error":"sesion requerida","login":"/login.html"}'))
         pg.wait_for_url('**/login.html', timeout=T)
@@ -169,6 +197,12 @@ try:
         pg.goto(URL, wait_until='domcontentloaded')
         expect(pg.locator('#chatInput')).to_have_value('a medio escribir', timeout=T)
         assert pg.evaluate("convActual()") == 'p:Ana Costa'
+        # 11. Borrar los contactos se lleva también los oídos por radio, aquí y en la Raspberry.
+        pg.evaluate("nodosAire=[{pubkey:'ab'.repeat(32),name:'Oído',advType:1,lat:0,lon:0,hops:1,idx:2,lastAdvert:Date.now()/1000}]; guardaLocal('meshcore-aire',nodosAire); showTab('gestion'); gestionIr('datos')")
+        pg.click('#g-vecinos-borrar')
+        pg.click('#dlgPSi')
+        expect(pg.locator('#g-contactos-n')).to_contain_text('no hay nodos', timeout=T)
+        assert pg.evaluate("localStorage.getItem('meshcore-aire')") == '[]' and not lee('vecinos', 'aire')
         assert not errores, errores[:4]
         b.close()
     print('OK a medias')

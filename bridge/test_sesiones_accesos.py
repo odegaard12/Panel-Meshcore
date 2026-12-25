@@ -46,6 +46,16 @@ async def main():
         # Salir normal cierra solo la propia; «todas» cierra también las demás.
         assert (await c.post('/api/auth/logout', headers=ck(a))).status == 200
         assert am.read_session(a) is None and am.read_session(b) == 'ana'
+        # Cerrada es cerrada: base64 se salta los caracteres raros, y una copia retocada seguía valiendo.
+        for copia in (a + '.', a[:9] + '!' + a[9:], a + '\n', a.rstrip('=') + '===='):
+            assert am.read_session(copia) is None, copia
+            assert am.read_session(b + '.') is None
+        # Sin sesión no se apunta nada: con cookies inventadas el fichero crecía sin fin.
+        antes = (tmp / 'rev.json').read_text()
+        for i in range(5):
+            falsa = am.base64.urlsafe_b64encode(b'x|9999999999|' + b'A' * (900 + i)).decode()
+            assert (await c.post('/api/auth/logout', headers=ck(falsa))).status == 200
+        assert (tmp / 'rev.json').read_text() == antes
         am.SESSION_HOURS += 1
         d = am.make_session('ana')
         assert (await c.post('/api/auth/logout?todas=1', headers=ck(d))).status == 200

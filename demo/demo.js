@@ -38,14 +38,22 @@
   const FICHAS = { [porNombre('Ana').pubkey]: { apodo: 'Ana, la de la ermita', nota: 'Omni de 5 dBi en el tejado. Escucha por las tardes.', fav: true }, [porNombre('RPT-CERRO-ALTO').pubkey]: { nota: 'Placa solar. Lo lleva Bruno.', fav: true } };
   const repes = NODOS.filter(c => c.advType === 2).slice(1, 9);
 
+  // Oídos por radio pero fuera de la agenda del WIO: los apunta la Raspberry.
+  const AIRE = [['RPT-ALMENARA', 40.93, -3.51, 2, 3], ['Irene', 40.35, -3.95, 1, 2], ['Jaime', 40.64, -3.52, 1, 3], ['Refugio', 40.81, -4.05, 3, 4]]
+    .map(([name, lat, lon, advType, hops], i) => ({ pubkey: clave(i + 60), advType, name, lat, lon, hops, idx: 2, lastAdvert: INICIO - Math.floor(entre(600, 30000)) }));
+
   // ---- medidas: ocho días de paquetes y cinco del repetidor ----
   const RX = [];
   for (let t = INICIO - 8 * 86400; t < INICIO;) {
     const h = new Date(t * 1000).getHours();
     t += -Math.log(az() + 1e-9) * 3600 / (12 + 30 * Math.max(0, Math.sin((h - 7) / 16 * Math.PI)));
     if (t > INICIO) break;
-    const cerca = az() < .45;
-    RX.push({ at: Math.round(t * 10) / 10, idx: 2, snr: Math.round(Math.max(-18, Math.min(16, cerca ? gauss(11, 2.5) : gauss(-2, 4.5))) * 4) / 4,
+    // Casi todo entra por el repetidor propio; algo por otros dos, y lo de al lado, directo.
+    const todos = NODOS.concat(AIRE), quien = az() < .12 ? todos[1 + Math.floor(az() * (todos.length - 1))] : null;
+    const cerca = az() < .6, sale = cerca ? (az() < .06 && (!quien || quien.hops === 1) ? null : NODOS[0]) : NODOS[az() < .75 ? 1 : 2], medio = NODOS.filter(c => c.advType === 2 && c !== sale);
+    const camino = sale ? Array.from({ length: quien ? Math.max(0, (quien.hops ?? 3) - 1) : Math.floor(az() * 3) }, (_, k) => medio[(quien ? parseInt(quien.pubkey.slice(0, 2), 16) + k * 5 : Math.floor(az() * 99)) % medio.length]).concat(sale) : [];
+    RX.push({ pt: quien ? 4 : 0, rt: 1, hs: 2, ph: quien ? quien.pubkey.slice(0, 8) : '00000000', path: camino.map(c => c.pubkey.slice(0, 4)).join(''),
+      at: Math.round(t * 10) / 10, idx: 2, snr: Math.round(Math.max(-18, Math.min(16, cerca ? gauss(11, 2.5) : gauss(-2, 4.5))) * 4) / 4,
       rssi: Math.round(Math.max(-130, Math.min(-40, cerca ? gauss(-66, 5) : gauss(-108, 7)))), len: Math.floor(entre(20, 120)) });
   }
   const HIST = [];
@@ -73,10 +81,10 @@
     const paq = (seg_, n, x) => ({ at: at / 1000 + seg_, idx: 2, snr: x, rssi: Math.round(-100 + x), len: 40 + texto.length, ph, pt: kind === 'priv' ? 2 : 5, rt: 1, hs: 1, path: camino(n) });
     RX.push(paq(1, saltos, snr));
     if (saltos) RX.push(paq(2.4, saltos + 1, Math.max(-12, snr - 6.5)));
-    return { cls: 'in', who: kind === 'priv' ? quien : 'Canal ' + kind.slice(4), text: kind === 'priv' ? texto : quien + ': ' + texto, kind, at, rxat: at + 1000, hops: saltos, snr,
+    return { ...(kind === 'priv' ? { pk: porNombre(quien).pubkey.slice(0, 12) } : {}), cls: 'in', who: kind === 'priv' ? quien : 'Canal ' + kind.slice(4), text: kind === 'priv' ? texto : quien + ': ' + texto, kind, at, rxat: at + 1000, hops: saltos, snr,
       dedupKey: kind + '|' + at + '|' + texto, meta: hms(at) + ' · SNR ' + String(snr).replace('.', ',') + ' dB · vía WIO-CASA' };
   }
-  const yo = (kind, a, texto, at, ms) => ({ cls: 'out', who: null, text: texto, kind, at, dedupKey: null, meta: hms(at) + ' · enviado por WIO-CASA' + (kind === 'priv' ? ' · a ' + a : ' · ' + CANALES[kind.slice(4)]),
+  const yo = (kind, a, texto, at, ms) => ({ ...(kind === 'priv' ? { pk: porNombre(a).pubkey.slice(0, 12), a } : {}), cls: 'out', who: null, text: texto, kind, at, dedupKey: null, meta: hms(at) + ' · enviado por WIO-CASA' + (kind === 'priv' ? ' · a ' + a : ' · ' + CANALES[kind.slice(4)]),
     ...(ms ? { ack: 'a0' + hex2(at / 1000), entregado: ms } : {}) });
   const hace = min => Date.now() - min * 60000;
   LOG.push(
@@ -191,6 +199,12 @@
           return { ok: true, hechos: Object.keys(b).filter(k => k !== 'confirmed') };
         }
         case 'borrar_contactos': { const n = NODOS.length; for (let k = NODOS.length; k--;) if ((b.pubkeys || []).includes(NODOS[k].pubkey)) NODOS.splice(k, 1); return { ok: true, pedidos: b.pubkeys.length, borrados: n - NODOS.length, fallos: 0 }; }
+        case 'anadir_contacto': {
+          const k = AIRE.findIndex(c => c.pubkey === b.pubkey);
+          if (k < 0) throw [404, 'ese nodo no se ha oído por radio'];
+          NODOS.push(AIRE.splice(k, 1)[0]);
+          return { ok: true };
+        }
         case 'login': setTimeout(() => avisa(i, 0x85, [0x85, 0]), 1500); return { ok: true, ...estado(i) };
         case 'remote_cmd': setTimeout(() => nuevo({ idx: i, cli: true, de: b.pubkey.slice(0, 12), texto: consola(String(b.cmd).trim()) }), 900); return { ok: true, ...estado(i) };
         case 'binary_req': {
@@ -210,20 +224,21 @@
       case '/status': return { ok: true, relay: true, relay_since: INICIO - 5400, puentes: [{ nombre: 'Raspberry', desde: INICIO - 5400, wios: [1, 2].filter(i => estado(i).connected) }], msg_seq: seq, wios: [estado(1), estado(2)], devices: {} };
       case '/chat':
         if (metodo === 'GET') return { ok: true, log: LOG.slice().sort((x, y) => x.at - y.at), seq, canales: { 2: CANALES }, borrado: 0, caduca };
-        for (const e of b.entries || []) if (!LOG.some(x => x.at === e.at && x.text === e.text && x.kind === e.kind)) { LOG.push(e); nuevo({ entrada: e }); }
+        for (const e of b.entries || []) if (!LOG.some(x => x.at === e.at && x.text === e.text && x.kind === e.kind)) { LOG.push(e); if (e.cls !== 'in') nuevo({ entrada: e }); }
         return { ok: true, n: LOG.length };
       case '/chat/borrar': {
-        const fuera = e => b.todo || (b.canal ? e.kind === b.canal : e.kind === 'priv' && (e.cls === 'in' ? e.who : (/ · a (.+)$/.exec(e.meta || '') || [])[1]) === b.conv), n = LOG.length;
+        const fuera = e => b.todo || (b.canal ? e.kind === b.canal : e.kind === 'priv' && (e.cls === 'in' ? e.who : e.a || (/ · a (.+)$/.exec(e.meta || '') || [])[1]) === b.conv && (b.pk == null || (e.pk || '') === b.pk)), n = LOG.length;
         for (let k = LOG.length; k--;) if (fuera(LOG[k])) LOG.splice(k, 1);
         cola.length = 0; base = ++seq;
         return { ok: true, borrados: n - LOG.length };
       }
       case '/chat/caducidad': caduca = b.dias; return { ok: true, dias: caduca, borrados: 0 };
       case '/mensajes': { const d = +q.get('desde'); return d < base || d > seq ? { ok: true, seq, resync: true, mensajes: [] } : { ok: true, seq, resync: false, mensajes: cola.filter(m => m.seq > d) }; }
-      case '/vecinos': return { ok: true, vecinos: { 2: { ts: INICIO * 1000, contacts: NODOS } } };
+      case '/vecinos': return { ok: true, vecinos: { 2: { ts: INICIO * 1000, contacts: NODOS } }, nuevos: { [porNombre('Hugo móvil').pubkey.slice(0, 12)]: INICIO - 2 * 86400, [porNombre('RPT-LLANO').pubkey.slice(0, 12)]: INICIO - 5 * 86400 }, aire: AIRE };
       case '/fichas': return { ok: true, fichas: FICHAS };
       case '/dispositivos': return { ok: true, devices: { 1: { name: WIOS[1].name }, 2: { name: WIOS[2].name } }, max: 4 };
-      case '/rxlog': return { ok: true, total: RX.length, max: 30000, samples: RX.filter(m => m.at >= +(q.get('desde') || 0)).sort((x, y) => x.at - y.at).slice(-(+q.get('limit') || 2000)) };
+      case '/rxlog': if (q.get('anuncios')) return { ok: true, total: RX.length, max: 30000, samples: RX.filter(m => m.pt === 4 && m.ph === q.get('anuncios').slice(0, 8)) };
+        return { ok: true, total: RX.length, max: 30000, samples: RX.filter(m => m.at >= +(q.get('desde') || 0)).sort((x, y) => x.at - y.at).slice(-(+q.get('limit') || 2000)) };
       case '/rxlog/horas': {
         const por = {};
         for (const m of RX) (por[Math.floor(m.at / 3600) * 3600] ||= []).push(m.snr);

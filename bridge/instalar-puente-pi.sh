@@ -50,6 +50,9 @@ fi
 # Nombres Bluetooth y PIN de los WIO: fuera de la unidad, que la puede leer cualquiera con cuenta en la Raspberry.
 AJUSTES="$HOME/.meshcore-relay.env"
 if [ -n "${MESHCORE_WIO1_NAME:-}${MESHCORE_WIO2_NAME:-}${MESHCORE_BLE_PIN:-}" ]; then
+  for v in MESHCORE_WIO1_NAME MESHCORE_WIO2_NAME MESHCORE_BLE_PIN; do   # lo que no se repite, se conserva
+    [ -n "${!v:-}" ] || printf -v "$v" '%s' "$(sed -n "s/^$v=\"\(.*\)\"\$/\1/p" "$AJUSTES" 2>/dev/null)"
+  done
   ( umask 077; for v in MESHCORE_WIO1_NAME MESHCORE_WIO2_NAME MESHCORE_BLE_PIN; do
       [ -z "${!v:-}" ] || printf '%s="%s"\n' "$v" "${!v}"; done > "$AJUSTES" )
 elif [ ! -s "$AJUSTES" ]; then

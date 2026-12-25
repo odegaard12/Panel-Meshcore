@@ -88,6 +88,80 @@ with sync_playwright() as p:
         espera("/entregado en 1,3 s/.test(document.querySelector('#tab-chat').innerText)")
         espera("[...document.querySelectorAll('#tab-chat .msg.in')].length>=3")
         foto('chat')
+        # Aparece otra Ana: sin decir cuál no se escribe a ninguna, y cada una tiene su conversación.
+        pg.evaluate("() => { const k = 'meshcore-neighbors-2', d = JSON.parse(localStorage.getItem(k)); d.contacts.push({...d.contacts.find(c => c.name === 'Ana'), pubkey: '99887766aabb' + '0'.repeat(52)}); localStorage.setItem(k, JSON.stringify(d)); elegirConv('Ana'); }")
+        espera("document.querySelector('#chatInput').disabled&&/Elige cuál/.test(document.querySelector('#chatInput').placeholder)&&/Hay varios/.test(document.querySelector('#chatBox').innerText)")
+        antes = pg.evaluate("loadChatLog().filter(e => e.kind === 'priv').length")
+        pg.evaluate("elegirConv('Ana', '99887766aabb' + '0'.repeat(52))")
+        assert pg.evaluate("document.querySelectorAll('#chatBox .msg').length") == 0, 'enseña lo de la otra Ana'
+        assert '(9988)' in pg.inner_text('#ccLista') or nombre == 'movil', pg.inner_text('#ccLista')
+        pg.fill('#chatInput', 'hola, la otra')
+        pg.press('#chatInput', 'Enter')
+        espera("document.querySelectorAll('#chatBox .msg.out').length===1")
+        ult = pg.evaluate("loadChatLog().filter(e => e.kind === 'priv' && e.cls === 'out').pop()")
+        assert ult['pk'] == '99887766aabb' and ult['a'] == 'Ana', ult
+        assert pg.evaluate("loadChatLog().filter(e => e.kind === 'priv').length") >= antes + 1
+        # Reenviar uno sin acuse no toca lo que estabas escribiendo; y lo que no cabe por radio se dice antes.
+        espera("!document.querySelector('#chatInput').disabled")
+        pg.evaluate("chatAdd('out', null, 'nadie lo confirma', '10:00 · a Ana', true, null, 'priv', Date.now() - 600000, {pk: '99887766aabb', a: 'Ana', ack: 'deadbeef'})")
+        pg.fill('#chatInput', 'a medio escribir')
+        pg.click('#chatBox .reenviar')
+        espera("[...document.querySelectorAll('#chatBox .msg.out .body')].filter(x => x.textContent === 'nadie lo confirma').length === 2")
+        assert pg.input_value('#chatInput') == 'a medio escribir', pg.input_value('#chatInput')
+        pg.evaluate("elegirCanal('0')")
+        pg.fill('#chatInput', 'ñ' * 80)
+        assert pg.inner_text('#chatCount') == 'sobran 10', pg.inner_text('#chatCount')   # 160 - «WIO-CASA: »
+        hueco = pg.evaluate("(() => { const i = document.querySelector('#chatInput'), c = document.querySelector('#chatCount'); return i.getBoundingClientRect().right - parseFloat(getComputedStyle(i).paddingRight) - c.getBoundingClientRect().left; })()")
+        assert hueco <= 0, f'{nombre}: el contador pisa lo que escribes ({hueco} px)'
+        n = pg.evaluate("loadChatLog().length")
+        pg.press('#chatInput', 'Enter')
+        espera("/No cabe por radio: sobran 10 letras/.test(document.querySelector('#chatBox').innerText)")
+        assert pg.evaluate("loadChatLog().length") == n and len(pg.input_value('#chatInput')) == 80
+        pg.fill('#chatInput', '')
+        # Buscar mira todas las conversaciones: lo de aquí, y a un toque lo de las demás.
+        pg.click('#chatBuscarB')
+        pg.fill('#chatBuscarT', 'sabado')
+        espera("/#montaña/.test(document.querySelector('.enOtras')?.innerText||'')")
+        pg.click('.enOtras button[data-k=chan1]')
+        espera("document.querySelectorAll('#chatBox mark').length>=2")
+        assert pg.input_value('#chatBuscarT') == 'sabado' and pg.inner_text('#chatTitulo') == '#montaña'
+        foto('busca')
+        # Con la búsqueda abierta: lo que entra se encuentra y lo que se borra deja de salir.
+        pg.fill('#chatBuscarT', 'prueba')
+        pg.click('.enOtras button[data-k=chan2]')
+        espera("document.querySelectorAll('#chatBox mark').length>=1")
+        pg.evaluate("chatAdd('in','Eva','otra prueba más','',true,null,'chan2')")
+        assert pg.evaluate("historial.some(e=>e.text==='otra prueba más')")
+        pg.click('#chatClear')
+        pg.click('#dlgSi')
+        espera("!document.querySelector('#chatBox mark')&&!historial.some(e=>e.kind==='chan2')")
+        pg.press('#chatBuscarT', 'Escape')
+        assert pg.evaluate("document.querySelector('#chatBuscar').hidden&&!document.querySelector('#chatBox mark')&&historial===null")
+        # Los nodos que se oyen por primera vez esta semana, aparte.
+        pg.evaluate("showTab('nodos')")
+        pg.click('#nodosTabs [data-ver=nuevos]')
+        nn = pg.evaluate("[...document.querySelectorAll('#nodosLista .nodo b')].map(b => b.textContent)")
+        assert len(nn) == 2 and all('nuevo' in x for x in nn), nn
+        pg.evaluate("pintarNodos()")
+        assert pg.evaluate("(b => b.left >= 0 && b.right <= innerWidth + 1)(document.querySelector('#nodosTabs .on').getBoundingClientRect())"), f'{nombre}: la pestaña elegida se pierde de vista'
+        # Por dónde entra la red: con nombres, no con claves, y con una conclusión.
+        pg.evaluate("showTab('stats'); document.querySelector('#tab-stats [role=tab][data-sub=senal]').click()")
+        espera("document.querySelectorAll('#porDonde li').length>=4")
+        assert 'RPT-ERMITA' in pg.inner_text('#porDonde') and 'sin identificar' not in pg.inner_text('#porDonde')
+        assert 'RPT-ERMITA' in pg.inner_text('#porDondePie'), pg.inner_text('#porDondePie')
+        pg.evaluate("showTab('nodos')")
+        pg.click('#nodosTabs [data-ver=todos]')
+        # Uno que se oye pero no está en la agenda: se ve, se cuenta cómo llega y, al añadirlo, ya se le puede escribir.
+        pg.fill('#nlFilter', 'irene')
+        pg.click('#nodosLista .nodo[data-pk]')
+        espera("document.querySelectorAll('#fnOye .fnTira .si').length>=2")
+        assert not pg.locator('#fnEsc').count() and 'no está en la agenda' in pg.inner_text('#fnAire')
+        assert 'Se ha anunciado' in pg.inner_text('#fnOye') and 'RPT-ERMITA' in pg.inner_text('#fnOye')
+        foto('ficha_aire')
+        pg.click('#fnPon')
+        espera("!!document.querySelector('#fnEsc')&&!document.querySelector('#fnAire')")
+        pg.click('#fnX')
+        pg.fill('#nlFilter', '')
         pg.evaluate("showTab('gestion')")
         espera("document.querySelector('#g-relay-chip').textContent==='● Conectado'")
         if nombre == 'pc':   # la lista de nodos se ordena tocando la cabecera, y se acuerda

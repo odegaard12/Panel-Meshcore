@@ -46,10 +46,10 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = 'http://127.0.0.1:%d/' % puerto
 
 TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'nodos': 'tab-nodos'}
-ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart'},
+ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart', 'porDonde'},
              'trafico': {'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
 GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-disp', 'g-t-w1', 'g-t-w2', 'g-t-relay'},
-           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}, 'ayuda': set()}
+           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-copia', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}, 'ayuda': set()}
 SALTAR = {'g-logout', 'g-recargar'}   # navegan fuera o recargan
 
 JS_BOTONES = """(t) => [...document.querySelectorAll('#tab-' + t + ' button')].filter(b =>
@@ -115,8 +115,8 @@ with sync_playwright() as p:
     for sub, esperado in ANALITICA.items():
         pg.click('#statsTabs button[data-sub="%s"]' % sub)
         pg.wait_for_timeout(1200)
-        vis = set(pg.evaluate("[...document.querySelectorAll('#tab-stats .statcard')].filter(c => c.getClientRects().length).map(c => c.querySelector('svg').id)"))
-        dib = pg.evaluate("[...document.querySelectorAll('#tab-stats .statcard')].filter(c => c.getClientRects().length).every(c => c.querySelector('svg').innerHTML.length > 400)")
+        vis = set(pg.evaluate("[...document.querySelectorAll('#tab-stats .statcard')].filter(c => c.getClientRects().length).map(c => c.querySelector('svg, ol').id)"))
+        dib = pg.evaluate("[...document.querySelectorAll('#tab-stats .statcard')].filter(c => c.getClientRects().length).every(c => c.querySelector('svg, ol').innerHTML.length > 400)")
         ok(vis == esperado and dib, 'Analítica/%s muestra y dibuja %s' % (sub, sorted(vis)))
     ok(pg.evaluate("document.querySelectorAll('#statsKpis .kpi').length") == 9, 'Analítica: nueve cifras (cada sección enseña las suyas)')
     ir(pg, 'gestion')

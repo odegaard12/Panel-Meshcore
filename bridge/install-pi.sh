@@ -50,6 +50,8 @@ Wants=bluetooth.target network-online.target
 [Service]
 Type=simple
 User=$USER_NAME
+# El gateway valida el login contra el htpasswd de nginx, que solo lee este grupo.
+SupplementaryGroups=meshcore
 WorkingDirectory=$ROOT
 Environment=MESHCORE_BLE_TOKEN_FILE=$TOKEN_FILE
 $BIND_LINE
@@ -70,10 +72,7 @@ $SUDO groupadd -f meshcore
 $SUDO usermod -aG meshcore "$USER_NAME"
 $SUDO usermod -aG meshcore www-data
 [ -f /etc/nginx/meshcore-tls/htpasswd ] && $SUDO chgrp meshcore /etc/nginx/meshcore-tls/htpasswd && $SUDO chmod 640 /etc/nginx/meshcore-tls/htpasswd
-$SUDO mkdir -p /etc/systemd/system/meshcore-ble-gateway.service.d
-printf '[Service]
-SupplementaryGroups=meshcore
-' | $SUDO tee /etc/systemd/system/meshcore-ble-gateway.service.d/override.conf >/dev/null
+# override.conf no se toca: ahí van tus ajustes (systemctl edit) y antes se perdían al reinstalar.
 
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable meshcore-ble-gateway.service

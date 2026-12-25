@@ -27,12 +27,12 @@
 |---|---|
 | **Panel** | El mapa con tu repetidor, tus companion y los vecinos por saltos, y encima el estado: batería con tendencia, duty cycle, ruido, paquetes y (opcional) la temperatura de la caja. La Raspberry mide el repetidor por radio cada 15 min aunque nadie tenga el panel abierto. Un WIO apagado se marca «en pausa» y el relay deja de buscarlo |
 | **Gestión remota** | Login y comandos CLI al repetidor por LoRa, con política de seguridad (bloquea lo destructivo, pide confirmación en lo arriesgado, no deja salirse de la banda legal) y comprobación de legalidad ERC/REC 70-03 |
-| **Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder a un mensaje con mención y borrar una conversación, un canal o todo |
+| **Chat** | Canales y privados, con historial, separadores por día y pantalla completa. Se abre donde lo dejaste («N mensajes nuevos»); puedes responder con mención, buscar en todo el historial y borrar una conversación, un canal o todo. Dos contactos con el mismo nombre no se mezclan, y el contador va en lo que de verdad cabe por radio |
 | **Mapa** (dentro del Panel) | Capas, vecinos por radio, comprobación de enlace con el terreno que hay en medio y la altura de antena que haría falta, traceroute, alcance por regiones y exportación a CSV |
 | **Zonas y contactos** | Filtra los vecinos del mapa por región (las 17 comunidades y Portugal; cajas aproximadas por la posición que anuncia cada nodo), cuenta cuántos hay en cada una y avisa si la agenda del WIO (350 contactos) está llena. «Liberar contactos lejanos…» quita los repetidores a más de 200 km para hacer sitio |
-| **Nodos** | Todo lo que oyen tus companion, con buscador y filtros. Al tocar uno se abre su ficha: apodo, nota, favorito, ocultar, escribirle, verlo en el mapa, comprobar el enlace o administrarlo si tienes su contraseña |
-| **Analítica** | Cuatro secciones: **Resumen** (cifras comparadas con el periodo anterior y avisos), **Señal** (SNR, RSSI y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería, emisión, ocupación del aire y ruido de fondo con sus picos) |
-| **Gestión** | Lo que cambia cosas, aparte del Panel (que solo mira): sesión de administración del repetidor con consola y comprobación de legalidad, acciones de cada WIO (pausa, posición, copia de clave), tu sesión y la terminal, y tus datos (chat, CSV, preferencias) |
+| **Nodos** | Todo lo que oyen tus companion, quepa o no en su agenda, con buscador y filtros, y los que aparecen por primera vez esta semana marcados. Al tocar uno se abre su ficha: cómo te llega (días, ruta y señal), apodo, nota, favorito, ocultar, escribirle, verlo en el mapa, comprobar el enlace o administrarlo si tienes su contraseña |
+| **Analítica** | Cuatro secciones: **Resumen** (cifras comparadas con el periodo anterior y avisos), **Señal** (SNR, RSSI, por qué repetidores te entra la red y señal por hora del día), **Tráfico** (mapa de calor de 7 días, actividad, inundación/directo/duplicados, vecinos) y **Repetidor** (batería y si la placa solar repone lo que gasta, emisión, ocupación del aire y ruido de fondo con sus picos) |
+| **Gestión** | Lo que cambia cosas, aparte del Panel (que solo mira): sesión de administración del repetidor con consola y comprobación de legalidad, acciones de cada WIO (pausa, posición, copia de clave), tu sesión y la terminal, y tus datos (copia de seguridad, chat, CSV, preferencias) |
 | **Terminal** | Terminal web opcional de la Raspberry, tras el mismo login |
 
 <table>
@@ -63,7 +63,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
   Cada companion lo lleva el puente que lo alcance; si ese se va, lo coge el otro.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.52.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.53.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -173,7 +173,8 @@ autofirmado. Saca la huella en la Pi con
 `openssl x509 -in /etc/nginx/meshcore-tls/cert.pem -noout -fingerprint -sha256`.
 nginx solo deja pasar la IP de tu PC (`MESHCORE_RELAY_IP=<IP-de-tu-PC>` al
 ejecutar `deploy/install.sh` o `deploy/apply-nginx.sh`). **Si cambias de PC**,
-vuelve a aplicar nginx con la IP nueva (varias separadas por comas). Fija esa IP
+vuelve a aplicar nginx con la IP nueva (varias separadas por comas); lo que no
+le digas se queda como estaba. Fija esa IP
 en el router (reserva DHCP) para que no cambie.
 
 Si publicas el panel por un túnel de Cloudflare, añade `MESHCORE_PROXY_IP=<IP-desde-la-que-llega-cloudflared>`
@@ -216,7 +217,7 @@ El panel no lleva publicidad, estadísticas de visitas ni rastreadores. Qué gua
 | Cookie `meshcore_session` | tu sesión, firmada | 7 días o al cerrar sesión |
 | Tu navegador | copia del chat, contactos, posiciones y preferencias | al cerrar sesión |
 | Raspberry | 2000 mensajes de canales y 1000 privados | siempre o el plazo que elijas (1, 3, 6 o 12 meses); se borran por conversación o todos |
-| Raspberry | contactos oídos, con su nombre y posición | hasta que los borres; los que sigan en la agenda de un WIO se vuelven a leer al conectarlo |
+| Raspberry | nodos que se oyen por radio, con su nombre, posición y cuándo (hasta 1000 fuera de la agenda) | hasta que los borres; los que sigan en la agenda de un WIO se vuelven a leer al conectarlo |
 | Raspberry | registro de radio: hora, señal y ruta de los últimos 30 000 a 60 000 paquetes, sin el texto | se renueva solo |
 | Raspberry | los 50 últimos intentos de entrada, con usuario e IP | se renueva solo |
 | Raspberry | registros de nginx y del sistema: IP y hora de cada petición | lo que marquen `logrotate` y `journald` |

@@ -75,6 +75,17 @@ async def main():
         gw.asyncio.sleep = orig_sleep
     muestras = gw.monitor.read()
     assert len(muestras) == 1 and muestras[0]['bat_mv'] == 3700, muestras
+    # El WIO dice que no puede (lleno, contacto desconocido): sin tag valdría la respuesta de otro nodo.
+    llamadas['n'] = 1
+    async def rechaza(idx, frame, timeout=8, stream_until=None):
+        return bytes([1, 2])
+    gw.g.command, orig = rechaza, gw.g.command
+    gw.asyncio.sleep = rapido
+    try:
+        await gw.monitor.sample_once()
+    finally:
+        gw.asyncio.sleep, gw.g.command = orig_sleep, orig
+    assert len(gw.monitor.read()) == 1 and 'no aceptó' in gw.monitor.last_error, gw.monitor.last_error
     print('OK')
 
 asyncio.run(main())

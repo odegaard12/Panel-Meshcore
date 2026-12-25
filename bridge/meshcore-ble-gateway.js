@@ -168,6 +168,63 @@
     return nodes[idx];
   }
 
+  // Saludo y batería de un WIO. Cada uno por su cuenta y sin esperarlo: uno enlazado que no contesta
+  // tenía parados los mensajes y a los demás hasta 20 s por vuelta.
+  async function atender(idx,n,st){
+    if(n._atendiendo) return;
+    n._atendiendo=true;
+    try{
+      if(st && st.connected && !n._manualOff && (!n.info || !n.info.name || !nodes[idx]._hydrated)){
+        try{
+          const info=await n.appStart();
+          n.info=info; nodes[idx]._hydrated=true;
+          const mv=await n.battery();
+          if(typeof setWConnectedUI==='function') setWConnectedUI(idx,true);
+          // Reemplaza el log en vez de anadir: si no, el aviso de "estado
+          // conocido de hace X" escrito al cargar la pagina se queda debajo
+          // del aviso de conexion en vivo y contradice lo que se ve arriba.
+          const logEl=$('#w'+idx+'-log');
+          if(logEl) logEl.textContent='Puente BLE: '+info.name+' · '+txtMHz(info.freq);
+          if(document.querySelector('#w'+idx+'-name')){
+            $('#w'+idx+'-seen').textContent=new Date().toLocaleTimeString('es-ES');
+            $('#w'+idx+'-freq').textContent=txtMHz(info.freq);
+            $('#w'+idx+'-radio').textContent=txtRadio(info);
+            $('#w'+idx+'-name').textContent=info.name||'(sin nombre)';
+            $('#w'+idx+'-tx').textContent=info.tx_power+' dBm';
+            $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
+            if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
+          }
+          // Antes solo se guardaba al pulsar «Conectar»: al recargar volvía el
+          // «último estado conocido (hace 29 días)» aunque el WIO estuviera vivo.
+          if(typeof saveNodeState==='function') saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power,lat:info.lat||null,lon:info.lon||null});
+          if(typeof refreshMarkers==='function') refreshMarkers();
+          document.querySelector('#devpanel-w'+idx)?.classList.remove('stale');
+          n._batAt=0;   // fuerza leer la batería en esta misma vuelta
+          if(typeof autoVecinos==='function') autoVecinos(idx);
+        }catch(e){
+          // Enlazado por Bluetooth no es lo mismo que contestar: sin esto se
+          // veía «Conectado por el PC» en verde con los datos de hace semanas.
+          if(typeof setWDeviceStatus==='function') setWDeviceStatus(idx,'Enlazado, pero no contesta (reintentando)',false);
+          const logEl=$('#w'+idx+'-log');
+          if(logEl) logEl.textContent='El puente ('+(st.puente||'Bluetooth')+') ve el WIO pero no recibe respuesta: '+e.message+'. Suele ser que el WIO está lejos o que el equipo del puente va muy cargado. Se reintenta y se vuelve a enlazar solo; si sigue así, apaga y enciende el WIO.';
+        }
+      }
+      if(st && st.connected && !n._manualOff && n._hydrated && Date.now()-(n._batAt||0)>(n._batOk?120000:Math.min(120000,15000*Math.pow(2,n._batFallos||0)))){
+        n._batAt=Date.now();
+        try{
+          const mv=await n.battery();
+          n._batOk=true; n._batFallos=0;
+          $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
+          if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
+          if(typeof saveNodeState==='function') saveNodeState(idx,{batt:pct(mv),mv});
+        }catch(e){
+          n._batOk=false; n._batFallos=(n._batFallos||0)+1;
+          const b=$('#w'+idx+'-batt'); if(b) b.textContent=b.textContent.replace(/ ?\(sin leer ahora\)$/,'')+' (sin leer ahora)';
+        }
+      }
+    }finally{ n._atendiendo=false; }
+    if(typeof refreshChatUI==='function') refreshChatUI();
+  }
   let refrescando=false;
   async function refreshGateway(){
     if(refrescando) return;
@@ -177,6 +234,7 @@
   async function refreshGatewayUnaVez(){
     try{
       const s=await api('/status');
+      let cambiaMapa=false; window.panelSinRed=false;
       if(typeof recogerMensajes==='function') recogerMensajes(s.msg_seq);
       gatewayOnline=true;
       if(typeof hayRelay!=='undefined') hayRelay=!!s.relay;
@@ -198,53 +256,7 @@
           const bp=document.querySelector('#btn-w'+idx+'-pausa');
           if(bp&&st){ bp.hidden=false; bp.textContent=st.pausado?'Volver a buscarlo':'Dejar de buscarlo'; bp.dataset.on=st.pausado?'0':'1'; }
         }
-        if(st && st.connected && !n._manualOff && (!n.info || !n.info.name || !nodes[idx]._hydrated)){
-          try{
-            const info=await n.appStart();
-            n.info=info; nodes[idx]._hydrated=true;
-            const mv=await n.battery();
-            if(typeof setWConnectedUI==='function') setWConnectedUI(idx,true);
-            // Reemplaza el log en vez de anadir: si no, el aviso de "estado
-            // conocido de hace X" escrito al cargar la pagina se queda debajo
-            // del aviso de conexion en vivo y contradice lo que se ve arriba.
-            const logEl=$('#w'+idx+'-log');
-            if(logEl) logEl.textContent='Puente BLE: '+info.name+' · '+txtMHz(info.freq);
-            if(document.querySelector('#w'+idx+'-name')){
-              $('#w'+idx+'-seen').textContent=new Date().toLocaleTimeString('es-ES');
-              $('#w'+idx+'-freq').textContent=txtMHz(info.freq);
-              $('#w'+idx+'-radio').textContent=txtRadio(info);
-              $('#w'+idx+'-name').textContent=info.name||'(sin nombre)';
-              $('#w'+idx+'-tx').textContent=info.tx_power+' dBm';
-              $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
-              if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
-            }
-            // Antes solo se guardaba al pulsar «Conectar»: al recargar volvía el
-            // «último estado conocido (hace 29 días)» aunque el WIO estuviera vivo.
-            if(typeof saveNodeState==='function') saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power});
-            document.querySelector('#devpanel-w'+idx)?.classList.remove('stale');
-            n._batAt=0;   // fuerza leer la batería en esta misma vuelta
-            if(typeof autoVecinos==='function') autoVecinos(idx);
-          }catch(e){
-            // Enlazado por Bluetooth no es lo mismo que contestar: sin esto se
-            // veía «Conectado por el PC» en verde con los datos de hace semanas.
-            if(typeof setWDeviceStatus==='function') setWDeviceStatus(idx,'Enlazado, pero no contesta (reintentando)',false);
-            const logEl=$('#w'+idx+'-log');
-            if(logEl) logEl.textContent='El puente ('+(st.puente||'Bluetooth')+') ve el WIO pero no recibe respuesta: '+e.message+'. Suele ser que el WIO está lejos o que el equipo del puente va muy cargado. Se reintenta y se vuelve a enlazar solo; si sigue así, apaga y enciende el WIO.';
-          }
-        }
-        if(st && st.connected && !n._manualOff && n._hydrated && Date.now()-(n._batAt||0)>(n._batOk?120000:Math.min(120000,15000*Math.pow(2,n._batFallos||0)))){
-          n._batAt=Date.now();
-          try{
-            const mv=await n.battery();
-            n._batOk=true; n._batFallos=0;
-            $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
-            if(typeof setBattBar==='function') setBattBar(idx,pct(mv));
-            if(typeof saveNodeState==='function') saveNodeState(idx,{batt:pct(mv),mv});
-          }catch(e){
-            n._batOk=false; n._batFallos=(n._batFallos||0)+1;
-            const b=$('#w'+idx+'-batt'); if(b) b.textContent=b.textContent.replace(/ ?\(sin leer ahora\)$/,'')+' (sin leer ahora)';
-          }
-        }
+        if(st && st.connected && !n._manualOff) atender(idx,n,st);
         // Un corte de red lo pinta todo desconectado: al volver, si el nodo ya estaba saludado, se repinta.
         if(st && st.connected && n._hydrated && !n._manualOff && typeof setWConnectedUI==='function') setWConnectedUI(idx,true);
         if(!st || !st.connected){
@@ -253,16 +265,23 @@
           // manda avisos de mensajes y el chat queda mudo hasta recargar.
           n._hydrated=false;
         }
+        const on=n.device.gatt.connected; if(n._enMapa!==on){ n._enMapa=on; cambiaMapa=true; }
       }
 
+      if(cambiaMapa&&typeof refreshMarkers==='function') refreshMarkers();   // pin verde o gris, al momento
       if(typeof refreshChatUI==='function') refreshChatUI();
     }catch(e){
-      gatewayOnline=false;
+      gatewayOnline=false; window.panelSinRed=true;
+      let habia=false;
       for(const idx of WIOS){
         setWConnectedUI(idx,false);
+        if(nodes[idx]){ habia=habia||nodes[idx]._enMapa; nodes[idx]._enMapa=false; }
+        if(nodes[idx]) nodes[idx].device.gatt.connected=false;   // si no, el chat seguía diciendo que escucha y dejaba escribir
         if(typeof setWDeviceStatus==='function') setWDeviceStatus(idx,'Puente no disponible');
         const el=$('#w'+idx+'-log'); if(el) el.textContent='Puente BLE no disponible: '+e.message;
       }
+      if(habia&&typeof refreshMarkers==='function') refreshMarkers();
+      if(typeof refreshChatUI==='function') refreshChatUI();
     }
   }
 
@@ -288,7 +307,7 @@
       const mv=await n.battery();
       $('#w'+idx+'-batt').textContent=txtBat(pct(mv),mv);
       setBattBar(idx,pct(mv));
-      saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power,batt:pct(mv),mv});
+      saveNodeState(idx,{name:info.name,freq:info.freq,bw:info.bw,sf:info.sf,cr:info.cr,tx:info.tx_power,batt:pct(mv),mv,lat:info.lat||null,lon:info.lon||null});
       if(typeof refreshMarkers==='function') refreshMarkers();
       if(typeof refreshChatUI==='function') refreshChatUI();
       logEl.textContent='Conectado por puente: '+info.name;
@@ -307,11 +326,25 @@
   window.rakFindPubkey = async function(viaIdx, nameMatch){
     const n = nodes[viaIdx];
     if (!n || !n.connected) throw new Error('WIO'+viaIdx+' no conectado');
-    const contacts = await n.getContacts();
-    // Nunca «el primer repetidor que haya»: se le mandaría a otra persona la contraseña de administrador.
-    const reps = contacts.filter(c=>c.advType===2), q = (nameMatch||'').toUpperCase();
-    const target = q && (reps.find(c=>(c.name||'').toUpperCase()===q) || reps.find(c=>(c.name||'').toUpperCase().includes(q)));
-    if (!target) throw new Error('tu repetidor'+(q?' («'+nameMatch+'»)':'')+' no está en la agenda de WIO'+viaIdx+': espera a que lo oiga o revisa el nombre en config.js');
+    const reps=(await n.getContacts()).filter(c=>c.advType===2), q=(nameMatch||'').trim().toUpperCase(), llama=c=>(c.name||'').trim().toUpperCase();
+    // A este se le manda la contraseña de administrador, y el nombre se lo pone cada cual: manda la clave
+    // del que ya venías usando (la que dijiste aquí o la del repetidor que mide la Raspberry).
+    let fija=null;
+    try{ fija=localStorage.getItem('meshcore-mi-clave')||((await api('/history?limit=1')).target||{}).pubkey||null; }catch(e){}
+    const mio=fija&&reps.find(c=>c.pubkey===fija);
+    if(mio&&q&&llama(mio).includes(q)) return mio;
+    const cand=q?reps.filter(c=>llama(c)===q):[];
+    if(cand.length>1) throw new Error('hay '+cand.length+' repetidores que se llaman «'+nameMatch+'»: abre el tuyo en Nodos y pulsa «Administrar»');
+    if(!cand.length){
+      const parecido=q&&reps.find(c=>llama(c).includes(q));
+      throw new Error('tu repetidor'+(q?' («'+nameMatch+'»)':'')+' no está en la agenda de WIO'+viaIdx+': '+(parecido?'hay uno parecido, «'+parecido.name+'». Si es el tuyo, pon ese nombre en config.js':'espera a que lo oiga o revisa el nombre en config.js'));
+    }
+    const target=cand[0];
+    if(fija&&target.pubkey!==fija){
+      const si=typeof preguntar==='function'&&await preguntar('¿Es este tu repetidor?','«'+target.name+'» se anuncia con la clave '+target.pubkey.slice(0,8)+'…, y el que venías usando tiene la '+fija.slice(0,8)+'…. Si no lo has cambiado ni reinstalado, puede ser otro que usa su nombre: no le mandes tu contraseña.','Sí, es el mío');
+      if(!si) throw new Error('no se ha mandado nada: la clave no es la de tu repetidor');
+      try{ localStorage.setItem('meshcore-mi-clave',target.pubkey); }catch(e){}
+    }
     return target;
   };
   const loginDesde = Object.create(null);
@@ -382,7 +415,7 @@
   // paquete, no una lista de contactos.
   function parseTraceData(b){
     // 0x89 | reservado(1) | path_len(1) | flags(1) | tag(4) | auth(4) | [hash+snr]*n | final_snr
-    const reserved=b[1], rawPathLen=b[2], flags=b[3];
+    const rawPathLen=b[2], flags=b[3];
     const hashLen=1<<(flags&3);
     const n = hashLen>0 ? Math.floor(rawPathLen/hashLen) : 0;
     const tag=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(4,true);
@@ -528,7 +561,7 @@
   // Traduce el ultimo push del WIO a un veredicto de login, si lo hay.
   window.rakGetWioStatus = async function(idx){
     const s = await api('/status');
-    const st = s.wios[idx-1];
+    const st = (s.wios||[]).find(w=>w&&w.idx===idx);   // con huecos libres no van en orden
     const base = loginDesde[idx];
     if (st && base) {
       const p = await api(`/wio/${idx}/pushes`);
@@ -715,6 +748,9 @@
       $i('estado').textContent='Valores actuales del dispositivo. Cambiar la radio puede dejarlo fuera de la red.';
     }
     det.addEventListener('toggle',()=>{ if(det.open) refrescar(); });
+    // Abierto antes de que el WIO contestase, se quedaba en «Conecta el WIO…» con todo apagado.
+    let estaba=null;
+    setInterval(()=>{ const n=nodes[idx], on=!!(n&&n.info&&n.info.name&&n.device.gatt.connected); if(det.open&&estaba!==null&&on!==estaba) refrescar(); estaba=on; },2000);
     const diff=(nuevo,act)=>CAMPOS.filter(k=>!igual(k,nuevo[k],act[k]));
     async function enviar(nuevo,act,cual){
       const cambios=diff(nuevo,act);
@@ -757,5 +793,9 @@
   window.getGatewaySnapshot = ()=>api('/status');
 
   setTimeout(refreshGateway, 50);
-  setInterval(refreshGateway, 3000);
+  // Con el panel escondido basta con preguntar cada 15 s (los avisos de mensajes siguen
+  // llegando); al volver a mirarlo se pregunta al momento.
+  let ultimoRefresco=0;
+  setInterval(()=>{ if(document.hidden&&Date.now()-ultimoRefresco<14500) return; ultimoRefresco=Date.now(); refreshGateway(); }, 3000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ ultimoRefresco=Date.now(); refreshGateway(); } });
 })();

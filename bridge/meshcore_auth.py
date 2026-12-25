@@ -206,12 +206,11 @@ def _revocadas() -> dict:
 
 def revoke(cookie: str | None) -> None:
     """Cerrar sesión anula esa cookie en el servidor (antes solo se borraba en el navegador)."""
-    if not cookie:
+    # Solo se anota una sesión de verdad: la ruta es pública, y con cookies inventadas el fichero
+    # crecía sin fin y se releía entero en cada petición.
+    if not read_session(cookie):
         return
-    try:
-        expiry = int(base64.urlsafe_b64decode(cookie.encode()).decode().rsplit('|', 2)[1])
-    except Exception:
-        return
+    expiry = int(base64.urlsafe_b64decode(cookie.encode()).decode().rsplit('|', 2)[1])
     now = time.time()
     vivas = {h: e for h, e in _revocadas().items() if e > now}
     vivas[_huella(cookie)] = expiry
@@ -260,10 +259,11 @@ def anotar_acceso(user: str, ip: str, ok: bool) -> str:
 
 
 def make_session(user: str) -> str:
-    expiry = int(time.time() + SESSION_HOURS * 3600)
-    payload = f'{user}|{expiry}'
-    sig = _firma(user, expiry)
-    token = payload.encode() + b'|' + base64.urlsafe_b64encode(sig)
+    return _cookie(user, int(time.time() + SESSION_HOURS * 3600))
+
+
+def _cookie(user: str, expiry: int) -> str:
+    token = f'{user}|{expiry}'.encode() + b'|' + base64.urlsafe_b64encode(_firma(user, expiry))
     return base64.urlsafe_b64encode(token).decode()
 
 
@@ -276,7 +276,7 @@ def read_session(cookie: str | None, max_age_s: float | None = None) -> str | No
         return None
     try:
         raw = base64.urlsafe_b64decode(cookie.encode()).decode()
-        user, expiry_s, sig_s = raw.rsplit('|', 2)
+        user, expiry_s, _ = raw.rsplit('|', 2)
         expiry = int(expiry_s)
     except Exception:
         return None
@@ -284,12 +284,9 @@ def read_session(cookie: str | None, max_age_s: float | None = None) -> str | No
         return None
     if max_age_s is not None and time.time() - (expiry - SESSION_HOURS * 3600) > max_age_s:
         return None
-    expected = _firma(user, expiry)
-    try:
-        given = base64.urlsafe_b64decode(sig_s.encode())
-    except Exception:
-        return None
-    if not hmac.compare_digest(expected, given):
+    # Se compara la cookie entera, letra a letra: base64 se salta los caracteres raros, y una
+    # copia con un punto de más seguía valiendo después de cerrar la sesión.
+    if not hmac.compare_digest(_cookie(user, expiry).encode(), cookie.encode()):
         return None
     if _huella(cookie) in _revocadas():
         return None

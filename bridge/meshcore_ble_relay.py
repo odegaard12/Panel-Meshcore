@@ -29,6 +29,7 @@ import logging
 import logging.handlers
 import os
 import platform
+import re
 import signal
 import sys
 from pathlib import Path
@@ -118,11 +119,13 @@ def _known_addresses() -> dict:
         return {}
 
 
-def _remember_address(key, address: str) -> None:
+def _remember_address(key, address: str, nombre: str = '') -> None:
     known = _known_addresses()
-    if known.get(str(key)) == address:
+    # Con el nombre al lado: el hueco 3 puede ser hoy otro WIO, y la dirección del de antes no sirve.
+    nueva = {str(key): address, f'{key}n': nombre} if nombre else {str(key): address}
+    if all(known.get(k) == v for k, v in nueva.items()):
         return
-    known[str(key)] = address
+    known.update(nueva)
     with contextlib.suppress(Exception):
         ADDR_FILE.write_text(json.dumps(known, indent=1), encoding='utf-8')
 
@@ -253,12 +256,15 @@ async def _buscar(addr: str, names: tuple[str, ...], segundos: float) -> BLEDevi
             found = await BleakScanner.find_device_by_address(addr, timeout=segundos)
             if found:
                 return found
-    wanted = {n.lower() for n in names}
-    for dev in await BleakScanner.discover(timeout=segundos):
-        name = (dev.name or '').strip().lower()
-        if name in wanted or any(name.startswith(x.lower()) for x in names):
-            return dev
-    return None
+    oidos = await BleakScanner.discover(timeout=segundos)
+    return next((d for d in oidos if _se_llama(d.name, names)), None) \
+        or next((d for d in oidos if _se_llama(d.name, names, con_cola=True)), None)
+
+
+def _se_llama(nombre: str | None, names: tuple[str, ...], con_cola: bool = False) -> bool:
+    """¿Es uno de los nombres? Con cola vale «CASA-1» por «CASA», pero nunca «CASA2», que es otro."""
+    nombre = (nombre or '').strip().lower()
+    return any(nombre == n.lower() or (con_cola and re.match(re.escape(n.lower()) + r'(?![^\W_])', nombre)) for n in names)
 
 
 def _escanear(addr: str, names: tuple[str, ...], segundos: float) -> tuple[str, str] | None:
@@ -383,7 +389,10 @@ class Wio:
     async def discover(self):
         self.set_state(SCANNING)
         env_key = f'MESHCORE_WIO{self.idx}_ADDRESS'
-        addr = os.getenv(env_key, '').strip() or _known_addresses().get(str(self.idx), '')
+        sabidas = _known_addresses()
+        de_quien = sabidas.get(f'{self.idx}n')
+        addr = os.getenv(env_key, '').strip() or (
+            sabidas.get(str(self.idx), '') if not de_quien or de_quien in self.names else '')
         if not WINDOWS:
             # En Linux el aparato lleva dentro su ruta de BlueZ: hace falta entero para conectar.
             dev = await _buscar(addr, self.names, SCAN_SECONDS)
@@ -475,7 +484,7 @@ class Wio:
                 raise
             self.client, self.device = client, device
             self.last_failure = ''
-            _remember_address(self.idx, device.address)
+            _remember_address(self.idx, device.address, self.names[0])
             self.set_state(CONNECTED)
 
     async def _enlazar_bluez(self, device) -> None:
@@ -504,7 +513,7 @@ class Wio:
             EMPAREJANDO.discard(device.address.upper())
         self.client, self.device = client, device
         self.last_failure = ''
-        _remember_address(self.idx, device.address)
+        _remember_address(self.idx, device.address, self.names[0])
         self.set_state(CONNECTED)
 
     async def disconnect(self) -> None:
@@ -581,8 +590,12 @@ async def pump_pushes(wio: Wio, ws, stop: asyncio.Event) -> None:
     """Reenvia al gateway los avisos espontaneos del nodo."""
     while not stop.is_set():
         raw = await wio.pushes.get()
-        with contextlib.suppress(Exception):
+        try:
             await ws.send_json({'op': 'push', 'idx': wio.idx, 'frame': b64(raw)})
+        except Exception:
+            if raw[0] in MENSAJES:   # se cayó el gateway: se guarda para la próxima conexión
+                wio._avisar(raw)
+                return
 
 
 async def keep(wio: Wio, stop: asyncio.Event) -> None:
@@ -681,8 +694,10 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
         for wio in wios.values():
             wio.on_change = announce
             # Lo acumulado sin gateway ya es viejo: el panel no lo quiere.
-            while not wio.pushes.empty():
-                wio.pushes.get_nowait()
+            # Menos los mensajes: el nodo ya los soltó y no los vuelve a dar.
+            for raw in [wio.pushes.get_nowait() for _ in range(wio.pushes.qsize())]:
+                if raw[0] in MENSAJES:
+                    wio.pushes.put_nowait(raw)
 
         async def atender(req: dict) -> None:
             # Cada comando en su task: un WIO reconectando (lock cogido) ya no
@@ -710,8 +725,12 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
             except Exception as exc:
                 log.info('WIO%s comando fallido: %s', idx, exc)
                 resp = {'op': 'reply', 'id': rid, 'ok': False, 'error': str(exc) or 'el WIO no contesta (timeout)'}
-            with contextlib.suppress(Exception):
+            try:
                 await ws.send_json(resp)
+            except Exception:
+                raw = unb64(resp.get('frame', ''))
+                if raw and raw[0] in MENSAJES:   # el nodo ya lo soltó: sale con la próxima conexión
+                    wios[idx]._avisar(raw)
 
         en_vuelo: set[asyncio.Task] = set()
         por_wio: dict[int, list[asyncio.Task]] = {}
@@ -737,7 +756,7 @@ async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.Clien
                 nombre = str(d['name']).strip()[:40]
                 nombres = (nombre, nombre.replace('MeshCore-', ''))
                 if d.get('address'):
-                    _remember_address(idx, str(d['address'])[:17])
+                    _remember_address(idx, str(d['address'])[:17], nombre)
                 if idx in wios:
                     wios[idx].names = nombres
                 else:

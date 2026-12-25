@@ -3,11 +3,11 @@
 const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/../bridge/panel-principal.js', 'utf8').replace(/\r\n/g, '\n');
 const trozo = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i > 0 && j > i, 'no encuentro ' + a); return src.slice(i, j); };
-const guardado = {};
+const guardado = {}, agenda = [];
 const localStorage = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } };
-const f = new Function('localStorage', 'WIOS', 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
+const f = new Function('localStorage', 'WIOS', 'contactosChat', 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
   trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') +
-  'return {destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2]);
+  'return {mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda);
 
 for (const [meta, a] of [['13:40 · enviado por WIO1 · a Ana', 'Ana'], ['13:40 · enviado por WIO1 · a Anabel', 'Anabel'],
   ['13:40 · enviado por WIO1 · a Ana María  ', 'Ana María'], ['13:40 · enviado por WIO1', ''], [null, '']])
@@ -41,6 +41,20 @@ assert.strictEqual(csv.length, 5);
 assert(csv[1].includes('"Pepe";"hola; ""qué"" tal";"2";"-2,5"'), csv[1]);
 assert(csv[2].includes('"\'=HYPERLINK('), 'una fórmula que manda alguien por radio no debe ejecutarse en Excel: ' + csv[2]);
 assert(csv[3].endsWith('"1,2"'), csv[3]);
+// Dos que se llaman igual: cada uno su conversación. Uno solo, la de siempre (y lo leído sigue leído).
+const pv = (cls, quien, pk, mas) => ({ cls, kind: 'priv', who: cls === 'in' ? quien : null, ...(cls === 'out' ? { a: quien } : {}), pk, text: 'x', at, rxat: at, ...mas });
+const dos = [pv('in', 'Ana', 'a1b2c3d4e5f6'), pv('out', 'Ana', 'a1b2c3d4e5f6'), pv('in', 'Eva · a Ana ', 'ffff00001111'), pv('out', 'Eva · a Ana ', 'ffff00001111', { meta: 'x · a Eva · a Ana ' })];
+f.mirarRepes(dos);
+assert.deepStrictEqual(dos.map(f.convDe), ['p:Ana', 'p:Ana', 'p:Eva · a Ana ', 'p:Eva · a Ana '], 'nombre con espacio o con «· a » dentro');
+agenda.push({ name: 'Ana', pubkey: '99887766aabb' + '0'.repeat(52) });
+f.mirarRepes(dos);
+const [una, otra] = [f.convDe(dos[0]), f.convDe(pv('in', 'Ana', '99887766aabb'))];
+assert.notStrictEqual(una, otra);
+assert.strictEqual(f.convDe(dos[1]), una, 'lo que le mando a Ana va con lo que me dice ella');
+assert.strictEqual(f.nombreConv(una), 'Ana (a1b2)');
+guardado['meshcore-chat-leido'] = JSON.stringify({ base: 1, 'p:Ana': at });
+assert.deepStrictEqual(f.sinLeer([dos[0]]), {}, 'lo ya leído no vuelve a salir como nuevo al separarse');
+assert(f.chatATexto(dos).includes('== Privado con Ana (a1b2) =='));
 console.log('OK conversaciones, sin leer y exportación');
 
 // Sin idioma fijo, la hora sale como la tenga el equipo («01:05 PM») en un panel en español.

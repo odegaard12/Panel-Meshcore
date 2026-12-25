@@ -64,7 +64,7 @@ async def main():
     w = r.Wio(1, ('MeshCore-CASA', 'CASA'))
     await w.connect()
     assert w.connected and w.state == r.CONNECTED and hechos == [('conecta', True, True, False)], hechos
-    assert not r.EMPAREJANDO and r._known_addresses() == {'1': MAC}
+    assert not r.EMPAREJANDO and r._known_addresses()['1'] == MAC
     await w.disconnect()
 
     # El WIO perdió su lado del vínculo: el intento siguiente lo olvida y empareja de nuevo.

@@ -42,6 +42,19 @@ if ($LASTEXITCODE -ne 0) { throw 'Fallo instalando las dependencias de Python.' 
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
+# Con el vigilante ya instalado (instalar-vigilante.ps1) manda su lanzador, que lleva los nombres de
+# los WIO y no deja arrancar dos relays: aqui solo se actualiza el entorno y se relanza.
+$tarea = Get-ScheduledTask -TaskName 'PanelMeshCore-Relay' -ErrorAction SilentlyContinue
+if ($tarea) {
+    Get-CimInstance Win32_Process |
+        Where-Object { $_.CommandLine -match 'meshcore_ble_relay|run-relay' -and $_.ProcessId -ne $PID } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+    Start-ScheduledTask -TaskName 'PanelMeshCore-Relay'
+    Write-Host 'Entorno al dia y relay relanzado por el vigilante.' -ForegroundColor Green
+    exit 0
+}
+
 # El script hijo lee el token en tiempo de ejecucion desde $env:USERPROFILE.
 # Antes se escribia el literal %USERPROFILE%, que es sintaxis de cmd y
 # PowerShell no expande: el relay moria nada mas arrancar sin dejar rastro.
@@ -81,8 +94,9 @@ New-Item -Path $RunKey -Force | Out-Null
 Set-ItemProperty -Path $RunKey -Name $RunName -Value ('"' + $RunCmd + '"')
 
 Write-Host '== parando instancia anterior si la hubiera =='
-Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
-    Where-Object { $_.CommandLine -and $_.CommandLine -like '*meshcore_ble_relay*' } |
+# Tambien su supervisor (run-relay): si no, relanzaba el viejo a los 5 s y quedaban dos peleandose.
+Get-CimInstance Win32_Process |
+    Where-Object { $_.CommandLine -match 'meshcore_ble_relay|run-relay' -and $_.ProcessId -ne $PID } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
 Write-Host '== arrancando ahora =='

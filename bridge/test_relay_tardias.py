@@ -26,7 +26,22 @@ class Cliente:
         self.is_connected = False
 
 
+class Cortado:
+    async def send_json(self, _d):
+        raise ConnectionResetError('se cayó el gateway')
+
+
+async def gateway_caido():
+    """El nodo ya soltó el mensaje: si el gateway cae justo entonces, sale con la próxima conexión."""
+    w = r.Wio(1, ('X',))
+    w.pushes.put_nowait(b'\x83aviso')
+    w.pushes.put_nowait(MSG)
+    await asyncio.wait_for(r.pump_pushes(w, Cortado(), asyncio.Event()), 1)
+    assert w.pushes.get_nowait() == MSG and w.pushes.empty()
+
+
 async def main():
+    await gateway_caido()
     w = r.Wio(1, ('X',))
     c = w.client = Cliente(w)
     w.state = r.READY

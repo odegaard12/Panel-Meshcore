@@ -22,12 +22,14 @@ import os
 import re
 import secrets
 import shutil
+import struct
 import time
 from pathlib import Path
 
 import aiohttp
 from aiohttp import web
 
+import meshcore_anuncio
 import meshcore_auth as auth_mod
 import meshcore_repeater as rep
 
@@ -54,6 +56,9 @@ def politica_cli(cmd: str, confirmed: bool):
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in c):
         return 400, 'el comando lleva caracteres de control'
     partes = c.split()
+    # Python lee «９» o un espacio duro como si nada; el firmware, no: leería otro valor.
+    if partes[:1] == ['set'] and partes[1:2] != ['name'] and not c.isascii():
+        return 400, 'el comando lleva caracteres raros'
     if c.startswith(('set af ', 'set dutycycle ', 'set tx ', 'set freq ')) and len(partes) > 2:
         # float() de Python acepta '1_0' (=10), 'inf' o '1e3', pero el atof
         # del firmware lee '1_0' como 1 (50 % de ciclo): solo decimales simples.
@@ -101,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.52.0'
+PANEL_VERSION = '1.53.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -225,6 +230,13 @@ RX_LOG_MAX = 30000
 # El registro RF vivia solo en memoria: cada reinicio del gateway lo vaciaba.
 RX_LOG_FILE = Path(os.getenv('MESHCORE_RXLOG_FILE', str(Path.home() / '.meshcore-rxlog.jsonl')))
 PUSH_LOG_RX_DATA = 0x88
+ANUNCIO = 4   # tipo de paquete: un nodo dice quién es y dónde está
+
+
+def carga(p: bytes) -> bytes:
+    """Lo que lleva un paquete detrás de la cabecera y la ruta."""
+    i = 5 if p[0] & 3 in (0, 3) else 1          # los de transporte llevan 4 bytes de codigos
+    return p[i + 1 + (p[i] & 63) * ((p[i] >> 6) + 1):]
 
 
 def paquete_ruta(p: bytes) -> dict:
@@ -232,13 +244,13 @@ def paquete_ruta(p: bytes) -> dict:
     {} si no se entiende; el resto del panel no depende de ello."""
     try:
         ruta, tipo = p[0] & 3, (p[0] >> 2) & 15
-        i = 5 if ruta in (0, 3) else 1          # los de transporte llevan 4 bytes de codigos
+        i = 5 if ruta in (0, 3) else 1
         n, tam = p[i] & 63, (p[i] >> 6) + 1
         camino = p[i + 1:i + 1 + n * tam]
         if len(camino) != n * tam:
             return {}
         return {'pt': tipo, 'rt': ruta, 'path': camino.hex(), 'hs': tam,
-                'ph': p[i + 1 + n * tam:][:4].hex()}
+                'ph': carga(p)[:4].hex()}
     except IndexError:
         return {}
 PUSH_LOGIN_SUCCESS = 0x85
@@ -486,9 +498,12 @@ class RelayGateway:
             if raw and raw[0] == PUSH_LOG_RX_DATA and len(raw) >= 3:
                 snr = int.from_bytes(raw[1:2], 'little', signed=True) / 4
                 rssi = int.from_bytes(raw[2:3], 'little', signed=True)
-                self._guardar_rx({'at': round(time.time(), 1), 'idx': idx,
-                                  'snr': snr, 'rssi': rssi, 'len': len(raw) - 3,
-                                  **paquete_ruta(raw[3:])})
+                m = {'at': round(time.time(), 1), 'idx': idx, 'snr': snr, 'rssi': rssi, 'len': len(raw) - 3,
+                     **paquete_ruta(raw[3:])}
+                if m.get('pt') == ANUNCIO:
+                    with contextlib.suppress(Exception):   # un anuncio raro no puede cortar el enlace
+                        aire.oir(m, carga(raw[3:]))
+                self._guardar_rx(m)
             if raw and raw[0] == PUSH_MESSAGES_WAITING:
                 self.messages_waiting[idx] = True
                 cuidador.avisar.set()
@@ -537,13 +552,18 @@ class RelayGateway:
                 'last_push_at': self.last_push_at[idx],
                 'last_push_type': self.last_push_type[idx]}
 
+    def _hay_segundo(self) -> bool:
+        """Con un solo WIO (MESHCORE_WIO2_NAME='-') ningún puente habla del 2: no se enseña uno que no existe."""
+        estados = [p['estado'] for p in self.puentes.values() if p['estado']]
+        return not estados or any(2 in e for e in estados)
+
     def snapshot(self) -> dict:
         devs = cargar_dispositivos()
         # Los huecos 3 y 4 solo existen cuando el panel los ha añadido.
         return {'ok': True, 'relay': bool(self.ws), 'relay_since': self.relay_since, 'msg_seq': chat.seq,
                 'puentes': [{'nombre': q, 'desde': p['desde'],
                              'wios': sorted(i for i, e in p['estado'].items() if e.get('connected'))} for q, p in self.puentes.items()],
-                'wios': [self.wio(k) for k in CHANNELS if k <= 2 or str(k) in devs],
+                'wios': [self.wio(k) for k in CHANNELS if k == 1 or str(k) in devs or k == 2 and self._hay_segundo()],
                 'devices': devs}
 
 
@@ -650,15 +670,19 @@ class Monitor:
             # TimeoutError no trae texto: sin esto el panel veia un error vacio.
             self.last_error = str(exc) or 'el WIO no contesta (timeout)'
             return
-        # RESP_SENT: 6, flood, tag(4), timeout(4). Sin tag no se puede casar.
-        tag = enviado[2:6] if enviado and enviado[0] == 6 and len(enviado) >= 6 else None
+        # RESP_SENT: 6, flood, tag(4), timeout(4). Sin tag no se puede casar, y valdría la
+        # respuesta de otro repetidor: una batería falsa en el histórico, y hasta un aviso.
+        if not enviado or enviado[0] != 6 or len(enviado) < 6:
+            self.last_error = 'el WIO no aceptó la pregunta al repetidor'
+            return
+        tag = enviado[2:6]
         # La respuesta llega como push: se espera a que aparezca una nueva.
         for _ in range(20):
             await asyncio.sleep(1.5)
             entry = g.last_push_by_type[idx].get(0x8C)
             if entry and entry['at'] > seen_before:
                 raw = unb64(entry['frame'])
-                if tag is not None and raw[2:6] != tag:
+                if raw[2:6] != tag:
                     continue
                 if len(raw) >= 58:
                     sample = parse_status_bytes(raw[6:])
@@ -696,10 +720,10 @@ def problemas(ultima: dict | None, ahora: float, bat_min_mv: int, sin_datos_s: f
     out = {}
     edad = ahora - float(ultima.get('at') or 0)
     if sin_datos_s > 0 and edad > sin_datos_s:  # 0 = aviso apagado
-        out['sin_datos'] = 'Sin datos del repetidor hace %d h (¿PC o WIO apagados?)' % (edad // 3600)
+        out['sin_datos'] = 'Sin datos del repetidor hace %d h (¿puente o WIO apagados?)' % (edad // 3600)
     mv = ultima.get('bat_mv')
     if isinstance(mv, (int, float)) and 0 < mv < bat_min_mv:
-        out['bateria'] = 'Batería del repetidor baja: %.2f V (¿caja sin corriente?)' % (mv / 1000)
+        out['bateria'] = ('Batería del repetidor baja: %.2f V' % (mv / 1000)).replace('.', ',')
     return out
 
 
@@ -1019,7 +1043,9 @@ def _msg_limpio(e):
         return None
     txt = lambda k, n: (str(e[k])[:n] if e.get(k) is not None else None)
     num = lambda k: (e[k] if isinstance(e.get(k), (int, float)) and not isinstance(e.get(k), bool) else None)
-    return {'rxat': num('rxat'), 'hops': num('hops'), 'snr': num('snr'), 'cls': e['cls'], 'who': txt('who', 80), 'text': str(e.get('text', ''))[:2000],
+    # De quién es un privado: el principio de su clave y, en los míos, el nombre con el que se abrió la conversación.
+    quien = {k: v for k, v in (('pk', txt('pk', 12)), ('a', txt('a', 80))) if v} if e.get('kind') == 'priv' else {}
+    return {**quien, 'rxat': num('rxat'), 'hops': num('hops'), 'snr': num('snr'), 'cls': e['cls'], 'who': txt('who', 80), 'text': str(e.get('text', ''))[:2000],
             'meta': txt('meta', 300), 'dedupKey': txt('dedupKey', 300), 'ack': txt('ack', 8), 'entregado': num('entregado'),
             'kind': str(e.get('kind') or 'out')[:12], 'at': int(at)}
 
@@ -1088,13 +1114,13 @@ class Chat:
                 if nombres is None:
                     nombres = {c.get('pubkey', ''): c.get('name') for v in _leer_json(VEC_FILE, {}).values() for c in v.get('contacts', [])}
                 kind, who = 'priv', next((n for k, n in nombres.items() if n and k.startswith(m['de'])), m['de'][:8])
-            if any(e['kind'] == kind and e['text'] == m['texto'][:2000] and e['cls'] == 'in' and (kind != 'priv' or e['who'] == who)
+            if any(e['kind'] == kind and e['text'] == m['texto'][:2000] and e['cls'] == 'in' and (kind != 'priv' or (e['who'] == who and e.get('pk', m['de']) == m['de']))
                    and (e.get('dedupKey') == clave or abs(e['at'] / 1000 - ts) <= (90 if len(m['texto']) >= 12 else 0)) for e in log[-300:]):
                 continue
             snr = '' if m['snr'] is None else f" · SNR {m['snr']:g} dB".replace('.', ',')
             e = _msg_limpio({
                 'cls': 'in', 'who': who, 'text': m['texto'], 'kind': kind, 'at': ts * 1000, 'rxat': int(ahora * 1000),
-                'hops': m['saltos'], 'snr': m['snr'], 'dedupKey': clave,
+                'hops': m['saltos'], 'snr': m['snr'], 'dedupKey': clave, 'pk': m.get('de'),
                 'meta': time.strftime('%d/%m/%Y, %H:%M:%S', time.localtime(ts)) + snr + ' · vía ' + nodo})
             log.append(e)
             avisos_.append({'idx': idx, 'entrada': e})
@@ -1126,7 +1152,7 @@ class Chat:
     def anadir(self, entradas: list) -> int:
         """Lo que manda un navegador (sus envíos), sin duplicar; los demás navegadores se enteran."""
         log = _leer_json(CHAT_FILE, [])
-        vistos = {_clave_msg(m) for m in log}
+        vistos, nuevas = {_clave_msg(m) for m in log}, []
         for m in entradas:
             if _clave_msg(m) in vistos:
                 continue
@@ -1134,8 +1160,16 @@ class Chat:
             if m['ack'] in self.acuses:   # el acuse puede llegar antes que esto
                 m['entregado'] = self.acuses[m['ack']]
             log.append(m)
-            self._novedad({'entrada': m})
-        return self._guardar(log)
+            nuevas.append(m)
+        n = self._guardar(log)
+        caben = {id(m) for m in self._recorta(log)}   # uno más viejo que todo lo guardado no es novedad
+        nuevas = [m for m in nuevas if id(m) in caben]
+        if any(m['cls'] == 'in' for m in nuevas):   # un navegador solo sube lo suyo: esto es una copia que se recupera, y no se anuncia
+            self._releer()
+        else:
+            for m in nuevas:
+                self._novedad({'entrada': m})
+        return n
 
     def entregado(self, ack: str, ms: int):
         self.acuses[ack] = ms
@@ -1177,9 +1211,15 @@ class Chat:
         return self.borrar(viejo, limite) if any(map(viejo, _leer_json(CHAT_FILE, []))) else 0
 
     @staticmethod
-    def _guardar(log) -> int:
+    def _recorta(log) -> list:
+        # Se ordena antes de cortar: si no, uno viejo recién llegado echaba a otro más nuevo.
+        log = sorted(log, key=lambda m: m['at'])
         privados = [m for m in log if m['kind'] == 'priv'][-PRIV_MAX:]
-        log = sorted([m for m in log if m['kind'] != 'priv'][-CHAT_MAX:] + privados, key=lambda m: m['at'])
+        return sorted([m for m in log if m['kind'] != 'priv'][-CHAT_MAX:] + privados, key=lambda m: m['at'])
+
+    @staticmethod
+    def _guardar(log) -> int:
+        log = Chat._recorta(log)
         copia = CHAT_FILE.with_name(CHAT_FILE.name + '.bak')
         if CHAT_FILE.exists() and (not copia.exists() or time.time() - copia.stat().st_mtime > 86400):
             shutil.copyfile(CHAT_FILE, copia)
@@ -1334,14 +1374,15 @@ async def chat_post(req):
 
 
 async def chat_borrar(req):
-    """Borra una conversación ({conv}), un canal ({canal}) o todo ({todo: true}).
+    """Borra una conversación ({conv}, y {pk} si hay dos que se llaman igual), un canal ({canal}) o todo ({todo: true}).
 
     Antes el navegador mandaba su copia (300 mensajes) y sustituía el historial (2000)."""
     await guard(req)
     body = await cuerpo(req)
-    conv, canal = body.get('conv'), body.get('canal')
+    conv, canal, pk = body.get('conv'), body.get('canal'), body.get('pk')
     if isinstance(conv, str) and conv:
-        quita = lambda e: e['kind'] == 'priv' and (e['who'] == conv or (e['meta'] or '').rpartition('· a ')[2].strip() == conv)
+        quien = lambda e: e['who'] if e['cls'] == 'in' else e.get('a') or (e['meta'] or '').rpartition('· a ')[2].strip()
+        quita = lambda e: e['kind'] == 'priv' and quien(e) == conv and (pk is None or (e.get('pk') or '') == pk)
     elif isinstance(canal, str) and re.fullmatch(r'chan\d{1,2}', canal):
         quita = lambda e: e['kind'] == canal
     elif body.get('todo') is True:
@@ -1385,9 +1426,99 @@ def _contacto_limpio(c):
     return out
 
 
+VISTOS_FILE = VEC_FILE.with_suffix('.vistos')   # {principio de la clave: cuándo se oyó por primera vez; 0 = ya estaba}
+
+
+def _nodos_nuevos() -> dict:
+    """Los que se oyeron por primera vez en los últimos 7 días."""
+    return {k: t for k, t in _leer_json(VISTOS_FILE, {}).items() if t > time.time() - 7 * 86400}
+
+
+def _apuntar_vistos(contactos: list, estreno: bool):
+    """estreno: primera lista de ese WIO. Lo que ya traía en la agenda no es nuevo."""
+    vistos = _leer_json(VISTOS_FILE, None)
+    if vistos is None:   # la primera vez, lo que ya está en las agendas cuenta como visto
+        vistos = {str(c.get('pubkey') or '')[:12]: 0 for v in _leer_json(VEC_FILE, {}).values() for c in v.get('contacts', [])}
+    faltan = [k for k in dict.fromkeys(str(c.get('pubkey') or '')[:12] for c in contactos) if k and k not in vistos]
+    if faltan:
+        cuando = 0 if estreno else int(time.time())
+        vistos.update(dict.fromkeys(faltan, cuando))
+        _escribir_json(VISTOS_FILE, dict(list(vistos.items())[-5000:]))
+
+
+class Aire:
+    """Los nodos que se oyen por radio, estén o no en la agenda de un WIO (que se llena a los 350).
+    Se apunta solo, también con el panel cerrado, y con la hora de aquí: la del anuncio la pone el reloj del otro."""
+
+    MAX = 1000
+
+    def __init__(self):
+        self.nodos: dict[str, dict] = _leer_json(AIRE_FILE, {})   # por orden: el último oído, al final
+        self._volcado, self._sucio = time.time(), False
+
+    def oir(self, m: dict, c: bytes):
+        a = meshcore_anuncio.leer(c)
+        if not a:
+            return
+        ahora, saltos = int(m['at']), len(m['path']) // 2 // m['hs']
+        pk = a.pop('pubkey')
+        v = self.nodos.pop(pk, None)
+        if v and ahora - v['lastAdvert'] < 600:    # copia del mismo anuncio por otro camino: vale el más corto
+            saltos = min(saltos, v['hops'])
+        self.nodos[pk] = {**a, 'hops': saltos, 'idx': m['idx'], 'lastAdvert': ahora}
+        while len(self.nodos) > self.MAX:
+            del self.nodos[next(iter(self.nodos))]
+        self._sucio = True
+        if v is None:
+            # Nuevo de verdad: ni en el registro de radio (que lleva semanas) ni con el registro recién empezado.
+            log = g.rx_log
+            _apuntar_vistos([{'pubkey': pk}], len(log) < RX_LOG_MAX and (not log or log[0].get('at', 0) > ahora - 2 * 86400)
+                            or any(x.get('pt') == ANUNCIO and x.get('ph') == pk[:8] for x in log))
+        if v is None or time.time() - self._volcado > 60:
+            self.volcar()
+
+    def volcar(self):
+        if self._sucio:
+            _escribir_json(AIRE_FILE, self.nodos)
+            self._volcado, self._sucio = time.time(), False
+
+    def olvidar(self):
+        self.nodos, self._sucio = {}, False
+        AIRE_FILE.unlink(missing_ok=True)
+
+    def lista(self) -> list:
+        return [{'pubkey': k, **{c: x for c, x in v.items() if c != 'ts'}} for k, v in self.nodos.items()]
+
+
+AIRE_FILE = VEC_FILE.with_suffix('.aire')
+aire = Aire()
+
+
 async def vecinos_get(req):
     await guard(req)
-    return web.json_response({'ok': True, 'vecinos': _leer_json(VEC_FILE, {})})
+    r = web.json_response({'ok': True, 'vecinos': _leer_json(VEC_FILE, {}), 'nuevos': _nodos_nuevos(), 'aire': aire.lista()})
+    r.enable_compression()
+    return r
+
+
+async def wio_anadir_contacto(req):
+    """ADD_UPDATE_CONTACT (0x09) con un nodo oído por radio: sin estar en la agenda del WIO no se le puede escribir.
+    No emite nada. La hora es la del propio anuncio: con otra, el WIO daría por viejos los siguientes."""
+    await guard(req)
+    idx, pk = int(req.match_info['idx']), str((await cuerpo(req)).get('pubkey'))
+    n = aire.nodos.get(pk)
+    if not n:
+        raise web.HTTPNotFound(text='ese nodo no se ha oído por radio')
+    trama_ = (b'\x09' + bytes.fromhex(pk) + bytes([n['advType'], 0, 0xFF]) + bytes(64)   # 0xFF: ruta sin conocer
+              + n['name'].encode()[:31].decode('utf-8', 'ignore').encode().ljust(32, b'\0')
+              + struct.pack('<Iii', n['ts'], round(n['lat'] * 1e6), round(n['lon'] * 1e6)))
+    try:
+        r = await g.command(idx, trama_)
+    except Exception as exc:
+        raise fallo(exc)
+    if r[:1] != b'\x00':
+        return web.json_response({'ok': False, 'llena': r[:2] == b'\x01\x03'})
+    return web.json_response({'ok': True})
 
 
 async def vecinos_put(req):
@@ -1397,10 +1528,15 @@ async def vecinos_put(req):
     contactos = [c for c in (_contacto_limpio(c) for c in lista(body, 'contacts')[:VEC_MAX]) if c]
     ts = body.get('ts')
     datos = _leer_json(VEC_FILE, {})
+    if contactos:   # antes de guardar la lista: compara con lo que había
+        _apuntar_vistos(contactos, not (datos.get(str(idx)) or {}).get('contacts'))
     datos[str(idx)] = {'ts': int(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) else int(time.time() * 1000),
                        'contacts': contactos}
     _escribir_json(VEC_FILE, datos)
-    return web.json_response({'ok': True, 'n': len(contactos)})
+    if not any(v.get('contacts') for v in datos.values()):   # se borraron los contactos: tampoco queda esto
+        VISTOS_FILE.unlink(missing_ok=True)
+        aire.olvidar()
+    return web.json_response({'ok': True, 'n': len(contactos), 'nuevos': _nodos_nuevos(), 'aire': aire.lista()})
 
 
 async def fichas(req):
@@ -1972,7 +2108,10 @@ async def rxlog(req):
         hasta = float(req.query.get('hasta', 'inf'))
     except ValueError:
         hasta = float('inf')
-    samples = [m for m in list(g.rx_log)[-limit:] if desde <= m.get('at', 0) <= hasta]
+    if ph := req.query.get('anuncios'):   # los de un nodo (principio de su clave): su historia, en todo el registro
+        samples = [m for m in g.rx_log if m.get('pt') == ANUNCIO and m.get('ph') == ph[:8]][-limit:]
+    else:
+        samples = [m for m in list(g.rx_log)[-limit:] if desde <= m.get('at', 0) <= hasta]
     r = web.json_response({'ok': True, 'total': len(g.rx_log),
                            'max': RX_LOG_MAX, 'samples': samples})
     r.enable_compression()   # dos días de paquetes pasan de 1 MB sin comprimir
@@ -2015,6 +2154,7 @@ app = web.Application(client_max_size=256 * 1024,  # la agenda llena de un WIO (
 # El registro RF va a disco por tandas: lo pendiente se escribe al parar el servicio.
 async def _volcar_al_parar(_app):
     g._volcar_rx()
+    aire.volcar()
     # Sin cerrar el enlace del relé, la parada lo esperaba 60 s y systemd acababa matando el proceso.
     for p in list(g.puentes.values()):
         with contextlib.suppress(Exception):
@@ -2033,6 +2173,7 @@ app.router.add_post('/api/ble/wio/{idx:[1-4]}/hora', wio_hora)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/ajuste', wio_ajuste)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/modelo', wio_modelo)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/borrar_contactos', wio_borrar_contactos)
+app.router.add_post('/api/ble/wio/{idx:[1-4]}/anadir_contacto', wio_anadir_contacto)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/binary_req', wio_binary_req)
 app.router.add_post('/api/ble/wio/{idx:[1-4]}/trace', wio_trace)
 app.router.add_get('/api/ble/wio/{idx:[1-4]}/pushes', wio_pushes)

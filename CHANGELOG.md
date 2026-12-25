@@ -3,6 +3,43 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.53.0] - 2026-12-25
+
+### Añadido
+- **¿Aguanta la batería?** Analítica mira a cuánto llega el repetidor cada amanecer y dice si el sol repone lo que gasta o en cuántos días se quedará justa.
+- **Buscar en todo el chat:** mira el historial entero de la Raspberry, no solo lo último, y enseña en qué otras conversaciones sale.
+- **Nodos nuevos:** los que se oyen por primera vez esta semana salen marcados y tienen su pestaña.
+- **Todos los nodos que se oyen, no solo los 350 que caben en un WIO.** La Raspberry lee cada anuncio que llega por radio, comprueba su firma y lo apunta: salen en la lista, en el mapa y en «Comprobar enlace», y con un botón se añaden a la agenda para escribirles.
+- **Cómo te llega cada nodo:** su ficha enseña qué días se le ha oído, por qué repetidores viene y con qué señal cuando llega directo.
+- **Por dónde te entra la red:** Analítica → Señal dice qué repetidores te pasan los paquetes y cuánto dependes de cada uno.
+- **Copia de seguridad:** Gestión → Datos baja en un fichero el chat y tus apodos y notas, y los recupera sin pisar lo que ya haya.
+
+### Seguridad
+- **La contraseña del repetidor solo va al tuyo.** Antes valía el primero cuyo nombre contuviera el de `config.js`; ahora tiene que ser el que ya mides o llamarse exactamente igual, y si su clave ha cambiado te lo pregunta antes de mandar nada.
+- Una cookie de sesión retocada ya no sigue valiendo después de «Cerrar sesión», y solo se apuntan cierres de sesiones de verdad.
+- La consola del repetidor no acepta letras raras en los ajustes, salvo en el nombre.
+- La contraseña que crea el instalador se enseña en cuanto se crea: si algo fallaba después, se perdía.
+
+### Corregido
+- **Dos contactos con el mismo nombre ya no comparten conversación.** Cada uno tiene la suya, con el principio de su clave, y no se puede escribir a uno creyendo que es el otro.
+- **Un mensaje largo se cortaba sin avisar.** El contador va en lo que de verdad cabe por radio (las tildes cuentan doble) y, si sobra, lo dice antes de enviar.
+- **Con el historial lleno**, abrir el panel en otro navegador volvía a subir mensajes viejos y echaba a otros más nuevos.
+- Si las notas de los contactos no se habían podido leer, guardar una borraba lo que ya había apuntado.
+- «Reenviar» borraba lo que estuvieras escribiendo.
+- Sin conexión con la Raspberry, el chat seguía diciendo que escuchaba.
+- Un WIO enlazado que no contesta retrasaba los mensajes del otro hasta 20 segundos.
+- Los nodos propios salían grises o fuera de sitio en el mapa hasta recargar.
+- «Actualizar» en Nodos no decía por qué fallaba, y la traza de ruta solo salía por los WIO 1 y 2.
+- Quien solo tiene un WIO veía un segundo que no existe.
+- Con el panel abierto de un día para otro salían dos «Hoy» en el chat.
+- El puente podía enlazar un WIO con la dirección de otro, y perdía un mensaje si se cortaba justo al entregarlo.
+- En «Cómo cambia la señal durante el día» dos etiquetas se pisaban.
+- Los avisos al móvil dan los voltios con coma y sin suponer cómo está montado tu repetidor.
+- Cambiar un solo ajuste de nginx o del puente borraba los demás.
+
+### Cambiado
+- La página pesa menos y, en una pestaña que no estás mirando, pregunta cada 15 segundos en vez de cada 3.
+
 ## [1.52.0] - 2026-12-24
 
 ### Añadido
@@ -897,7 +934,7 @@ según [SemVer](https://semver.org/lang/es/).
 - Temperatura de la caja del repetidor en el Panel, leída de Home Assistant
   por el gateway (ruta /api/ble/caja, protegida, consulta cada 60 s):
   verde por debajo de 40 °C, ámbar desde 40 °C o con el USB cortado, rojo
-  desde 45 °C. Si el USB de la caja está apagado, el mapa lo marca junto al
+  desde 45 °C. Si su alimentación está cortada, el mapa lo marca junto al
   repetidor. Opcional: MESHCORE_HA_URL, MESHCORE_HA_TOKEN, MESHCORE_HA_CAJA
   (sensor de temperatura) y MESHCORE_HA_USB (enchufe que alimenta la caja);
   sin ellas la métrica no aparece.

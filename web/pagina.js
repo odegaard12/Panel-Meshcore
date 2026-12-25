@@ -82,7 +82,7 @@ const FOTOS={
   panel:['Mapa oscuro con los nodos de la red y, a la izquierda, el estado del repetidor','El mapa con todo lo que oye tu red y, al lado, la batería, el ruido y el tiempo de emisión del repetidor.'],
   chat:['Conversación privada con el acuse de entrega de un mensaje','Canales y privados, con la señal y los saltos de cada mensaje, buscador, avisos y exportación.'],
   nodos:['Lista de nodos con filtros y buscador','Todo lo que oyen tus nodos. Filtra por personas, repetidores o salas y ordena por cercanía o por lo último visto.'],
-  analitica:['Gráficas de señal y de tráfico por horas','Cada paquete medido: qué calidad de señal tienes, a qué horas hay tráfico y cuánto emite tu repetidor.'],
+  analitica:['Gráficas de señal y de tráfico por horas','Cada paquete medido: qué calidad de señal tienes, a qué horas hay tráfico y si la batería del repetidor aguanta.'],
   gestion:['Ajustes de los dos nodos y del repetidor','Aquí se cambian las cosas: nombre, radio y agenda de tus nodos, y el repetidor por radio, con freno para lo peligroso.'],
 };
 const lengüetas=[...document.querySelectorAll('.pestanas button')];

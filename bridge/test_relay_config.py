@@ -60,4 +60,39 @@ async def main():
     await run.cleanup()
 
 asyncio.run(main())
+
+
+async def aparato_equivocado():
+    """Ni el WIO que ocupaba antes ese hueco ni uno que se llama parecido."""
+    class Disp:
+        def __init__(self, name, address):
+            self.name, self.address = name, address
+    cerca = [Disp('MeshCore-CASA2', '22'), Disp('MeshCore-CASA', '11'), Disp('MeshCore-Amigo', 'AA:BB:CC:DD:EE:FF')]
+
+    class Escaner:
+        @staticmethod
+        async def find_device_by_address(addr, timeout):
+            return next((d for d in cerca if d.address == addr), None)
+
+        @staticmethod
+        async def discover(timeout):
+            return cerca
+    r.BleakScanner, r.WINDOWS = Escaner, False
+    busca = lambda *n: r._buscar('', n, 0)
+    assert (await busca('MeshCore-CASA', 'CASA')).address == '11'
+    cerca.pop(1)
+    assert await busca('MeshCore-CASA', 'CASA') is None, 'CASA2 es otro aparato'
+    cerca.append(Disp('MeshCore-CASA-1', '33'))
+    assert (await busca('MeshCore-CASA', 'CASA')).address == '33'
+    # El hueco 3 guardaba la dirección de «Amigo»: con otro nombre no se usa; con el mismo, sí.
+    w = r.Wio(3, ('MeshCore-Nuevo', 'Nuevo'))
+    w.set_state = lambda *a: None
+    async def nada(_a):
+        pass
+    r.soltar_bluez = nada
+    assert await w.discover() is None
+    w.names = ('MeshCore-Amigo', 'Amigo')
+    assert (await w.discover()).address == 'AA:BB:CC:DD:EE:FF'
+
+asyncio.run(aparato_equivocado())
 print('OK relay sigue la lista de dispositivos')

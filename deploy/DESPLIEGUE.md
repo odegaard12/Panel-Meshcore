@@ -91,14 +91,24 @@ sudo htpasswd -B /etc/nginx/meshcore-tls/htpasswd TU_USUARIO
   gateway lo envía antes de cada medida, así el histórico no depende de tener el panel abierto.
 - **Bluetooth con PIN**: el firmware companion exige emparejar con PIN (123456 de fábrica);
   el relay lo hace con WinRT. Sin PIN el UART da `Insufficient Authentication`.
-- **Un solo relay a la vez**: con dos, el gateway echa al anterior cada vez que entra el otro.
+- **Pueden trabajar dos puentes a la vez** (Raspberry y PC): cada WIO va por el que lo tenga enlazado. Dos con el
+  mismo nombre no: el nuevo sustituye al anterior.
 - **`ttyd` no está en apt de Debian 13**: se instala el binario estático de las releases.
 
 ## Actualizar
 
-Desde la Pi, en el repo: `git pull`, `cp dashboard.html ~/meshcore-panel/www/index.html`
-(y los `bridge/*.js` a `www/`). nginx o el gateway solo si cambian:
-`bash deploy/apply-nginx.sh` / `sudo systemctl restart meshcore-ble-gateway`.
+Desde la Pi, en el repo. Tu `config.js`, el histórico y el chat no se tocan:
+
+```bash
+git pull
+cp dashboard.html ~/meshcore-panel/www/index.html
+cp bridge/*.js bridge/login.html pwa/* ~/meshcore-panel/www/
+cp -r vendor ~/meshcore-panel/www/
+sudo systemctl restart meshcore-ble-gateway
+```
+
+nginx, solo si el `CHANGELOG` dice que cambia: `bash deploy/apply-nginx.sh`. Se queda con las IP que ya
+tenías puestas; para cambiarlas, `MESHCORE_RELAY_IP=<IP>` o `MESHCORE_PROXY_IP=<IP>` delante (vacío, la quita).
 
 ## Diagnóstico
 

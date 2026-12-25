@@ -11,10 +11,10 @@ const crear = (local, servidor, enChat) => {
   const est = { log: local, chat: [], cli: [], avisos: 0, posts: [], rehecho: 0, entregado: null };
   const srv = async (ruta, metodo, cuerpo) => { if (metodo === 'POST') { est.posts.push(...cuerpo.entries); return { ok: true }; } return servidor(ruta); };
   const f = new Function('est', 'srv', '$', 'CSS', 'window',
-    'const chatBusca="", guardaLocal=()=>{}, nombreCanal=k=>k, CHAT_LOG_MAX=300, loadChatLog=()=>est.log.slice(), saveChatLog=l=>{est.log=l;}, rehacerChat=()=>{est.rehecho++;},' +
+    'let historial=[{text:"viejo"}]; const chatBusca="", guardaLocal=()=>{}, nombreCanal=k=>k, CHAT_LOG_MAX=300, loadChatLog=()=>est.log.slice(), saveChatLog=l=>{est.log=l;}, rehacerChat=()=>{est.rehecho++;},' +
     'notifyNewMessage=()=>{est.avisos++;},' +
     'respuestaRepetidor=m=>est.cli.push(m), chatAdd=(cls,who,text,meta,p,dk,kind,at,extra,subir)=>{est.chat.push(text); est.log.push({cls,who,text,meta,kind,at,...extra}); est.subir=subir;};' +
-    codigo + ';return {sincronizarChat,recogerMensajes};');
+    codigo + ';return {sincronizarChat,recogerMensajes,buscado:()=>historial.map(x=>x.text)};');
   const acuse = { classList: { add() {} }, set textContent(t) { est.entregado = t; } };
   return [est, f(est, srv, s => s.includes('acuse') ? acuse : { classList: { contains: () => enChat } }, { escape: x => x }, {})];
 };
@@ -28,6 +28,7 @@ const e = (at, text, mas = {}) => ({ cls: 'in', who: 'Canal 0', kind: 'chan0', a
   await p.sincronizarChat();
   assert.deepStrictEqual(est.log.map(x => x.text), ['ya leído', 'nuevo', 'mío sin subir']);
   assert.deepStrictEqual(est.posts.map(x => x.text), ['mío sin subir']);
+  assert.deepStrictEqual(p.buscado().sort(), ['mío sin subir', 'nuevo', 'ya leído'], 'con la búsqueda abierta, también se pone al día');
   await p.recogerMensajes(9);
   assert.deepStrictEqual(est.chat, ['recién llegado']);
   assert.deepStrictEqual(est.cli, [{ from: 'ab', text: '-> ok' }]);
@@ -35,6 +36,13 @@ const e = (at, text, mas = {}) => ({ cls: 'in', who: 'Canal 0', kind: 'chan0', a
   assert.strictEqual(est.avisos, 1);
   await p.recogerMensajes(9);
   assert.strictEqual(est.chat.length, 1, 'sin novedades no se repite');
+
+  // Historial lleno: lo que la Raspberry ya soltó por viejo no se le vuelve a subir.
+  const lleno = Array.from({ length: 2000 }, (_, i) => e(1000 + i, 'm' + i));
+  [est, p] = crear([e(500, 'mío de hace mucho', { cls: 'out', who: null }), e(500, 'privado viejo', { cls: 'out', who: null, kind: 'priv' }), e(9000, 'mío de ahora', { cls: 'out', who: null })],
+    ruta => ({ log: lleno, seq: 1, borrado: 0 }), false);
+  await p.sincronizarChat();
+  assert.deepStrictEqual(est.posts.map(x => x.text), ['privado viejo', 'mío de ahora']);
 
   // Mi propio envío vuelve como novedad: no se duplica, y el acuse se pinta.
   const mio = e(95, 'hola', { cls: 'out', who: null, kind: 'priv', ack: '01020304' });

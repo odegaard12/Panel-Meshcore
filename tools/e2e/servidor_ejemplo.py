@@ -102,7 +102,7 @@ class Manejador(http.server.BaseHTTPRequestHandler):
         if ruta == '/api/ble/status':
             return self._json(ESTADO)
         if ruta == '/api/ble/rxlog':
-            return self._json({'ok': True, 'total': len(RX), 'max': 30000, 'samples': RX[-4000:]})
+            return self._json({'ok': True, 'total': len(RX), 'max': 30000, 'samples': [{**m, 'rt': 1, 'hs': 1, 'path': ('aa', 'bbaa', 'cc', '')[k % 4]} for k, m in enumerate(RX[-4000:])]})
         if ruta == '/api/ble/rxlog/horas':
             por = {}
             for m in RX:

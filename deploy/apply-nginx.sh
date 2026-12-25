@@ -13,9 +13,17 @@ DST=/etc/nginx/sites-available/meshcore-panel.conf
 LINK=/etc/nginx/sites-enabled/meshcore-panel.conf
 TOKEN_FILE="${MESHCORE_BLE_TOKEN_FILE:-$HOME/.meshcore-ble-token}"
 PI_IP="${PI_IP:-$(hostname -I | awk '{print $1}')}"
-# IP del PC del relay: la unica que puede entrar por wss:// a /api/ble/relay.
-RELAY_IP="${MESHCORE_RELAY_IP:-}"
-[ -n "$RELAY_IP" ] || { echo "ERROR: falta MESHCORE_RELAY_IP (la IP del PC del relay; fijala en el router)" >&2; exit 1; }
+# Lo que no se diga se conserva de la config puesta: reaplicarla a secas quitaba la IP real de
+# los visitantes sin avisar. Para quitar un valor de verdad, ponlo vacio (MESHCORE_PROXY_IP=).
+PUESTA="$(sudo cat "$DST" 2>/dev/null || true)"
+ANTES_RELAY="$(sed -n '/location = \/api\/ble\/relay/,/}/s/^ *allow \(.*\);.*$/\1/p' <<<"$PUESTA" | paste -sd, -)"
+ANTES_PROXY="$(sed -n 's/^ *set_real_ip_from \(.*\);.*$/\1/p' <<<"$PUESTA" | head -n1)"
+# IP del PC del relay: la unica que puede entrar por wss:// a /api/ble/relay. Sin PC (los WIO los
+# lleva la propia Raspberry) nadie entra por ahi: solo ella misma.
+RELAY_IP="${MESHCORE_RELAY_IP-$ANTES_RELAY}"
+RELAY_IP="${RELAY_IP:-127.0.0.1}"
+PROXY_IP="${MESHCORE_PROXY_IP-$ANTES_PROXY}"
+echo "relay desde: $RELAY_IP; IP real detras de: ${PROXY_IP:-nadie}"
 TMP=$(mktemp)
 trap 'rm -f "$TMP"' EXIT
 
@@ -24,7 +32,7 @@ trap 'rm -f "$TMP"' EXIT
 TOKEN=$(tr -d '\n' < "$TOKEN_FILE")
 
 # Sustitucion con python: sed se rompe con las barras y comillas del token.
-python3 - "$SRC" "$TMP" "$PI_IP" "$TOKEN" "$RELAY_IP" "${MESHCORE_PROXY_IP:-}" <<'PY'
+python3 - "$SRC" "$TMP" "$PI_IP" "$TOKEN" "$RELAY_IP" "$PROXY_IP" <<'PY'
 import ipaddress, sys
 src, dst, ip, token, relay, proxy = sys.argv[1:7]
 for r in relay.split(','):
@@ -56,7 +64,8 @@ sudo ln -sf "$DST" "$LINK"
 
 rollback() {
   echo "ERROR: fallo al aplicar; volviendo atras" >&2
-  [ -f "$BACKUP" ] && sudo cp "$BACKUP" "$DST"
+  # Sin copia (primera vez) se retira: enlazada, una config mala no deja arrancar nginx al reiniciar.
+  if [ -f "$BACKUP" ]; then sudo cp "$BACKUP" "$DST"; else sudo rm -f "$LINK"; fi
   sudo nginx -t && sudo systemctl reload nginx
   exit 1
 }
@@ -87,7 +96,7 @@ if [ -f "$TSRC" ]; then
   sudo ln -sf "$TDST" "$TLINK"
   trollback() {
     echo "ERROR: fallo en la terminal; volviendo atras" >&2
-    [ -f "$TBACKUP" ] && sudo cp "$TBACKUP" "$TDST"
+    if [ -f "$TBACKUP" ]; then sudo cp "$TBACKUP" "$TDST"; else sudo rm -f "$TLINK"; fi
     sudo nginx -t && sudo systemctl reload nginx
     exit 1
   }

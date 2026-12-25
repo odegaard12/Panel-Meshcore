@@ -6,21 +6,24 @@ const assert = require('assert');
 globalThis.window = globalThis;
 globalThis.WIOS = [1, 2, 3, 4];           // los define panel-principal.js
 globalThis.activo = (i) => i <= 2;
-globalThis.document = { getElementById: () => null, querySelector: () => null };
+globalThis.document = { hidden: false, addEventListener() {}, getElementById: () => null, querySelector: () => null };
 globalThis.$ = () => null;
 globalThis.localStorage = { setItem() {} };
 globalThis.setInterval = () => 0;
 globalThis.setWConnectedUI = () => {};
+globalThis.wNodes = {};
 const realSetImmediate = setImmediate;
 globalThis.setTimeout = (f) => realSetImmediate(f);
 
 let pushes = {};           // tipo -> {frame, at}
+let medido = null, estado = null;
 let alPedir = () => {};    // que pasa tras cada consulta de /pushes
 const b64 = (arr) => Buffer.from(arr).toString('base64');
 const resp = (obj) => ({ ok: true, status: 200, text: async () => JSON.stringify(obj) });
 
 globalThis.fetch = async (url, opts = {}) => {
-  if (url.endsWith('/status')) return resp({ wios: [{ idx: 1, connected: false }, { idx: 2, connected: false }] });
+  if (url.includes('/history')) return resp({ target: medido ? { idx: 1, pubkey: medido } : null });
+  if (url.endsWith('/status')) return resp(estado || { wios: [{ idx: 1, connected: false }, { idx: 2, connected: false }] });
   if (url.includes('/pushes')) { const r = resp({ pushes: JSON.parse(JSON.stringify(pushes)) }); alPedir(); return r; }
   if (url.includes('/binary_req')) return resp({ ok: true, tag: '41424344' });
   if (url.includes('/trace')) return resp({ ok: true });
@@ -72,6 +75,35 @@ eval(fs.readFileSync(path.join(__dirname, 'meshcore-ble-gateway.js'), 'utf8'));
   v = rakLoginPushVerdict(await rakGetWioStatus(1));
   assert.strictEqual(v, 'failed');
   console.log('login ok');
+
+  // 4) La contraseña de administrador va al repetidor de casa y no a uno que se llame parecido.
+  const guardado = {}; localStorage.getItem = (k) => guardado[k] ?? null; localStorage.setItem = (k, v) => { guardado[k] = v; };
+  const A = 'a1'.repeat(32), B = 'b2'.repeat(32), rep = (name, pubkey) => ({ name, pubkey, advType: 2 });
+  let agenda = [], pregunta = null, contesta = false;
+  wNodes[1].getContacts = async () => agenda; wNodes[1].device.gatt.connected = true;
+  globalThis.preguntar = async (t, x) => { pregunta = x; return contesta; };
+  const busca = (n) => rakFindPubkey(1, n).then((c) => c.pubkey, (e) => 'ERROR ' + e.message);
+  agenda = [rep('Monte Alto 2', B), rep('Monte Alto', A)];
+  assert.strictEqual(await busca('monte alto'), A, 'el nombre exacto, no el primero que lo contiene');
+  agenda = [rep('Monte Alto 2', B)];
+  assert.match(await busca('Monte Alto'), /^ERROR .*hay uno parecido, «Monte Alto 2»/);
+  agenda = [rep('Monte Alto', A), rep('Monte Alto', B)];
+  assert.match(await busca('Monte Alto'), /^ERROR .*hay 2 repetidores que se llaman/);
+  medido = B;
+  assert.strictEqual(await busca('Monte Alto'), B, 'con dos iguales, el que ya mide la Raspberry');
+  agenda = [rep('Monte Alto', A)];
+  assert.match(await busca('Monte Alto'), /^ERROR .*no se ha mandado nada/);
+  assert.ok(pregunta.includes('a1a1a1a1') && pregunta.includes('b2b2b2b2'), pregunta);
+  contesta = true;
+  assert.strictEqual(await busca('Monte Alto'), A);
+  assert.strictEqual(guardado['meshcore-mi-clave'], A, 'dicho una vez, no se vuelve a preguntar');
+  pregunta = null; await busca('Monte Alto'); assert.strictEqual(pregunta, null);
+  assert.match(await busca(''), /^ERROR/);
+  // Con el WIO2 quitado, el 3 es el segundo de la lista.
+  estado = { wios: [{ idx: 1, connected: true, name: 'uno' }, { idx: 3, connected: true, name: 'tres' }] };
+  assert.strictEqual((await rakGetWioStatus(3)).name, 'tres');
+  estado = null;
+  console.log('repetidor ok');
   // Ajustes esperados por WIO: solo se comparan los campos que el usuario fijó.
   const info = { name: 'WIO-1', tx_power: 14, freq: 869.525, bw: 250, sf: 11, cr: 5 };
   assert.deepStrictEqual(window.wioDiferencias(info, {}), []);

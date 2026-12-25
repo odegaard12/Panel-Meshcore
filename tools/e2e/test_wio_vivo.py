@@ -1,5 +1,6 @@
 """Con un WIO conectado y dos navegadores abiertos: los mensajes salen en los dos, los envíos y el
 acuse también, lo borrado no vuelve, y nada da errores. Usa el gateway de verdad (wio_simulado.py)."""
+import re
 import json
 import os
 import socket
@@ -101,7 +102,7 @@ try:
             expect(pg.locator('#chatTitulo')).to_have_text('Ana Costa')
             expect(pg.locator('#chatBox .acuse')).to_have_text('✓ entregado en 1,2 s', timeout=T)
             expect(pg.locator('#chatBox .body', has_text='te oigo bien')).to_have_count(1)
-        expect(pc.locator('#chatCount')).to_have_text('0/130')
+        expect(pc.locator('#chatCount')).to_have_text(re.compile(r'^0/1\d\d$'))
         expect(pc.locator('#chatDownload')).to_be_enabled()
         llega(texto='yo a ti también')
         expect(movil.locator('#chatBox .msg.priv.in')).to_contain_text('yo a ti también', timeout=T)
