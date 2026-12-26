@@ -31,7 +31,9 @@ import os
 import platform
 import re
 import signal
+import socket
 import sys
+import urllib.parse
 from pathlib import Path
 
 import aiohttp
@@ -659,6 +661,24 @@ async def keep(wio: Wio, stop: asyncio.Event) -> None:
             await asyncio.wait_for(wio.despertar.wait(), espera)
 
 
+def ip_de_salida(url: str) -> str:
+    """Con qué IP sale este equipo hacia la Raspberry (sin mandar nada)."""
+    u = urllib.parse.urlsplit(url)
+    with contextlib.suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect((u.hostname, u.port or 443))
+        return s.getsockname()[0]
+    return '?'
+
+
+def motivo_gateway(exc: Exception) -> tuple[str, float]:
+    """Qué decir y cuánto esperar cuando la Raspberry no deja entrar o no contesta."""
+    if isinstance(exc, aiohttp.WSServerHandshakeError) and exc.status == 403:
+        # Visto el 26/12/2026: el PC pasó de la wifi al cable, cambió de IP y el puente quedó fuera sin decir por qué.
+        return ('la Raspberry rechaza a este equipo (403): sale con la IP %s y no está entre las permitidas. '
+                'Si ha cambiado de wifi a cable, añádela con MESHCORE_RELAY_IP en deploy/apply-nginx.sh' % ip_de_salida(GATEWAY_WS), 30)
+    return str(exc) or type(exc).__name__, RETRY
+
+
 async def session(wios: dict[int, Wio], stop: asyncio.Event, http: aiohttp.ClientSession) -> None:
     # Latido de 120 s (espera del pong: 60 s): conectar por Bluetooth en Windows bloquea
     # el bucle hasta 15-55 s y con 20 s el enlace se cortaba cada minuto (22/10/2026).
@@ -857,13 +877,20 @@ async def main() -> None:
     wios = {idx: Wio(idx, names) for idx, names in NAMES.items()
             if names[0] and names[0].strip().lower() not in ('-', 'off', 'no', 'ninguno')}
     stop = asyncio.Event()
+    ultimo = ''
     async with aiohttp.ClientSession() as http:
         while not stop.is_set():
             try:
                 await session(wios, stop, http)
+                ultimo = ''
             except Exception as exc:
-                log.warning('gateway: %s', exc)
-            await asyncio.sleep(RETRY)
+                motivo, espera = motivo_gateway(exc)
+                if motivo != ultimo:   # el mismo fallo, una vez: cada 3 s llenaba el registro y tapaba lo demás
+                    log.warning('gateway: %s', motivo)
+                ultimo = motivo
+            else:
+                espera = RETRY
+            await asyncio.sleep(espera)
 
 
 if __name__ == '__main__':

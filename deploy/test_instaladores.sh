@@ -7,7 +7,9 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 falla() { echo "FALLA: $*" >&2; exit 1; }
 
 nginx() {   # las líneas de apply-nginx.sh que deciden qué IP se ponen
-  PUESTA="$1"; eval "$(grep -E '^(ANTES_RELAY|ANTES_PROXY|RELAY_IP|PROXY_IP)=' deploy/apply-nginx.sh)"
+  local DST="$T/available" LINK="$T/enabled"; printf '%s' "$1" > "$LINK"; echo 'allow 192.0.2.99;' > "$DST"
+  sudo() { "$@"; }   # sobre ficheros de prueba no hace falta
+  eval "$(grep -E '^(ACTIVA|PUESTA|ANTES_RELAY|ANTES_PROXY|RELAY_IP|PROXY_IP)=' deploy/apply-nginx.sh)"
   echo "$RELAY_IP/$PROXY_IP"
 }
 unset MESHCORE_RELAY_IP MESHCORE_PROXY_IP

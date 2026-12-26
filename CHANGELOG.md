@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.53.1] - 2026-12-26
+
+### Corregido
+
+- Si la Raspberry rechaza al puente porque el PC ha cambiado de IP (por ejemplo, de la wifi al
+  cable), el registro dice con qué IP sale y cómo permitirla. Antes repetía un «403» cada 3
+  segundos; ahora cada fallo se apunta una vez y ese se reintenta cada 30.
+- `deploy/apply-nginx.sh` parte de la configuración activa (`sites-enabled`). Si se había editado ahí
+  a mano, leía la de `sites-available`, que podía ser vieja, y la copia de seguridad era de esa.
+
+### Mejorado
+
+- Los datos del panel (JSON) viajan comprimidos.
+
 ## [1.53.0] - 2026-12-25
 
 ### Añadido

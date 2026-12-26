@@ -15,7 +15,10 @@ TOKEN_FILE="${MESHCORE_BLE_TOKEN_FILE:-$HOME/.meshcore-ble-token}"
 PI_IP="${PI_IP:-$(hostname -I | awk '{print $1}')}"
 # Lo que no se diga se conserva de la config puesta: reaplicarla a secas quitaba la IP real de
 # los visitantes sin avisar. Para quitar un valor de verdad, ponlo vacio (MESHCORE_PROXY_IP=).
-PUESTA="$(sudo cat "$DST" 2>/dev/null || true)"
+# La que manda es la de sites-enabled: si se editó ahí a mano y no es un enlace, la de
+# sites-available puede ser vieja y se perdería lo añadido.
+ACTIVA="$DST"; sudo test -f "$LINK" && ACTIVA="$LINK"
+PUESTA="$(sudo cat "$ACTIVA" 2>/dev/null || true)"
 ANTES_RELAY="$(sed -n '/location = \/api\/ble\/relay/,/}/s/^ *allow \(.*\);.*$/\1/p' <<<"$PUESTA" | paste -sd, -)"
 ANTES_PROXY="$(sed -n 's/^ *set_real_ip_from \(.*\);.*$/\1/p' <<<"$PUESTA" | head -n1)"
 # IP del PC del relay: la unica que puede entrar por wss:// a /api/ble/relay. Sin PC (los WIO los
@@ -57,7 +60,7 @@ grep -q '__PI_IP__\|__GATEWAY_TOKEN__\|__RELAY_IP__\|__REAL_IP__' "$TMP" && { ec
 [ "$(wc -l < "$TMP")" -ge 20 ] || { echo "ERROR: config sospechosamente corta" >&2; exit 1; }
 
 BACKUP=/etc/nginx/meshcore-panel.conf.$(date +%Y%m%d-%H%M%S).bak
-[ -f "$DST" ] && sudo cp "$DST" "$BACKUP" && sudo chmod 600 "$BACKUP" && echo "backup: $BACKUP"
+sudo test -f "$ACTIVA" && sudo cp "$ACTIVA" "$BACKUP" && sudo chmod 600 "$BACKUP" && echo "backup: $BACKUP"
 
 sudo install -m 600 -o root -g root "$TMP" "$DST"   # lleva el token interno: solo root
 sudo ln -sf "$DST" "$LINK"
