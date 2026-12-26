@@ -72,6 +72,30 @@ async def main():
     n = len(w.vistos)
     await cu.atender(2)
     assert len(w.vistos) == n
+    # La agenda se guarda sola, sin panel abierto; una vez cada 6 h, y si alguien la acaba de leer no se repite.
+    vec = json.load(open(os.environ['MESHCORE_VECINOS_FILE']))['2']
+    assert [c['pubkey'] for c in vec['contacts']] == [ANA.hex(), RAK.hex()] and w.vistos.count(4) == 1, vec
+    assert set(vec['contacts'][0]) == {'pubkey', 'advType', 'hops', 'name', 'lastAdvert', 'lat', 'lon'}
+    cu.contactos.clear()
+    await cu.atender(2)
+    assert w.vistos.count(4) == 1, 'la copia es reciente: no se vuelve a pedir'
+    # Si la agenda falla, los mensajes no esperan ni se vuelve a pedir en cada vuelta.
+    gw.guardar_vecinos(2, vec['contacts'], 1000)
+    bien, pedidas = gw.g.command, []
+
+    async def sin_agenda(idx, f, **k):
+        if f[0] == 4:
+            pedidas.append(1)
+            raise asyncio.TimeoutError()
+        return await w(idx, f, **k)
+    gw.g.command = sin_agenda
+    cu.contactos.clear()
+    for _ in range(3):
+        await cu.atender(2)
+    assert len(pedidas) == 1 and 2 not in cu.espera, (pedidas, cu.espera)
+    assert len(json.load(open(os.environ['MESHCORE_VECINOS_FILE']))['2']['contacts']) == 2, 'un fallo no borra la copia'
+    gw.g.command = bien
+    n = len(w.vistos)
     w.cola = [canal(0, AHORA + 60, 'Pepe: otro')]
     await gw.g.receive({'op': 'push', 'idx': 2, 'frame': gw.b64(b'\x83')})
     await cu.atender(2)

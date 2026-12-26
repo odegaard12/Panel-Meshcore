@@ -1,4 +1,4 @@
-﻿"""Un WIO que no responde debe mostrar el motivo tambien durante los reintentos
+"""Un WIO que no responde debe mostrar el motivo tambien durante los reintentos
 (antes disconnect() lo pisaba y el panel veia un 'connecting' eterno)."""
 import asyncio, sys
 import os
@@ -42,3 +42,37 @@ asyncio.run(main())
 
 assert Falso.intentos > 1 and all(e['last_failure'] for e in en_transito)
 
+# Con el WIO apagado el registro no repite: un fallo, una vez por hora, y cuántos intentos van.
+import logging
+lineas = []
+
+
+class Oye(logging.Handler):
+    def emit(self, rec):
+        lineas.append(rec.getMessage())
+
+
+r.log.addHandler(Oye())
+w, hora = r.Wio(1, ('X',)), [1000.0]
+r.time.monotonic, real = (lambda: hora[0]), r.time.monotonic
+
+
+def intento(motivo):
+    for estado, error in ((r.SCANNING, ''), (r.CONNECTING, ''), (r.ERROR, motivo), (r.OFFLINE, ''), (r.OFFLINE, motivo)):
+        w.set_state(estado, error)
+
+
+for _ in range(20):
+    intento('no responde')
+assert len(lineas) == 3, lineas          # buscando, conectando y el fallo
+intento('sin vínculo')                   # otro fallo sí se cuenta
+assert len(lineas) == 4 and 'sin vínculo' in lineas[-1], lineas
+hora[0] += 3700
+intento('no responde')
+assert len(lineas) == 5 and 'sigue igual' in lineas[-1], lineas
+w.set_state(r.CONNECTED)
+assert 'responde de nuevo' in lineas[-2] and 'connected' in lineas[-1], lineas
+w.set_state(r.OFFLINE)
+assert len(lineas) == 8, lineas          # tras conectar, una caída se apunta entera
+r.time.monotonic = real
+print('OK el registro no repite')

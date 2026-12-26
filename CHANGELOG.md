@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.54.0] - 2026-12-26
+
+### Mejorado
+
+- La Raspberry guarda sola la agenda de cada WIO al conectarlo y cada 6 horas. Antes solo lo hacía con
+  un panel abierto, y podía quedarse vieja durante días.
+- El registro del puente ya no repite seis líneas por minuto con un WIO apagado: apunta el fallo una vez
+  y, cada hora, cuántos intentos van. Lo útil dura semanas en lugar de días.
+
 ## [1.53.2] - 2026-12-26
 
 ### Mejorado

@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.53.2'
+PANEL_VERSION = '1.54.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1241,6 +1241,7 @@ class Cuidador:
     el panel: con dos abiertos cada mensaje salía solo en uno, y sin ninguno se quedaban en el nodo."""
 
     HORA_CADA = 6 * 3600
+    CONTACTOS_CADA = 6 * 3600
     REPASO = 120   # por si se perdió un aviso
 
     def __init__(self):
@@ -1248,6 +1249,7 @@ class Cuidador:
         self.hora: dict[int, float] = {}      # sin entrada = recién conectado
         self.repaso: dict[int, float] = {}
         self.espera: dict[int, float] = {}
+        self.contactos: dict[int, float] = {}  # cuándo toca mirar la agenda
         self.pendientes: dict[int, list] = {}  # sacados del nodo y aún sin guardar
 
     def tardio(self, idx: int, raw: bytes):
@@ -1266,7 +1268,7 @@ class Cuidador:
 
     async def atender(self, idx: int):
         if not g.status[idx].get('connected'):
-            for d in (self.hora, self.repaso, self.espera):
+            for d in (self.hora, self.repaso, self.espera, self.contactos):
                 d.pop(idx, None)
             with contextlib.suppress(Exception):
                 self.volcar(idx)
@@ -1292,7 +1294,27 @@ class Cuidador:
         except Exception as exc:
             self.espera[idx] = ahora + 20
             self.repaso.pop(idx, None)
-            print(f'WIO{idx}: no atiende ({exc or type(exc).__name__}), se reintenta', flush=True)
+            print(f'WIO{idx}: no atiende ({str(exc) or type(exc).__name__}), se reintenta', flush=True)
+            return
+        if ahora > self.contactos.get(idx, 0):
+            self.contactos[idx] = ahora + 600    # si falla, los mensajes no esperan por esto
+            try:
+                self.contactos[idx] = await self.leer_contactos(idx)
+            except Exception as exc:
+                print(f'WIO{idx}: no ha dado los contactos ({str(exc) or type(exc).__name__})', flush=True)
+
+    async def leer_contactos(self, idx: int) -> float:
+        """Guarda la agenda del WIO si la copia es vieja; antes solo se guardaba con un panel abierto.
+        Devuelve cuándo toca volver a mirar."""
+        guardado = (_leer_json(VEC_FILE, {}).get(str(idx)) or {}).get('ts', 0) / 1000
+        ahora = time.time()
+        if not 0 <= ahora - guardado < self.CONTACTOS_CADA:
+            tramas = await g.command(idx, bytes([0x04]), timeout=30, stream_until={4})
+            lista_ = [leer_contacto(f) for f in tramas if f[:1] == b'\x03' and len(f) >= 144]
+            if lista_:
+                guardar_vecinos(idx, lista_)
+            guardado = ahora
+        return guardado + self.CONTACTOS_CADA
 
     async def leer_canales(self, idx: int):
         """Los nombres de los canales que tiene el WIO. La clave viene en la misma respuesta y no sale de aquí."""
@@ -1525,21 +1547,32 @@ async def wio_anadir_contacto(req):
     return web.json_response({'ok': True})
 
 
+def leer_contacto(f: bytes) -> dict:
+    """Una trama CONTACT (3) con los mismos campos que parseContact() en el panel."""
+    lat, lon = struct.unpack_from('<ii', f, 136)
+    return {'pubkey': f[1:33].hex(), 'advType': f[33], 'hops': None if f[35] == 255 else f[35] & 0x3F,
+            'name': f[100:132].split(b'\0')[0].decode('utf-8', 'replace'),
+            'lastAdvert': int.from_bytes(f[132:136], 'little'), 'lat': lat / 1e6, 'lon': lon / 1e6}
+
+
+def guardar_vecinos(idx: int, contactos: list, ts: int | None = None):
+    datos = _leer_json(VEC_FILE, {})
+    if contactos:   # antes de guardar la lista: compara con lo que había
+        _apuntar_vistos(contactos, not (datos.get(str(idx)) or {}).get('contacts'))
+    datos[str(idx)] = {'ts': int(time.time() * 1000) if ts is None else ts, 'contacts': contactos}
+    _escribir_json(VEC_FILE, datos)
+    if not any(v.get('contacts') for v in datos.values()):   # se borraron los contactos: tampoco queda esto
+        VISTOS_FILE.unlink(missing_ok=True)
+        aire.olvidar()
+
+
 async def vecinos_put(req):
     await guard(req)
     idx = int(req.match_info['idx'])
     body = await cuerpo(req)
     contactos = [c for c in (_contacto_limpio(c) for c in lista(body, 'contacts')[:VEC_MAX]) if c]
     ts = body.get('ts')
-    datos = _leer_json(VEC_FILE, {})
-    if contactos:   # antes de guardar la lista: compara con lo que había
-        _apuntar_vistos(contactos, not (datos.get(str(idx)) or {}).get('contacts'))
-    datos[str(idx)] = {'ts': int(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) else int(time.time() * 1000),
-                       'contacts': contactos}
-    _escribir_json(VEC_FILE, datos)
-    if not any(v.get('contacts') for v in datos.values()):   # se borraron los contactos: tampoco queda esto
-        VISTOS_FILE.unlink(missing_ok=True)
-        aire.olvidar()
+    guardar_vecinos(idx, contactos, int(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) else None)
     return web.json_response({'ok': True, 'n': len(contactos), 'nuevos': _nodos_nuevos(), 'aire': aire.lista()})
 
 

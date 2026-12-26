@@ -33,6 +33,7 @@ import re
 import signal
 import socket
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -304,6 +305,8 @@ class Wio:
         # El motivo del ultimo fallo sobrevive a los estados de paso
         # (scanning/connecting) de cada reintento, hasta que conecte.
         self.last_failure = ''
+        # Fallos ya apuntados en el registro (y desde cuándo): ver set_state().
+        self.dichos, self.dicho_en, self.callados = set(), 0.0, 0
         self.rehacer_vinculo = False
         # ¿El último escaneo lo oyó? Con el WIO apagado no se toca su vínculo:
         # se deshacía el bueno y ya no se podía rehacer (22/12/2026).
@@ -333,9 +336,31 @@ class Wio:
             return
         self.state = state
         self.last_error = error
-        log.info('%s -> %s%s', self.label, state, f' ({error})' if error else '')
+        self._apuntar(state, error)
         if self.on_change:
             self.on_change(self.idx)
+
+    def _apuntar(self, state: str, error: str) -> None:
+        """Un WIO apagado repetía seis líneas por minuto y tapaba lo demás: el mismo fallo se
+        apunta una vez por hora, con los intentos, y sus pasos intermedios se callan."""
+        ahora = time.monotonic()
+        if state in (CONNECTED, READY):
+            if self.dichos:
+                log.info('%s: responde de nuevo (%d intentos desde el último apunte)', self.label, self.callados)
+            self.dichos, self.callados = set(), 0
+        elif self.dichos:
+            if ahora - self.dicho_en > 3600 and error:
+                log.info('%s sigue igual: %s (%d intentos más)', self.label, error, self.callados)
+                self.dicho_en, self.callados = ahora, 0
+                self.dichos.add(error)
+                return
+            if not error or error in self.dichos:
+                self.callados += state == SCANNING
+                return
+        if error:
+            self.dichos.add(error)
+            self.dicho_en = ahora
+        log.info('%s -> %s%s', self.label, state, f' ({error})' if error else '')
 
     def status(self) -> dict:
         return {
@@ -447,7 +472,7 @@ class Wio:
                 self.set_state(OFFLINE, 'no encontrado en el escaneo')
                 raise RuntimeError(f'{self.label} no encontrado')
             self.set_state(CONNECTING)
-            log.info('%s: %s (%s)', self.label, device.name, getattr(device, 'address', '?'))
+            log.log(logging.DEBUG if self.dichos else logging.INFO, '%s: %s (%s)', self.label, device.name, getattr(device, 'address', '?'))
             self.pair_fallido = False
             # rehacer_vinculo sin verlo: contestó hace nada y pidió autenticarse.
             if WINDOWS and PAIR and (self.visto or self.rehacer_vinculo):
