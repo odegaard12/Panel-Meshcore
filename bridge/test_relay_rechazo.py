@@ -5,7 +5,7 @@ import logging
 import os
 import sys
 
-os.environ['MESHCORE_WIO2_NAME'] = '-'
+os.environ.update(MESHCORE_WIO2_NAME='-', MESHCORE_BLE_TOKEN='de-prueba')   # la clave de verdad no pinta nada aquí
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aiohttp import web
 
@@ -54,6 +54,7 @@ async def main():
 
     r.asyncio.sleep = sin_esperar
     r.keep = lambda w, stop: dormir(3600)   # sin Bluetooth
+    r.agente_bluez = lambda: dormir(0)
     t = asyncio.create_task(r.main())
     try:
         await asyncio.wait_for(dentro.wait(), 20)
