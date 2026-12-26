@@ -2,6 +2,7 @@
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -62,7 +63,7 @@ with sync_playwright() as p:
             y = pg.evaluate("[document.querySelector('#tab-%s .statsTitle').getBoundingClientRect().top, document.querySelector('nav.tabs').getBoundingClientRect().bottom]" % tab)
             exige(y[0] >= y[1], '%d: el título de %s queda a la altura del menú %s' % (ancho, tab, y))
         # Sin ningún puente Bluetooth la culpa no es del WIO.
-        S.ESTADO['relay'] = False
+        S.ESTADO.update(relay=False, ultimo_puente={'nombre': 'PC', 'hasta': time.time() - 7200})
         pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
         for _ in range(60):
             if 'ningún puente Bluetooth' in pg.inner_text('#devpanel-w1'):
@@ -70,6 +71,20 @@ with sync_playwright() as p:
             pg.wait_for_timeout(250)
         exige('ningún puente Bluetooth' in pg.inner_text('#devpanel-w1'), '%d: no dice que falta el puente' % ancho)
         exige('No se puede enviar: no hay ningún puente' in pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent"), '%d: el chat no dice que falta el puente' % ancho)
+        pg.wait_for_timeout(1500)   # el resumen cambia a la vez que la ficha, no a los 10 s
+        t = pg.text_content('#status-relay')
+        exige('PC se fue hace 2 h' in t, '%d: no dice desde cuándo falta el puente: %r' % (ancho, t))
+        exige('tiene otra IP' in pg.inner_text('#devpanel-w1'), '%d: no dice qué mirar si falta el puente' % ancho)
+        pg.evaluate("showTab('gestion'); gestionIr('equipos')")
+        pg.wait_for_timeout(1800)
+        t = pg.text_content('#g-relay-txt')
+        exige('PC se fue hace 2 h' in t and 'tiene otra IP' in t, '%d: Gestión no explica la falta de puente: %r' % (ancho, t))
+        exige(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), '%d: el aviso desborda' % ancho)
+        if os.environ.get('E2E_FOTOS'):
+            pg.screenshot(path=os.environ['E2E_FOTOS'] + '/puente-g-%d.png' % ancho)
+            pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
+            pg.wait_for_timeout(600)
+            pg.screenshot(path=os.environ['E2E_FOTOS'] + '/puente-w-%d.png' % ancho)
         S.ESTADO['relay'] = True
         exige(not errores, '%d: errores de JavaScript %s' % (ancho, errores))
         pg.close()

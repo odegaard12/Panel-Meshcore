@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.53.2] - 2026-12-26
+
+### Mejorado
+
+- Si no queda ningún puente Bluetooth, el panel dice cuál fue el último, cuánto hace que se fue y qué
+  comprobar (que el PC esté encendido y no haya cambiado de IP al pasar de wifi a cable).
+- El resumen de conexiones cambia a la vez que la ficha del WIO; durante unos segundos decían lo contrario.
+- Los scripts y ficheros de configuración conservan los finales de línea de Linux al descargar el repo
+  en Windows: copiados desde ahí a la Raspberry, no arrancaban.
+
 ## [1.53.1] - 2026-12-26
 
 ### Corregido

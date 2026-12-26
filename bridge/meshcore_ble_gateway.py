@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.53.1'
+PANEL_VERSION = '1.53.2'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -306,6 +306,7 @@ class RelayGateway:
         # Puentes Bluetooth a la vez (la propia Raspberry, un PC…). Un WIO solo admite un enlace: lo lleva
         # el que lo alcance, y si ese puente se va lo coge otro. nombre -> {'ws', 'desde', 'estado': {idx: ...}}
         self.puentes: dict[str, dict] = {}
+        self.ultimo_puente = {'nombre': '', 'hasta': time.time()}   # sin nombre: no ha entrado ninguno desde el arranque
         self.status = {k: blank(k) for k in CHANNELS}
         self.pending: dict[str, asyncio.Future] = {}
         self.pending_ws: dict[str, object] = {}
@@ -455,6 +456,8 @@ class RelayGateway:
             quien = next((q for q, p in self.puentes.items() if p['ws'] is ws), None)
             if quien is None and self.ws is not ws:
                 return
+            if quien is not None:
+                self.ultimo_puente = {'nombre': quien, 'hasta': time.time()}
             suyos = {i for i, e in self.puentes.pop(quien, {'estado': {}})['estado'].items() if e.get('connected')}
             self._cortar(ws)
             ultimo = max(self.puentes.values(), key=lambda p: p['desde'], default=None)
@@ -563,6 +566,7 @@ class RelayGateway:
         return {'ok': True, 'relay': bool(self.ws), 'relay_since': self.relay_since, 'msg_seq': chat.seq,
                 'puentes': [{'nombre': q, 'desde': p['desde'],
                              'wios': sorted(i for i, e in p['estado'].items() if e.get('connected'))} for q, p in self.puentes.items()],
+                'ultimo_puente': None if self.puentes else self.ultimo_puente,
                 'wios': [self.wio(k) for k in CHANNELS if k == 1 or str(k) in devs or k == 2 and self._hay_segundo()],
                 'devices': devs}
 

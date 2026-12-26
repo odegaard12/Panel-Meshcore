@@ -63,7 +63,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
   Cada companion lo lleva el puente que lo alcance; si ese se va, lo coge el otro.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.53.1** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.53.2** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 

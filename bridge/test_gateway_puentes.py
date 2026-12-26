@@ -3,6 +3,7 @@ import asyncio
 import os
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 D = tempfile.mkdtemp()
@@ -102,6 +103,8 @@ async def main():
         assert await g.command(2, b'\x05') == b'N'
         await pi2.ws.close()
         await hasta(lambda: not g.puentes)
+        u = g.snapshot()['ultimo_puente']
+        assert u['nombre'] == 'Raspberry' and abs(u['hasta'] - time.time()) < 5, u
         assert g.ws is None and not g.status[2]['connected'] and g.snapshot()['relay'] is False and not g.pending
     print('OK dos puentes')
 

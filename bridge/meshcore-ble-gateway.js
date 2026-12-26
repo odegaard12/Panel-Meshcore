@@ -225,7 +225,7 @@
     }finally{ n._atendiendo=false; }
     if(typeof refreshChatUI==='function') refreshChatUI();
   }
-  let refrescando=false;
+  let refrescando=false, enlacesVistos='';
   async function refreshGateway(){
     if(refrescando) return;
     refrescando=true;
@@ -238,6 +238,10 @@
       if(typeof recogerMensajes==='function') recogerMensajes(s.msg_seq);
       gatewayOnline=true;
       if(typeof hayRelay!=='undefined') hayRelay=!!s.relay;
+      // El resumen de arriba se pinta cada 10 s: si algo se conecta o se va, al momento, o dice lo contrario que la ficha.
+      const enlaces=JSON.stringify([!!s.relay,(s.wios||[]).map(w=>w&&w.connected)]);
+      if(enlacesVistos&&enlacesVistos!==enlaces&&typeof updateStatusBar==='function') updateStatusBar();
+      enlacesVistos=enlaces;
       for(const idx of WIOS.filter(activo)){
         const st=(s.wios||[]).find(w=>w&&w.idx===idx);  // con un solo companion ya no van en orden
         const n=putNode(idx,st);

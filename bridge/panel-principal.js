@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.53.1';
+const PANEL_VERSION='1.53.2';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -2579,7 +2579,7 @@ function gestionSync(){
     }
   });
   const rel=(($('#status-relay')||{}).textContent||'—').trim(), rc=$('#g-relay-chip');
-  $('#g-relay-txt').textContent=rel;
+  $('#g-relay-txt').textContent=rel+(/^Ninguno/.test(rel)?'. '+QUE_MIRAR_PUENTE:'');
   const ok=rel!=='—'&&!/^(Ninguno|sin conexión)/i.test(rel);
   rc.className='gchip '+(ok?'ok':(rel==='—'?'off':'warn')); rc.textContent=ok?'● Conectado':(rel==='—'?'—':'● Sin enlace');
   gestionRepetidorEstado();
@@ -3457,7 +3457,8 @@ async function updateStatusBar(){
       relayEl.title='Puentes Bluetooth en línea y qué WIO lleva cada uno';
       relayEl.style.color='var(--acc)';
     }else{
-      relayEl.textContent='Ninguno: ni la Raspberry ni el PC están buscando los WIO';
+      const u=s.ultimo_puente;
+      relayEl.textContent=!u?'Ninguno: ni la Raspberry ni el PC están buscando los WIO':u.nombre?'Ninguno: '+u.nombre+' se fue '+humanAgo(u.hasta*1000):'Ninguno desde que arrancó la Raspberry, '+humanAgo(u.hasta*1000);
       relayEl.style.color='var(--err)';
       if(statusBarLastRelay===true) chatAdd('sys',null,'No queda ningún puente Bluetooth: hasta que vuelva no entra ni sale nada.','',false);
     }
@@ -3522,7 +3523,7 @@ function pintarSinWio(i,w,relay){
   let d=c.querySelector('.sinWio'); if(!d){ d=document.createElement('div'); d.className='sinWio'; c.append(d); }
   const n=((loadNeighbors(i)||{}).contacts||[]).length;
   const h=w.connected||w.pausado?'':'<p>'+(relay?'Se busca solo: enciéndelo cerca del puente Bluetooth y aparece aquí sin tocar nada.'
-      :'Los WIO vuelven solos en cuanto arranque un puente, en la Raspberry o en un PC.')+'</p><p>Lo que ya oyó sigue guardado:</p>'+
+      :'Los WIO vuelven solos en cuanto arranque un puente, en la Raspberry o en un PC. '+QUE_MIRAR_PUENTE)+'</p><p>Lo que ya oyó sigue guardado:</p>'+
     (n?'<button type="button" data-tab-ir="nodos">Ver sus '+n+' nodos</button>':'')+'<button type="button" data-tab-ir="chat">Leer los mensajes</button>';
   if(d._h!==h){ d.innerHTML=h; d._h=h; }
 }
@@ -3580,6 +3581,8 @@ async function pintarRakVivo(){
   }catch(e){ $('#rl-note').textContent='No se pudo leer el histórico: '+e.message; }
 }
 // Bleak (Bluetooth del PC) da el fallo en inglés y con la dirección del aparato: se dice claro.
+// Visto el 26/12/2026: el PC pasó de la wifi al cable y estuvo horas fuera sin que se notara.
+const QUE_MIRAR_PUENTE='Si lo lleva un PC, mira que esté encendido y en la misma red: si ha pasado de wifi a cable tiene otra IP y la Raspberry no lo deja entrar hasta que se la permitas.';
 const SIN_PUENTE='no hay ningún puente Bluetooth en línea (el que habla con los WIO: la Raspberry o un PC)';
 function motivoWio(m){
   m=String(m||'');
