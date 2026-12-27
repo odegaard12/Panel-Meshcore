@@ -197,6 +197,31 @@ with sync_playwright() as p:
             km = pg.evaluate("[...document.querySelectorAll('.nodo:not(.propio)')].filter(f => !f.querySelector('.nFav')).map(f => parseFloat(f.querySelector('.nKm').textContent.replace(',', '.'))).filter(n => !isNaN(n))")
             assert len(km) > 10 and km == sorted(km), f'no ordena por distancia: {km[:8]}'
             assert pg.evaluate("document.activeElement.dataset.orden==='dist'&&localStorage.getItem('meshcore-nodos-orden')==='\"dist\"'")
+            for que in ('[data-orden=dist]', '.nodo[data-pk]'):   # al repintarse sola, no se pierde el sitio
+                assert pg.evaluate("q => { const u = document.querySelector('#nodosLista'); u.querySelector(q).focus(); const a = document.activeElement; u._h = ''; pintarNodos(); return document.activeElement !== a && document.activeElement.matches(q); }", que), que
+            pg.evaluate("showTab('chat')")
+            assert pg.evaluate("() => { const u = document.querySelector('#ccLista'), b = u.querySelectorAll('.ccItem[data-canal]')[1]; b.focus(); u._h = ''; pintarContactos(); return document.activeElement !== b && document.activeElement.dataset.canal === b.dataset.canal; }"), 'el chat pierde el foco'
+            pg.evaluate("showTab('nodos')")
+            lee = "[...document.querySelectorAll('.nodo:not(.propio)')].filter(f => !f.querySelector('.nFav')).map(f => parseFloat(f.querySelector('.nKm').textContent.replace(',', '.')))"
+            pg.click('.nCab [data-orden=dist]')   # otra vez: al revés, y los que no dicen dónde están siguen al final
+            km = [k for k in pg.evaluate(lee) if k is not None]
+            conocidos = [k for k in km if k == k]
+            assert conocidos == sorted(conocidos, reverse=True) and km[:len(conocidos)] == conocidos, km[:8]
+            pg.click('.nCab [data-orden=dist]')
+            # Filtros: los números de las pestañas y la lista cuentan lo mismo; sin resultados, se quitan de un toque.
+            pg.select_option('#nlOido', '1')
+            n, texto = pg.evaluate("[document.querySelectorAll('.nodo:not(.propio)').length, document.querySelector('#nodosSub').textContent]")
+            assert 0 < n < len(km) and ' nodos con estos filtros' in texto, (n, len(km), texto)
+            pg.evaluate("() => { const z = document.querySelector('#nlZona'); z.selectedIndex = z.options.length - 1; z.onchange(); document.querySelector('#nlOido').value = '-30'; document.querySelector('#nlOido').onchange(); }")
+            foto('filtros')
+            pg.evaluate("document.querySelector('#nlQuitar')?.click() ?? (document.querySelector('#nlOido').value = document.querySelector('#nlZona').value = '', pintarNodos())")
+            assert pg.evaluate(lee + '.length') > n and pg.evaluate("!document.querySelector('.nodosBusca .puesto')")   # la red inventada se mueve sola
+            assert pg.evaluate("esMio(CFG.wios[2].nombre)&&esMio(REP_NOMBRE)&&!esMio('intruso-'+CFG.wios[2].nombre)&&!esMio('')")
+            assert pg.evaluate("document.querySelector('#nodosTabs').scrollWidth-document.querySelector('#nodosTabs').clientWidth") <= 1, 'un grupo de Nodos se corta'
+            pg.evaluate("avisoMapa('Prueba')")
+            pg.click('nav.tabs [data-tab=stats]')
+            assert pg.evaluate("document.querySelector('#mapHint').hidden"), 'el aviso se queda al cambiar de pestaña'
+            assert 'Analítica · ' in pg.title(), pg.title()
         # ¿Llega a un repetidor? Con un monte en medio dice qué falta, y subir la antena lo recalcula.
         pg.evaluate("abrirEnlace(nodosUnidos(WIOS).find(n => n.name === 'RPT-LLANO'))")
         espera("/El terreno tapa la señal/.test(document.querySelector('#enVer').textContent)&&/repetidor/.test(document.querySelector('#enSitioTxt').textContent)")

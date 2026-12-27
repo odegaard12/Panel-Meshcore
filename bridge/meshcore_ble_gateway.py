@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.55.0'
+PANEL_VERSION = '1.56.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1078,6 +1078,9 @@ def leer_mensaje(b: bytes) -> dict | None:
 MENSAJES = (7, 8, 16, 17)   # los tipos que entiende leer_mensaje
 
 
+AVISO_CADA = 60   # segundos entre avisos de mensajes al móvil
+
+
 class Chat:
     """El historial vive aquí y no en cada navegador: todos ven lo mismo y lo borrado no vuelve."""
 
@@ -1086,6 +1089,7 @@ class Chat:
         self.seq = self.base = int(time.time() * 1000)
         self.cola: collections.deque = collections.deque()
         self.acuses: dict[str, int] = {}
+        self._aviso, self._avisado, self._por_avisar = None, -1e9, {}
 
     def _novedad(self, item: dict):
         self.seq += 1
@@ -1147,11 +1151,20 @@ class Chat:
                 de.append(e['who'])
             elif any(n and f'@[{n}]' in e['text'] for n in mios):
                 de.append(e['text'].partition(':')[0][:32] + ' (te menciona)')
-        if de:
-            async def manda():
-                with contextlib.suppress(Exception):
-                    await avisos._enviar('Mensaje de ' + ', '.join(dict.fromkeys(de)), 'speech_balloon')
-            self._aviso = asyncio.ensure_future(manda())
+        if not de:
+            return
+        # Uno por minuto como mucho: cualquiera que te mencione sin parar en un canal hacía sonar el móvil sin parar.
+        self._por_avisar.update(dict.fromkeys(de))
+        if self._aviso and not self._aviso.done():
+            return
+
+        async def manda():
+            await asyncio.sleep(max(0, self._avisado + AVISO_CADA - time.monotonic()))
+            nombres, self._por_avisar, self._avisado = list(self._por_avisar), {}, time.monotonic()
+            resto = f' y {len(nombres) - 5} más' if len(nombres) > 5 else ''
+            with contextlib.suppress(Exception):
+                await avisos._enviar('Mensaje de ' + ', '.join(nombres[:5]) + resto, 'speech_balloon')
+        self._aviso = asyncio.ensure_future(manda())
 
     def anadir(self, entradas: list) -> int:
         """Lo que manda un navegador (sus envíos), sin duplicar; los demás navegadores se enteran."""
@@ -1457,6 +1470,7 @@ VISTOS_FILE = VEC_FILE.with_suffix('.vistos')   # {principio de la clave: cuánd
 
 def _nodos_nuevos() -> dict:
     """Los que se oyeron por primera vez en los últimos 7 días."""
+    aire.apuntar()
     return {k: t for k, t in _leer_json(VISTOS_FILE, {}).items() if t > time.time() - 7 * 86400}
 
 
@@ -1481,6 +1495,7 @@ class Aire:
     def __init__(self):
         self.nodos: dict[str, dict] = _leer_json(AIRE_FILE, {})   # por orden: el último oído, al final
         self._volcado, self._sucio = time.time(), False
+        self._nuevos: dict[str, bool] = {}   # {clave: estreno} oídos por primera vez y aún sin apuntar en el disco
 
     def oir(self, m: dict, c: bytes):
         a = meshcore_anuncio.leer(c)
@@ -1498,12 +1513,19 @@ class Aire:
         if v is None:
             # Nuevo de verdad: ni en el registro de radio (que lleva semanas) ni con el registro recién empezado.
             log = g.rx_log
-            _apuntar_vistos([{'pubkey': pk}], len(log) < RX_LOG_MAX and (not log or log[0].get('at', 0) > ahora - 2 * 86400)
+            self._nuevos[pk] = bool(len(log) < RX_LOG_MAX and (not log or log[0].get('at', 0) > ahora - 2 * 86400)
                             or any(x.get('pt') == ANUNCIO and x.get('ph') == pk[:8] for x in log))
-        if v is None or time.time() - self._volcado > 60:
+        # Nunca en cada anuncio: con claves inventadas, un extraño haría escribir en la tarjeta sin parar.
+        if time.time() - self._volcado > 60:
             self.volcar()
 
+    def apuntar(self):
+        nuevos, self._nuevos = self._nuevos, {}
+        for estreno in (True, False):
+            _apuntar_vistos([{'pubkey': k} for k, e in nuevos.items() if e is estreno], estreno)
+
     def volcar(self):
+        self.apuntar()
         if self._sucio:
             _escribir_json(AIRE_FILE, self.nodos)
             self._volcado, self._sucio = time.time(), False
@@ -1511,6 +1533,7 @@ class Aire:
     def olvidar(self):
         self.nodos, self._sucio = {}, False
         AIRE_FILE.unlink(missing_ok=True)
+        self._nuevos.clear()
 
     def lista(self) -> list:
         return [{'pubkey': k, **{c: x for c, x in v.items() if c != 'ts'}} for k, v in self.nodos.items()]
@@ -1562,6 +1585,7 @@ def guardar_vecinos(idx: int, contactos: list, ts: int | None = None):
     if contactos:   # antes de guardar la lista: compara con lo que había
         # Tras más de dos días sin leer esa agenda no se sabe cuándo entró cada uno: no son novedad de hoy.
         v = datos.get(str(idx)) or {}
+        aire.apuntar()   # antes: lo recién oído por radio no es «lo que ya traía la agenda»
         _apuntar_vistos(contactos, not v.get('contacts') or (v.get('ts') or 0) / 1000 < time.time() - 2 * 86400)
     datos[str(idx)] = {'ts': int(time.time() * 1000) if ts is None else ts, 'contacts': contactos}
     _escribir_json(VEC_FILE, datos)

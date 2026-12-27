@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.55.0';
+const PANEL_VERSION='1.56.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -35,7 +35,8 @@ const NODE_SITES=Object.fromEntries(WIOS.map(i=>[i,{label:CFG.wios[i].sitio, lat
 const INFRA=CFG.infra;
 // Nombres propios (los WIO y el repetidor) para marcarlos como "tuyos".
 const MIOS=[REP_NOMBRE, ...WIOS.map(i=>CFG.wios[i].nombre)].map(x=>String(x).toLowerCase());
-const esMio=n=>{ n=String(n||'').toLowerCase(); return MIOS.some(m=>m && (n===m || n.endsWith(m.replace(/^meshcore-/,'')))); };
+// El nombre exacto, con o sin «MeshCore-»: con que acabara igual, un extraño salía como tuyo y desaparecía de la lista.
+const esMio=n=>{ n=String(n||'').toLowerCase().replace(/^meshcore-/,''); return !!n&&MIOS.some(m=>m.replace(/^meshcore-/,'')===n); };
 (function aplicarConfig(){
   $('#cfg-titulo').innerHTML=CFG.titulo;
   $('#cfg-subtitulo').textContent=CFG.subtitulo;
@@ -98,6 +99,7 @@ function showTab(name){
   if(name==='stats'){ statsAnimaKpis=true; renderStats(true); pintarHistoricoRak(); }
   if(name==='gestion') gestionAlAbrir();
   if(name==='nodos'){ pintarNodos(); if(Date.now()-aireLeido>300000) srv('/vecinos','GET').then(ponerNuevos); }
+  updateChatBadge();   // el título de la pestaña del navegador dice dónde estás
   try{ history.replaceState(null,'',name==='equipos'?location.pathname+location.search:'#'+name); }catch(e){}
 }
 // Al recargar se vuelve a la pestaña en la que estabas (va en la URL: #mapa…).
@@ -118,12 +120,15 @@ window.addEventListener('resize',()=>{
 const TITULO_BASE=document.title;
 function updateChatBadge(){
   // Con la pestaña del navegador en segundo plano, el numero se ve en el titulo.
-  document.title=(unreadChat>0?'('+unreadChat+') ':'')+TITULO_BASE;
+  const t=$('nav.tabs button.on[data-tab]')?.firstChild.textContent;
+  document.title=(unreadChat>0?'('+unreadChat+') ':'')+(t&&t!=='Panel'?t+' · ':'')+TITULO_BASE;
   const b=$('#chatBadge');
   if(unreadChat>0){ b.style.display='inline-block'; b.textContent=unreadChat>99?'99+':unreadChat; }
   else b.style.display='none';
 }
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{
+  const h=$('#mapHint'); if(h&&!placingIdx&&!measuring) h.hidden=true;   // el aviso de una pestaña no se queda en la siguiente
+  showTab(b.dataset.tab); });
 
 // ============ Estado persistente de cada nodo ============
 // Guarda lo último visto de cada WIO para poder mirar el estado sin conectar.
@@ -704,8 +709,8 @@ $('#alcanceClose').onclick=()=>{ $('#alcancePanel').style.display='none'; };
 // ===== Nodos: la lista entera, y la ficha de cada uno, que es donde se edita =====
 // Lo que apuntas tú (apodo, nota, favorito, oculto) vive en la Raspberry y lo ven todos tus navegadores.
 const VER_NODOS=[['todos','Todos',()=>true],['personas','Personas',n=>!n.advType||n.advType===1],['repetidores','Repetidores',n=>n.advType===2],
-  ['salas','Salas y sensores',n=>n.advType>2],['nuevos','Nuevos',n=>nodoNuevo(n.pubkey)],['favoritos','Favoritos',n=>fichaDe(n.pubkey).fav],['ocultos','Ocultos',n=>fichaDe(n.pubkey).oculto]];
-let nodosVer='todos';
+  ['salas','Salas y sensores',n=>n.advType>2],['directos','Directos',n=>n.hops===0],['nuevos','Nuevos',n=>nodoNuevo(n.pubkey)],['favoritos','Favoritos',n=>fichaDe(n.pubkey).fav],['aire','Sin guardar',n=>n.aire],['ocultos','Ocultos',n=>fichaDe(n.pubkey).oculto]];
+let nodosVer='todos', nodosReves=false;
 // Los que se han oído por primera vez esta semana: lo apunta la Raspberry, así vale para todos tus navegadores.
 let nodosNuevos=leeLocal('meshcore-nodos-nuevos')||{};
 const nodoNuevo=pk=>nodosNuevos[(pk||'').slice(0,12)]||0;
@@ -720,24 +725,42 @@ function ponerNuevos(r){
 const wioEnlazado=i=>!!(wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
 const COLS_NODOS=[['name','Nombre'],['dist','Distancia'],['hops','Saltos'],['visto','Oído'],['','Lo oye']];
 if(COLS_NODOS.some(c=>c[0]&&c[0]===leeLocal('meshcore-nodos-orden'))) $('#nlSort').value=leeLocal('meshcore-nodos-orden');
+// Repinta sin perder el foco: al llegar algo por radio, quien iba con el teclado volvía al principio de la página.
+function repintar(caja,html){
+  if(caja._h===html) return;
+  const ficha=e=>JSON.stringify(e.dataset), a=caja.contains(document.activeElement)?ficha(document.activeElement):'{}';
+  caja.innerHTML=html; caja._h=html;
+  if(a!=='{}') [...caja.querySelectorAll('button')].find(e=>ficha(e)===a)?.focus({preventScroll:true});
+}
 function pintarNodos(){
-  const todos=nodosUnidos(WIOS), modo=$('#nlSort').value, q=plano($('#nlFilter').value.trim());
+  const red=nodosUnidos(WIOS), modo=$('#nlSort').value, q=plano($('#nlFilter').value.trim());
+  // Zonas: solo las que hay, con cuántos. La elegida se queda aunque se vacíe, para que se vea por qué no sale nada.
+  const enZona={}; for(const n of red){ const z=zonaDe(n.lat,n.lon); enZona[z]=(enZona[z]||0)+1; }
+  const selZ=$('#nlZona'), zona=selZ.value; if(zona) enZona[zona]=enZona[zona]||0;
+  const optZ='<option value="">Todas las zonas</option>'+Object.entries(enZona).sort((a,b)=>b[1]-a[1]).map(([z,k])=>'<option value="'+z+'">'+(z==='sin'?'Sin posición':z==='otra'?'Otras zonas':zonaNombre(z))+' ('+k+')</option>').join('');
+  if(selZ._h!==optZ){ selZ.innerHTML=optZ; selZ.value=zona; selZ._h=optZ; }
+  const oido=+$('#nlOido').value, filtrado=!!(zona||oido);
+  selZ.classList.toggle('puesto',!!zona); $('#nlOido').classList.toggle('puesto',!!oido);
+  const todos=red.filter(n=>{ if(zona&&zonaDe(n.lat,n.lon)!==zona) return false;
+    if(!oido) return true; const d=edadDias(n.visto); return d!=null&&(oido>0?d<=oido:d>-oido); });
   const van=k=>{ const f=VER_NODOS.find(v=>v[0]===k)[2]; return todos.filter(n=>f(n)&&(k==='ocultos'||!fichaDe(n.pubkey).oculto)); };
-  if(/ocultos|nuevos/.test(nodosVer)&&!van(nodosVer).length) nodosVer='todos';
+  if(/ocultos|nuevos|aire|directos|salas/.test(nodosVer)&&!van(nodosVer).length) nodosVer='todos';
   const tabs=$('#nodosTabs'), donde=tabs.scrollLeft;   // en el móvil la fila se desliza: repintarla no la devuelve al principio
-  tabs.innerHTML=VER_NODOS.map(([k,t])=>{ const n=van(k).length; return /ocultos|salas|nuevos/.test(k)&&!n?'':
-    '<button type="button" data-ver="'+k+'" class="'+(k===nodosVer?'on':'')+'" aria-pressed="'+(k===nodosVer)+'">'+t+' <span>'+n+'</span></button>'; }).join('');
+  repintar(tabs,VER_NODOS.map(([k,t])=>{ const n=van(k).length; return /ocultos|salas|nuevos|aire|directos/.test(k)&&!n?'':
+    '<button type="button" data-ver="'+k+'" class="'+(k===nodosVer?'on':'')+'" aria-pressed="'+(k===nodosVer)+'">'+t+' <span>'+n+'</span></button>'; }).join(''));
   tabs.scrollLeft=donde;
   let filas=van(nodosVer);
   if(nodosVer==='todos'&&!q) filas=filas.filter(n=>!esMio(n.name));   // lo tuyo ya sale arriba
   if(q) filas=filas.filter(n=>plano([n.name,fichaDe(n.pubkey).apodo,fichaDe(n.pubkey).nota].join(' ')).includes(q));
   const lim=Date.now()/1000+120, visto=n=>n.visto<lim?n.visto:0;   // una hora en el futuro es un reloj mal puesto, no «lo más reciente»
+  // Favoritos arriba; lo que no se sabe, al final en los dos sentidos.
+  const valor=n=>modo==='dist'?n.dist:modo==='hops'?n.hops:-visto(n)||null, giro=nodosReves?-1:1;
   filas.sort((a,b)=>(!!fichaDe(b.pubkey).fav-!!fichaDe(a.pubkey).fav)||
-    (modo==='name'?nombreVisto(a).localeCompare(nombreVisto(b),'es'):modo==='dist'?(a.dist??1e9)-(b.dist??1e9):modo==='hops'?(a.hops??99)-(b.hops??99):visto(b)-visto(a)));
-  const propios=nodosVer!=='todos'||q?'':'<li class="nSec">Tus equipos</li>'+[0,...WIOS.filter(i=>!document.body.classList.contains('sin-w'+i))].map(i=>
+    (modo==='name'?giro*nombreVisto(a).localeCompare(nombreVisto(b),'es'):(valor(a)==null)-(valor(b)==null)||giro*((valor(a)??0)-(valor(b)??0))));
+  const propios=nodosVer!=='todos'||q||filtrado?'':'<li class="nSec">Tus equipos</li>'+[0,...WIOS.filter(i=>!document.body.classList.contains('sin-w'+i))].map(i=>
     '<li><button type="button" class="nodo propio" data-eq="'+i+'"><span class="nIco" aria-hidden="true">'+icono(i?'wio':'repetidor')+'</span><span class="nNom"><b>'+esc(i?String(CFG.wios[i].nombre).replace(/^MeshCore-/,''):REP_NOMBRE)+'</b><small>'+
     (i?(wioEnlazado(i)?'Conectado':'Sin conectar')+' · nombre, radio y ajustes':'Tu repetidor · entrar para cambiarlo')+'</small></span><span class="nIr">Ajustes</span></button></li>').join('');
-  const cab='<li class="nCab"><span></span>'+COLS_NODOS.map(([k,t])=>k?'<button type="button" data-orden="'+k+'" aria-pressed="'+(k===modo)+'">'+t+'</button>':'<span>'+t+'</span>').join('')+'</li>';
+  const cab='<li class="nCab'+(nodosReves?' alReves':'')+'"><span></span>'+COLS_NODOS.map(([k,t])=>k?'<button type="button" data-orden="'+k+'" aria-pressed="'+(k===modo)+'"'+(k===modo?' title="Púlsalo otra vez para darle la vuelta"':'')+'>'+t+'</button>':'<span>'+t+'</span>').join('')+'</li>';
   const fila=n=>{
     const f=fichaDe(n.pubkey), [ico,tipo]=tipoNodo(n.advType), v=n.visto?humanAgo(n.visto*1000):'—';
     const sub=[f.apodo?n.name:'',f.nota?f.nota.split('\n')[0]:''].filter(Boolean).join(' · ');
@@ -746,17 +769,21 @@ function pintarNodos(){
       '<small class="nMov">'+saltosTxt(n.hops)+' · '+v+'</small></span>'+
       '<span class="nKm">'+kmTxt(n.dist)+'</span><span class="nPc'+(n.hops===0?' dir':'')+'">'+saltosTxt(n.hops)+'</span><span class="nPc">'+v+'</span><span class="nPc">'+[...n.via].map(i=>'WIO'+i).join(' y ')+'</span></button></li>';
   };
-  const h=propios+(filas.length?cab:'')+(filas.map(fila).join('')||'<li class="nVacio">'+(!todos.length?'Aún no hay nodos. Conecta un WIO y pulsa «Actualizar».':q?'Ningún nodo coincide con «'+esc($('#nlFilter').value.trim())+'».':
+  const h=propios+(filas.length?cab:'')+(filas.map(fila).join('')||'<li class="nVacio">'+(!red.length?'Aún no hay nodos. Conecta un WIO y pulsa «Actualizar».':filtrado?'Ninguno con estos filtros. <button type="button" id="nlQuitar">Quitar filtros</button>':q?'Ningún nodo coincide con «'+esc($('#nlFilter').value.trim())+'».':
     nodosVer==='favoritos'?'Abre un nodo y toca la estrella para tenerlo siempre arriba.':'No hay ninguno.')+'</li>');
-  const ul=$('#nodosLista'); if(ul._h!==h){ ul.innerHTML=h; ul._h=h; }
+  repintar($('#nodosLista'),h);
   const ts=Math.max(0,...WIOS.map(i=>(loadNeighbors(i)||{}).ts||0));
-  $('#nodosSub').textContent=todos.length?'Toca uno para abrir su ficha y editarlo. Lista leída '+humanAgo(ts)+'.':'Lo que oyen tus WIO por radio.';
+  $('#nodosSub').textContent=red.length?(filtrado?todos.length+' de '+red.length+' nodos con estos filtros':'Toca uno para abrir su ficha y editarlo')+'. Lista leída '+humanAgo(ts)+'.':'Lo que oyen tus WIO por radio.';
 }
 $('#nodosTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-ver]'); if(b){ nodosVer=b.dataset.ver; pintarNodos(); $('#nodosTabs .on')?.focus(); } });
-$('#nlSort').onchange=()=>{ guardaLocal('meshcore-nodos-orden',$('#nlSort').value); pintarNodos(); };
+$('#nlSort').onchange=()=>{ nodosReves=false; guardaLocal('meshcore-nodos-orden',$('#nlSort').value); pintarNodos(); };
 $('#nodosLista').addEventListener('click',e=>{ const b=e.target.closest('[data-orden]'); if(!b) return;
-  $('#nlSort').value=b.dataset.orden; $('#nlSort').onchange(); $('#nodosLista [data-orden="'+b.dataset.orden+'"]').focus(); });
-$('#nlFilter').oninput=pintarNodos;
+  if($('#nlSort').value===b.dataset.orden){ nodosReves=!nodosReves; pintarNodos(); }
+  else{ $('#nlSort').value=b.dataset.orden; $('#nlSort').onchange(); }
+  $('#nodosLista [data-orden="'+b.dataset.orden+'"]').focus(); });
+$('#nlFilter').oninput=$('#nlOido').onchange=$('#nlZona').onchange=pintarNodos;
+$('#nodosLista').addEventListener('click',e=>{ if(e.target.id!=='nlQuitar') return;
+  $('#nlOido').value=$('#nlZona').value=''; pintarNodos(); $('#nlOido').focus(); });
 $('#btn-neighbors-list').onclick=()=>showTab('nodos');
 $('#nodosActualizar').onclick=async e=>{
   const i=WIOS.find(wioEnlazado), b=e.currentTarget;
@@ -3155,7 +3182,7 @@ function pintarContactos(){
       (m.map(c=>item('data-conv="'+esc(c.name)+'" data-pk="'+esc(c.pubkey)+'"',convSel===c.name&&(!convPk||c.pubkey.startsWith(convPk)),nombreVisto(c),[c.advType===3?'sala':'',repes.has(c.name)?'clave '+c.pubkey.slice(0,4)+'…':'',fichaDe(c.pubkey).apodo?c.name:''].filter(Boolean).join(' · '),null)).join('')||
       '<div class="ccVacio">'+(cs.length?'Nadie con ese nombre.':'Aún no hay contactos: actualiza los vecinos en Panel → Mapa.')+'</div>');
   }
-  if($('#ccLista')._h!==h){ $('#ccLista').innerHTML=h; $('#ccLista')._h=h; }
+  repintar($('#ccLista'),h);
 }
 function ponerBorrador(t){ const i=$('#chatInput'); i.value=t; i.dispatchEvent(new Event('input')); }
 function elegirConv(nombre,pk,canal){

@@ -118,6 +118,18 @@ async def main():
         assert (await pon('ab' * 32)).status == 404 and (await pon(None)).status == 404
         assert (await c.post('/api/ble/wio/2/anadir_contacto', json={'pubkey': recien[0].hex()})).status == 401
 
+        # Una lluvia de claves inventadas no escribe en la tarjeta por cada anuncio.
+        gw.aire.volcar()
+        escritos, escribir = [], gw._escribir_json
+        gw._escribir_json = lambda f, d: (escritos.append(f), escribir(f, d))
+        for i in range(12):
+            await oye(anuncio(nodo(f'inventado {i}'), f'I{i}'))
+        assert not {gw.AIRE_FILE, gw.VISTOS_FILE} & set(escritos), escritos
+        gw._escribir_json = escribir
+        for i in range(12):
+            del gw.aire.nodos[nodo(f'inventado {i}')[0].hex()]
+        gw.aire._nuevos.clear()
+
         # Sobrevive a un reinicio, tiene tope y se borra con los contactos.
         gw.aire.volcar()
         assert set(json.loads(gw.AIRE_FILE.read_text(encoding='utf-8'))) == set(gw.Aire().nodos) == set(gw.aire.nodos)

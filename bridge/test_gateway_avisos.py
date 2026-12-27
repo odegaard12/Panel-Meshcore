@@ -42,6 +42,20 @@ asyncio.run(main())
 assert len(enviados) == 2, enviados
 assert enviados[0].startswith('Batería') and enviados[1].startswith('Resuelto'), enviados
 
+
+# Mensajes: al que menciona sin parar se le junta en un aviso por minuto, y no se pierde quién escribió.
+async def rafaga():
+    enviados.clear()
+    gw.avisos.url, gw.avisos._enviar, gw.AVISO_CADA = 'http://ejemplo.invalid/tema', falso, 0.2
+    gw._escribir_json(gw.AVISAR_FILE, True)
+    for i in range(30):
+        gw.chat._avisar_movil([{'kind': 'priv', 'who': f'Pesado {i % 7}', 'text': 'x'}])
+        if i == 0:
+            await asyncio.sleep(0.02)   # el primero sale al momento
+    await asyncio.sleep(0.4)
+asyncio.run(rafaga())
+assert len(enviados) == 2 and enviados[0] == 'Mensaje de Pesado 0' and enviados[1].endswith(' y 2 más'), enviados
+
 sin_url = gw.Avisos()
 sin_url.url = ''
 asyncio.run(sin_url.revisar([{'bat_mv': 3000, 'at': 0}]))  # apagado: no peta ni envía

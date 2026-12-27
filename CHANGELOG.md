@@ -3,6 +3,34 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.56.0] - 2026-12-27
+
+### Añadido
+
+- Nodos se puede filtrar por zona y por cuándo se oyó cada uno (24 horas, una semana, un mes o callados
+  hace más de un mes). Hay dos grupos nuevos: «Directos» y «Sin guardar» (los que se oyen pero no están en la agenda).
+- Tocar otra vez la cabecera de una columna de Nodos invierte el orden.
+- El título de la pestaña del navegador dice en qué sección estás.
+
+### Cambiado
+
+- Accesibilidad: los títulos de cada sección son encabezados de verdad y un lector de pantalla puede saltar
+  de uno a otro.
+
+### Corregido
+
+- En el móvil, los avisos tapaban el título de Nodos, Analítica y Gestión, y seguían ahí al cambiar de pestaña.
+- En Nodos y en el Chat, al actualizarse la lista sola, quien usa teclado o lector de pantalla ya no pierde el sitio.
+- Un nodo ajeno cuyo nombre acababa como el de tu WIO salía marcado como tuyo y desaparecía de la lista.
+
+### Seguridad
+
+- Fallar la contraseña a propósito desde varias direcciones ya no deja fuera al dueño: desde donde ya se ha
+  entrado bien solo cuenta el tope de esa dirección.
+- Avisos de mensajes al móvil: uno por minuto como mucho, con los nombres juntos. Antes, quien te mencionara
+  sin parar en un canal lo hacía sonar sin parar.
+- Los nodos nuevos oídos por radio se apuntan en el disco una vez por minuto, no en cada anuncio.
+
 ## [1.55.0] - 2026-12-27
 
 ### Añadido

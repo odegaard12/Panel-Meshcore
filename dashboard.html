@@ -553,7 +553,9 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 #mapHint[hidden]{display:none}
 /* Aviso flotante: con left:50% solo disponía de media pantalla y en el móvil salía un óvalo sobre «Enviar» */
 #mapHint{position:fixed;width:max-content;max-width:min(440px,calc(100vw - 24px));border-radius:0}
-@media (max-width:760px){#mapHint{top:calc(62px + env(safe-area-inset-top));bottom:auto!important}}
+@media (max-width:760px){#mapHint{top:calc(62px + env(safe-area-inset-top));bottom:auto!important}
+  body:is([data-tab=nodos],[data-tab=stats],[data-tab=gestion]) #mapHint{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))!important}   /* arriba tapaba el título */
+}
 #contenido:focus{outline:none}
 /* cinco pestañas en pantallas de 360 px: relleno más estrecho para que quepan todas */
 @media (max-width:400px){header nav.tabs button{padding:0 8px!important;font-size:12.5px!important}}
@@ -944,7 +946,10 @@ footer{color:var(--dim2)}
 #nodosTabs span{font-weight:500;margin-left:3px;font-variant-numeric:tabular-nums}
 .nodosBusca{display:flex;gap:10px;margin:0 0 14px}
 .nodosBusca input{flex:1;min-width:0;height:42px}
-.nodosBusca select{height:42px;width:auto}
+.nodosBusca select{height:42px;width:auto;max-width:230px}
+.nodosBusca select.puesto{color:var(--ok)}
+.nVacio button{margin-left:10px}
+h2.statsTitle,h3.statName,h3.cardtitle,.gtit h3.n{margin:0}
 #nodosLista{list-style:none;margin:0 0 40px;padding:0}
 .nSec{padding:18px 12px 6px;font-weight:600;color:var(--dim)}
 .nSec:first-child{padding-top:2px}
@@ -1028,7 +1033,7 @@ footer{color:var(--dim2)}
   #tab-nodos.on{padding-top:calc(34px + env(safe-area-inset-top))}
   .nodo{grid-template-columns:26px minmax(0,1fr) auto;gap:10px;padding:9px 4px;min-height:58px;contain-intrinsic-size:auto 58px}
   .nodo .nPc{display:none}.nNom .nMov{display:block}
-  .nodosBusca{flex-wrap:wrap}.nodosBusca input,.nodosBusca select{flex:1 1 100%}
+  .nodosBusca{flex-wrap:wrap}.nodosBusca input,.nodosBusca #nlSort{flex:1 1 100%;max-width:none}.nodosBusca select{flex:1 1 0;min-width:0}
   .nSec{padding-left:4px;padding-right:4px}
   #gestionTabs button{padding:0 11px}
   .dlgNodo{width:100vw;max-width:100vw;margin:auto 0 0;max-height:90dvh;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
@@ -1120,8 +1125,8 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 .nNom b{font-size:15px}.nNom small{font-size:13px}.nSec{font-size:13px}
 .nCab{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 100px 116px 96px;gap:12px 20px;align-items:center;padding:22px 12px 4px;font-size:13px;color:var(--dim)}
 .nCab button{height:32px;padding:0;border:0;background:none!important;color:inherit;font-size:13px;text-align:left}.nCab button[data-orden=dist]{text-align:right}
-.nCab button:hover{color:var(--fg)}.nCab button[aria-pressed=true]{color:var(--fg)}.nCab button[aria-pressed=true]::after{content:"↓";margin-left:5px;color:var(--ok)}
-@media (min-width:761px){#nlSort{display:none}}
+.nCab button:hover{color:var(--fg)}.nCab button[aria-pressed=true]{color:var(--fg)}.nCab button[aria-pressed=true]::after{content:"↓";margin-left:5px;color:var(--ok)}.nCab.alReves button[aria-pressed=true]::after{content:"↑"}
+@media (min-width:761px){#nlSort{display:none}#nodosTabs{flex-wrap:wrap}}
 @media (max-width:760px){.nCab{display:block;padding:20px 4px 4px;font-weight:600}.nCab>*{display:none}.nCab::before{content:"Lo que oyen"}}
 /* Un solo punto de estado: el de la pestaña. En el chat ya lo dice el cuadro de escribir */
 .devPanelHead .statusdot,#tab-chat .chatHead .statusdot{display:none}
@@ -1129,7 +1134,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 .sinWio:not(:empty){margin-top:26px;font-size:14px;line-height:1.5}.sinWio p{margin:0 0 12px;color:var(--dim);max-width:42ch}.sinWio button{margin:0 8px 8px 0}
 @media (max-width:860px){.statsActions :is(button,select),#tab-gestion :is(button,.gboton):not(#gestionTabs button),#tab-gestion :is(input,select):not([type=checkbox],[type=radio],[type=range]){min-height:44px!important}}
 .statsNote,.okbox,.warnbox{background:var(--raise);border:0;padding:16px 20px;font-size:14px;color:var(--fg)}
-.wiki{max-width:72ch;font-size:15px;line-height:1.55}.wiki p{margin:0 0 14px}.wiki h2{margin:34px 0 12px;font-size:18px;font-weight:680;letter-spacing:-.02em}
+.wiki{max-width:72ch;font-size:15px;line-height:1.55}.wiki p{margin:0 0 14px}.wiki h4{margin:34px 0 12px;font-size:18px;font-weight:680;letter-spacing:-.02em}
 .wiki dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:0}.wiki dt{font-weight:650}.wiki dd{margin:0;color:var(--dim)}
 @media (max-width:560px){.wiki dl{grid-template-columns:1fr;gap:2px}.wiki dd+dt{margin-top:10px}}
 #disp-form{margin-top:26px}
@@ -1459,7 +1464,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
   <section class="tabview" id="tab-nodos">
     <div class="statsHead">
       <div>
-        <div class="statsTitle">Nodos</div>
+        <h2 class="statsTitle">Nodos</h2>
         <div class="statsSub" id="nodosSub" role="status">Lo que oyen tus WIO por radio.</div>
       </div>
       <div class="statsActions">
@@ -1470,6 +1475,8 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
     <div class="nodosBusca">
       <input type="text" enterkeyhint="search" id="nlFilter" aria-label="Buscar un nodo" placeholder="Buscar por nombre, apodo o nota" autocomplete="off">
       <select id="nlSort" aria-label="Ordenar los nodos"><option value="visto">Vistos hace menos</option><option value="dist">Más cerca</option><option value="hops">Menos saltos</option><option value="name">Por nombre</option></select>
+      <select id="nlOido" aria-label="Filtrar por cuándo se oyeron"><option value="">Oídos: siempre</option><option value="1">Últimas 24 horas</option><option value="7">Última semana</option><option value="30">Último mes</option><option value="-30">Callados hace más de un mes</option></select>
+      <select id="nlZona" aria-label="Filtrar por zona"><option value="">Todas las zonas</option></select>
     </div>
     <ul id="nodosLista"></ul>
   </section>
@@ -1479,7 +1486,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
     <div class="card mapcard">
       <div class="cardhead">
         <div>
-          <div class="cardtitle">Mapa de la red</div>
+          <h3 class="cardtitle">Mapa de la red</h3>
           <div class="cardsub cfg-lugar"></div>
         </div>
       </div>
@@ -1592,7 +1599,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
   <section class="tabview" id="tab-stats" data-sub="resumen">
     <div class="statsHead">
       <div>
-        <div class="statsTitle">Analítica de radio</div>
+        <h2 class="statsTitle">Analítica de radio</h2>
         <div class="statsSub" id="statsSub">Medidas reales de cada paquete que oye tu nodo, no texto del chat.</div>
       </div>
       <div class="statsActions">
@@ -1618,21 +1625,21 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
     <div class="statsGrid">
       <div class="card statcard" data-g="resumen senal">
-        <div class="statHead"><div><div class="statName">Calidad de señal (SNR)</div>
+        <div class="statHead"><div><h3 class="statName">Calidad de señal (SNR)</h3>
           <div class="statHint">Cuánto destaca la señal sobre el ruido. Por debajo de 0 dB LoRa aún decodifica, pero justo.</div></div>
         </div>
         <svg id="snrChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="senal">
-        <div class="statHead"><div><div class="statName">Potencia recibida (RSSI)</div>
+        <div class="statHead"><div><h3 class="statName">Potencia recibida (RSSI)</h3>
           <div class="statHint">Fuerza con la que llega. Dos grupos separados = vecinos cercanos vs. red lejana repetida.</div></div>
         </div>
         <svg id="rssiChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="senal" data-ancho="2">
-        <div class="statHead"><div><div class="statName">Por dónde te entra la red</div>
+        <div class="statHead"><div><h3 class="statName">Por dónde te entra la red</h3>
           <div class="statHint">El último repetidor que te pasó cada paquete, y con qué señal te llega ese tramo.</div></div>
         </div>
         <ol class="porDonde" id="porDonde"></ol>
@@ -1640,7 +1647,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="senal" data-ancho="2">
-        <div class="statHead"><div><div class="statName">Cómo cambia la señal durante el día</div>
+        <div class="statHead"><div><h3 class="statName">Cómo cambia la señal durante el día</h3>
           <div class="statHint">Mediana del SNR en cada hora del día (línea) y el 50 % central de los paquetes (banda).</div></div>
         </div>
         <svg id="snrHoraChart" class="statSvg"></svg>
@@ -1648,7 +1655,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="resumen">
-        <div class="statHead"><div><div class="statName">Cuándo hay más tráfico</div>
+        <div class="statHead"><div><h3 class="statName">Cuándo hay más tráfico</h3>
           <div class="statHint">Paquetes oídos por hora y día (últimos 7 días). Más verde = más tráfico.</div></div>
         </div>
         <svg id="mapaCalorChart" class="statSvg"></svg>
@@ -1656,14 +1663,14 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="trafico">
-        <div class="statHead"><div><div class="statName">Actividad por hora</div>
+        <div class="statHead"><div><h3 class="statName">Actividad por hora</h3>
           <div class="statHint">Paquetes oídos en cada hora. Sirve para ver las horas punta de la malla.</div></div>
         </div>
         <svg id="actChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="trafico">
-        <div class="statHead"><div><div class="statName">Vecinos por saltos</div>
+        <div class="statHead"><div><h3 class="statName">Vecinos por saltos</h3>
           <div class="statHint">De los nodos que guardan tus WIO, cuántos saltos hay hasta cada uno.</div></div>
         </div>
         <div class="statExtra" id="hopsExtra"></div>
@@ -1671,7 +1678,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="trafico" data-ancho="2">
-        <div class="statHead"><div><div class="statName">Cómo se mueve el tráfico</div>
+        <div class="statHead"><div><h3 class="statName">Cómo se mueve el tráfico</h3>
           <div class="statHint">Paquetes recibidos por el repetidor cada hora: a todos (inundación) o con ruta fija (directo), y cuántos llegan repetidos.</div></div>
         </div>
         <div class="statExtra" id="traficoExtra"></div>
@@ -1680,7 +1687,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="3">
-        <div class="statHead"><div><div class="statName">Cuánto aire ocupa la radio</div>
+        <div class="statHead"><div><h3 class="statName">Cuánto aire ocupa la radio</h3>
           <div class="statHint">Tiempo que el canal está ocupado: por lo que oye el repetidor y por lo que emite. Últimas 24 h.</div></div>
         </div>
         <div class="statExtra" id="aireExtra"></div>
@@ -1689,7 +1696,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="2" style="grid-column:1/-1">
-        <div class="statHead"><div><div class="statName">Ruido de fondo del repetidor</div>
+        <div class="statHead"><div><h3 class="statName">Ruido de fondo del repetidor</h3>
           <div class="statHint">Lo que oye el repetidor cuando nadie habla (últimos 7 días). Un pico sostenido suele ser una interferencia.</div></div>
         </div>
         <div class="statExtra" id="ruidoExtra"></div>
@@ -1698,7 +1705,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" data-o="1" style="grid-column:1/-1">
-        <div class="statHead"><div><div class="statName">El repetidor en el tiempo</div>
+        <div class="statHead"><div><h3 class="statName">El repetidor en el tiempo</h3>
           <div class="statHint">Medido por radio desde la Raspberry cada 15 min. Toca la gráfica (o pasa el ratón) para ver cada medida; las zonas rayadas son ratos sin ningún WIO conectado.</div></div>
         </div>
         <svg id="repHistChart" class="statSvg"></svg>
@@ -1715,7 +1722,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
   <section class="tabview" id="tab-gestion" data-sub="repetidor">
     <div class="statsHead">
       <div>
-        <div class="statsTitle">Gestión</div>
+        <h2 class="statsTitle">Gestión</h2>
         <div class="statsSub">Aquí se cambian cosas: el repetidor, tus WIO, el acceso y tus datos. Para mirar, está el Panel.</div>
       </div>
     </div>
@@ -1732,7 +1739,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
       <!-- ===== Repetidor ===== -->
       <div class="card statcard" data-g="repetidor" data-ancho="2" aria-labelledby="g-t-sesion">
-        <div class="gtit"><span class="n" id="g-t-sesion">Sesión de administración</span><span class="gchip off" id="g-sesion-chip" role="status">● Sin sesión</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-sesion">Sesión de administración</h3><span class="gchip off" id="g-sesion-chip" role="status">● Sin sesión</span></div>
         <p class="gsub">Para cambiar algo en el repetidor hay que abrir una sesión con su contraseña. Mientras no la abras, el panel solo lee. El aviso llega por radio: puede tardar unos segundos.</p>
         <p class="gsub gadmin">Vas a entrar en <b id="g-admin-quien">tu repetidor</b><button type="button" id="g-admin-mio" hidden>Volver al mío</button></p>
         <div class="gfila">
@@ -1746,7 +1753,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard gdim" data-g="repetidor" data-ancho="2" id="g-consola" aria-labelledby="g-t-consola">
-        <div class="gtit"><span class="n" id="g-t-consola">Consola</span><span class="gchip off" id="g-consola-chip">Se activa al abrir la sesión</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-consola">Consola</h3><span class="gchip off" id="g-consola-chip">Se activa al abrir la sesión</span></div>
         <p class="gsub">Escribe un comando o usa los botones. El panel bloquea lo destructivo y pide confirmación en lo arriesgado.</p>
         <div class="gfila">
           <div class="gcampo"><label for="rak-remote-cmd">Comando</label>
@@ -1774,7 +1781,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="repetidor" data-ancho="2" aria-labelledby="g-t-legal">
-        <div class="gtit"><span class="n" id="g-t-legal">Comprobar que es legal</span><span class="gchip off" id="g-legal-chip" role="status">Sin comprobar</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-legal">Comprobar que es legal</h3><span class="gchip off" id="g-legal-chip" role="status">Sin comprobar</span></div>
         <p class="gsub">Pregunta al repetidor su configuración y la compara con lo que permite la normativa de la banda (ERC/REC 70-03). Necesita la sesión abierta y puede tardar hasta 75 s.</p>
         <button class="p" id="btn-rak-legal" disabled>Comprobar que el repetidor es legal</button>
         <pre class="loglet" id="rak-legal-out" style="display:none;max-height:none"></pre>
@@ -1782,7 +1789,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
       <!-- ===== Equipos ===== -->
       <div class="card statcard" data-g="equipos" data-ancho="2" style="order:1" aria-labelledby="g-t-disp">
-        <div class="gtit"><span class="n" id="g-t-disp">Dispositivos</span><span class="gchip off" id="g-disp-chip">hasta 4</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-disp">Dispositivos</h3><span class="gchip off" id="g-disp-chip">hasta 4</span></div>
         <p class="gsub">Los equipos MeshCore que se buscan por Bluetooth. Cada uno tiene su pestaña, su sitio en el mapa y su color. Se guardan en la Raspberry y valen para todos tus navegadores.</p>
         <div id="disp-lista"></div>
         <div class="gfilak" id="disp-form" hidden><div style="flex:1 1 100%">
@@ -1799,7 +1806,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="equipos" aria-labelledby="g-t-w1">
-        <div class="gtit"><span class="n cfg-wio1" id="g-t-w1">WIO1</span><span class="gchip warn" id="g-w1-chip" role="status">● Sin conectar</span></div>
+        <div class="gtit"><h3 class="n cfg-wio1" id="g-t-w1">WIO1</h3><span class="gchip warn" id="g-w1-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Nodo MeshCore · Bluetooth</p>
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w1-estado">Sin datos todavía.</div></div><button class="p" id="g-w1-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w1-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w1-fwchip" hidden>Actualizar</span></div>
@@ -1828,7 +1835,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard fila-w2" data-g="equipos" aria-labelledby="g-t-w2">
-        <div class="gtit"><span class="n cfg-wio2" id="g-t-w2">WIO2</span><span class="gchip warn" id="g-w2-chip" role="status">● Sin conectar</span></div>
+        <div class="gtit"><h3 class="n cfg-wio2" id="g-t-w2">WIO2</h3><span class="gchip warn" id="g-w2-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Nodo MeshCore · Bluetooth</p>
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w2-estado">Sin datos todavía.</div></div><button class="p" id="g-w2-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w2-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w2-fwchip" hidden>Actualizar</span></div>
@@ -1856,7 +1863,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         </details></div></div>
       </div>
       <div class="card statcard fila-w3" data-g="equipos" aria-labelledby="g-t-w3">
-        <div class="gtit"><span class="n cfg-wio3" id="g-t-w3">WIO3</span><span class="gchip warn" id="g-w3-chip" role="status">● Sin conectar</span></div>
+        <div class="gtit"><h3 class="n cfg-wio3" id="g-t-w3">WIO3</h3><span class="gchip warn" id="g-w3-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Nodo MeshCore · Bluetooth</p>
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w3-estado">Sin datos todavía.</div></div><button class="p" id="g-w3-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w3-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w3-fwchip" hidden>Actualizar</span></div>
@@ -1884,7 +1891,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         </details></div></div>
       </div>
       <div class="card statcard fila-w4" data-g="equipos" aria-labelledby="g-t-w4">
-        <div class="gtit"><span class="n cfg-wio4" id="g-t-w4">WIO4</span><span class="gchip warn" id="g-w4-chip" role="status">● Sin conectar</span></div>
+        <div class="gtit"><h3 class="n cfg-wio4" id="g-t-w4">WIO4</h3><span class="gchip warn" id="g-w4-chip" role="status">● Sin conectar</span></div>
         <p class="gsub">Nodo MeshCore · Bluetooth</p>
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w4-estado">Sin datos todavía.</div></div><button class="p" id="g-w4-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w4-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w4-fwchip" hidden>Actualizar</span></div>
@@ -1913,7 +1920,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="equipos" data-ancho="2" style="order:2" aria-labelledby="g-t-relay">
-        <div class="gtit"><span class="n" id="g-t-relay">Puente Bluetooth</span><span class="gchip off" id="g-relay-chip" role="status">—</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-relay">Puente Bluetooth</h3><span class="gchip off" id="g-relay-chip" role="status">—</span></div>
         <p class="gsub">El equipo que habla con tus WIO por Bluetooth: la propia Raspberry, un PC, o los dos (si uno se va, sigue el otro).</p>
         <div class="gfilak"><div><div class="t">Enlace con la Raspberry</div><div class="d" id="g-relay-txt">—</div></div></div>
         <div class="gfilak"><div><div class="t">Si cambias de PC</div><div class="d">Hay que decirle a la Raspberry la IP del nuevo y reiniciar el relay.</div></div><a class="gboton" href="https://github.com/odegaard12/Panel-Meshcore#readme" target="_blank" rel="noopener">Ver la guía ↗</a></div>
@@ -1921,27 +1928,27 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
       <!-- ===== Acceso ===== -->
       <div class="card statcard" data-g="acceso" aria-labelledby="g-t-ses">
-        <div class="gtit"><span class="n" id="g-t-ses">Tu sesión</span><span class="gchip off" id="g-ses-chip" role="status">—</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-ses">Tu sesión</h3><span class="gchip off" id="g-ses-chip" role="status">—</span></div>
         <p class="gsub" id="g-sesion-txt">Comprobando la sesión…</p>
         <div class="gfilak"><div><div class="t">Cerrar sesión</div><div class="d">En este navegador. Tendrás que volver a poner la contraseña.</div></div><button id="g-logout">Cerrar sesión</button></div>
         <div class="gfilak"><div><div class="t">Cerrar todas las sesiones</div><div class="d">Echa a todos los navegadores a la vez, también a este. Para un móvil perdido o un PC que no es tuyo.</div></div><button class="peligro" id="g-logout-todas">Cerrar todas…</button></div>
       </div>
 
       <div class="card statcard" data-g="acceso" aria-labelledby="g-t-acc">
-        <div class="gtit"><span class="n" id="g-t-acc">Últimas entradas</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-acc">Últimas entradas</h3></div>
         <p class="gsub">Quién ha entrado o lo ha intentado. Si ves algo que no eres tú, cierra todas las sesiones y cambia la contraseña.</p>
         <div id="g-accesos"></div>
       </div>
 
       <div class="card statcard" data-g="acceso" id="g-terminal-card" aria-labelledby="g-t-term" hidden>
-        <div class="gtit"><span class="n" id="g-t-term">Terminal de la Raspberry</span><span class="gchip off" id="g-term-chip" role="status">—</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-term">Terminal de la Raspberry</h3><span class="gchip off" id="g-term-chip" role="status">—</span></div>
         <p class="gsub" id="g-term-txt">Una consola con permisos de administrador.</p>
         <div class="gaviso">Úsala con cuidado: cualquier comando se ejecuta de verdad en la Raspberry.</div>
         <a class="gboton p" id="g-terminal" href="#" target="_blank" rel="noopener">Abrir terminal ↗</a>
       </div>
 
       <div class="card statcard" data-g="acceso" data-ancho="2" aria-labelledby="g-t-quien">
-        <div class="gtit"><span class="n" id="g-t-quien">Quién puede entrar</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-quien">Quién puede entrar</h3></div>
         <p class="gsub">El panel solo lo ve quien tiene usuario y contraseña. El puente Bluetooth entra con su propio token, y si es un PC, solo desde su IP.</p>
         <details class="gdet">
           <summary>Cambiar la contraseña del panel</summary>
@@ -1952,7 +1959,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
       <!-- ===== Datos ===== -->
       <div class="card statcard" data-g="datos" aria-labelledby="g-t-chat">
-        <div class="gtit"><span class="n" id="g-t-chat">Tu chat</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-chat">Tu chat</h3></div>
         <p class="gsub">Se guarda en este navegador y una copia en la Raspberry (la ven todos tus navegadores). Borrarlo quita las dos copias, pero no toca los mensajes de los nodos: si llegan de nuevo, volverán a aparecer.</p>
         <div class="gfilak"><div><div class="t" id="g-chat-n">—</div><div class="d" id="g-chat-viejo"></div></div>
           <span class="gbotones"><button id="g-chat-descargar">Descargar</button><button class="peligro" id="g-chat-borrar">Borrar el chat…</button></span></div>
@@ -1963,7 +1970,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="datos" aria-labelledby="g-t-copia">
-        <div class="gtit"><span class="n" id="g-t-copia">Copia de seguridad</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-copia">Copia de seguridad</h3></div>
         <p class="gsub">Un fichero con todo el chat y con los apodos, notas y favoritos de tus nodos. Guárdalo fuera de la Raspberry: si se le estropea la tarjeta, lo recuperas aquí. Lleva mensajes de otras personas, así que no lo compartas.</p>
         <div class="gfilak"><div><div class="t">Hacer o recuperar</div><div class="d" id="g-copia-t" role="status"></div></div>
           <span class="gbotones"><button id="g-copia">Descargar copia</button><button id="g-copia-sube">Recuperar…</button></span></div>
@@ -1971,14 +1978,14 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="datos" aria-labelledby="g-t-mapa">
-        <div class="gtit"><span class="n" id="g-t-mapa">Mapa y vecinos</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-mapa">Mapa y vecinos</h3></div>
         <p class="gsub">Lo que han oído tus WIO: en este navegador y una copia en la Raspberry.</p>
         <div class="gfilak"><div><div class="t" id="g-contactos-n">—</div><div class="d">La lista lleva nombres y posiciones de otras personas: no la publiques sin su permiso.</div></div>
           <span class="gbotones"><button id="g-csv">Exportar a CSV</button><button class="peligro" id="g-vecinos-borrar">Borrar los contactos…</button></span></div>
       </div>
 
       <div class="card statcard" data-g="datos" data-ancho="2" id="privacidad" aria-labelledby="g-t-priv">
-        <div class="gtit"><span class="n" id="g-t-priv">Privacidad y cookies</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-priv">Privacidad y cookies</h3></div>
         <p class="gsub">Panel privado: solo lo ve quien entra con usuario y contraseña. Sin publicidad, estadísticas de visitas ni rastreadores.</p>
         <dl class="gpriv">
           <dt>Una sola cookie</dt><dd><code>meshcore_session</code> mantiene tu sesión. Dura <span id="g-cookie-dias">7 días</span> y se borra al salir. Es imprescindible para entrar; por eso no hay nada que aceptar.</dd>
@@ -1990,7 +1997,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </div>
 
       <div class="card statcard" data-g="datos" data-ancho="2" aria-labelledby="g-t-panel">
-        <div class="gtit"><span class="n" id="g-t-panel">Este panel</span><span class="gchip off" id="g-version">—</span></div>
+        <div class="gtit"><h3 class="n" id="g-t-panel">Este panel</h3><span class="gchip off" id="g-version">—</span></div>
         <div class="gfilak"><div><div class="t">Olvidar mis preferencias</div><div class="d">La sección que tenías abierta, el fondo del mapa y la marca de «mensajes nuevos». No borra el chat, las notas ni las posiciones.</div></div><button class="peligro" id="g-olvidar">Olvidar mis preferencias…</button></div>
         <div class="gfilak"><div><div class="t">Volver a cargar el panel</div><div class="d">Si algo no se actualiza.</div></div><button id="g-recargar">Recargar</button></div>
       </div>
@@ -2001,28 +2008,28 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
     <div class="card rescard" id="red-wiki" style="grid-column:1/-1">
       <div class="cardhead">
-        <div><div class="cardtitle">Cómo funciona MeshCore</div><div class="cardsub">qué es, cómo viaja un mensaje y qué significan los números</div></div>
+        <div><h3 class="cardtitle">Cómo funciona MeshCore</h3><div class="cardsub">qué es, cómo viaja un mensaje y qué significan los números</div></div>
       </div>
       <div class="wiki">
         <p>MeshCore es una red de radio: los equipos se escriben entre sí sin internet ni operador. Este panel es la ventana desde la que ves y usas la tuya.</p>
-        <h2>Las piezas</h2>
+        <h4>Las piezas</h4>
         <dl>
           <dt>WIO</dt><dd>Tu equipo para leer y escribir. Habla por Bluetooth con un puente (la Raspberry o un PC), que lo trae aquí. No reenvía los mensajes de otros.</dd>
           <dt>Repetidor</dt><dd>Un equipo fijo que reenvía lo que oye para que llegue más lejos. Es el que da alcance a la red.</dd>
           <dt>Sala</dt><dd>Un chat que vive en un equipo fijo y guarda los mensajes.</dd>
           <dt>Sensor</dt><dd>Envía medidas o solo escucha. No reenvía.</dd>
         </dl>
-        <h2>Cómo viaja un mensaje</h2>
+        <h4>Cómo viaja un mensaje</h4>
         <p>Tu WIO lo emite por radio. Si el destino está cerca, llega directo; si no, lo reenvían uno o varios repetidores. Cada reenvío es un salto, y con menos saltos el enlace es más fiable: el mapa lo enseña con colores.</p>
         <p>Un canal, como Public, lo lee todo el que lo tiene. Un privado va a una sola persona. Cuando un equipo se anuncia, los demás lo apuntan en su agenda, y por eso sale en el mapa y en Nodos.</p>
-        <h2>Los números</h2>
+        <h4>Los números</h4>
         <dl>
           <dt>SNR</dt><dd>Cuánto destaca la señal sobre el ruido. Más alto, mejor. Por debajo de 0 dB aún se entiende, pero justo.</dd>
           <dt>RSSI</dt><dd>La fuerza con la que llega, en dBm. Cuanto más cerca de 0, más fuerte.</dd>
           <dt>Duty cycle</dt><dd>La parte del tiempo que un equipo está emitiendo. En esta banda (869,4–869,65 MHz) la ley permite el 10 %, y el panel lo vigila.</dd>
           <dt>Ruido de fondo</dt><dd>Lo que oye el repetidor cuando nadie habla. Un pico que no se va suele ser una interferencia.</dd>
         </dl>
-        <h2>Cambiar un repetidor</h2>
+        <h4>Cambiar un repetidor</h4>
         <p>Hace falta su contraseña de administrador. Las órdenes, como <code>get freq</code>, van por radio a través de un WIO conectado: no hay que acercarse a él.</p>
         <p>La otra red de este tipo es Meshtastic, y las dos no se entienden entre sí. <a href="https://mesh.gal/tecnoloxias/" target="_blank" rel="noopener">Comparativa en mesh.gal</a></p>
       </div>
@@ -2033,7 +2040,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
     <!-- 5 · NORMAS -->
     <div class="card rescard" id="red-normas" style="grid-column:1/-1">
       <div class="cardhead">
-        <div><div class="cardtitle">Comunidad y normas</div><div class="cardsub">resumen de las normas habituales de la comunidad</div></div>
+        <div><h3 class="cardtitle">Comunidad y normas</h3><div class="cardsub">resumen de las normas habituales de la comunidad</div></div>
       </div>
       <div class="okbox">
         <b>Convivencia</b> <span style="color:var(--dim)">(más en <a href="https://mesh.gal/comunidade/" target="_blank" rel="noopener">mesh.gal/comunidade</a>)</span><br>
@@ -2056,7 +2063,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
     <!-- 6 · HERRAMIENTAS -->
     <div class="card rescard" id="red-herramientas" style="grid-column:1/-1">
       <div class="cardhead">
-        <div><div class="cardtitle">Herramientas de la comunidad</div><div class="cardsub">enlaces externos</div></div>
+        <div><h3 class="cardtitle">Herramientas de la comunidad</h3><div class="cardsub">enlaces externos</div></div>
       </div>
       <ul>
         <li><a href="https://www.meshcore.pt/es/tools/configurator" target="_blank" rel="noopener">Configurador de repetidores</a> — nombres, claves y choques de ID</li>

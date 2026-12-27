@@ -42,6 +42,9 @@ LOCKOUT_SECONDS = 300
 # el de IP para que un extraño no pueda dejar fuera al dueño con 8 intentos.
 MAX_FAILS_USER = 30
 _fails: dict[str, list[float]] = {}
+# Desde donde ya se ha entrado bien: ahí no vale el tope por usuario, o un extraño fallando a propósito
+# desde varias IP dejaba fuera al dueño. El tope por IP sí les vale.
+_conocidas: set[str] = set()
 REVOKED_FILE = Path(os.getenv('MESHCORE_REVOKED_FILE', str(Path.home() / '.meshcore-sesiones-cerradas.json')))
 
 
@@ -124,6 +127,8 @@ def _recientes(clave: str) -> int:
 def locked_out(ip: str, user: str | None = None) -> bool:
     if _recientes(_clave_ip(ip)) >= MAX_FAILS:
         return True
+    if _clave_ip(ip) in _conocidas:
+        return False
     return bool(user) and _recientes('u:' + user[:64]) >= MAX_FAILS_USER
 
 
@@ -131,6 +136,13 @@ def _note_failure(ip: str, user: str | None = None) -> None:
     _fails.setdefault(_clave_ip(ip), []).append(time.time())
     if user:
         _fails.setdefault('u:' + user[:64], []).append(time.time())
+
+
+def _entrada_buena(ip: str) -> None:
+    _fails.pop(_clave_ip(ip), None)
+    if len(_conocidas) >= 200:
+        _conocidas.clear()
+    _conocidas.add(_clave_ip(ip))
 
 
 class NoSePudoComprobar(Exception):
@@ -169,7 +181,7 @@ def check_password(user: str, password: str, ip: str = '-') -> bool:
             raise NoSePudoComprobar('htpasswd no puede leer el fichero')
         ok = out.returncode == 0
         if ok:
-            _fails.pop(_clave_ip(ip), None)
+            _entrada_buena(ip)
         else:
             _note_failure(ip, user)
         return ok
@@ -189,7 +201,7 @@ def check_password(user: str, password: str, ip: str = '-') -> bool:
     if not ok:
         _note_failure(ip, user)
     else:
-        _fails.pop(_clave_ip(ip), None)
+        _entrada_buena(ip)
     return ok
 
 

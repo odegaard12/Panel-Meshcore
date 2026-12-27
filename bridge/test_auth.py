@@ -56,6 +56,15 @@ check('tras N fallos la IP queda bloqueada', auth.locked_out(ip))
 check('la correcta tambien se rechaza estando bloqueado',
       not auth.check_password('usuario','secreta123',ip))
 check('otra IP no se ve afectada', auth.check_password('usuario','secreta123','8.8.8.8'))
+# Un extraño quema el tope por usuario desde muchas IP: el dueño sigue entrando desde donde ya entró.
+for i in range(auth.MAX_FAILS_USER):
+    auth._note_failure(f'203.0.113.{i}', 'usuario')
+check('con el usuario bloqueado, una IP nueva no entra', not auth.check_password('usuario','secreta123','7.7.7.1'))
+check('pero la IP de siempre sí', auth.check_password('usuario','secreta123','8.8.8.8'))
+for _ in range(auth.MAX_FAILS):
+    auth.check_password('usuario','mala','8.8.8.8')
+check('y a ella el tope por IP le sigue valiendo', auth.locked_out('8.8.8.8', 'usuario'))
+auth._fails.clear()
 
 print('=== seguridad 1.28 ===')
 auth.SESSION_HOURS = 168   # la prueba de caducidad lo dejó a 0
