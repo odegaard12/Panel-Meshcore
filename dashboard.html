@@ -709,6 +709,18 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .dlgBt{display:flex;gap:10px;justify-content:flex-end}
 .dlgBt .peligro{background:#f26b6b;color:#1d0505;border-color:transparent;font-weight:600}
 .msg.sys.daysep#chatNuevos span{background:rgba(63,214,122,.16);color:#3fd67a}
+/* Botones de zona, los mismos en el mapa y en el chat */
+.zonas{display:flex;overflow-x:auto;scrollbar-width:none;background:var(--raise);width:max-content;max-width:100%}.zonas[hidden],.zonas:empty{display:none}
+.zonas button{height:36px;padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--dim);font:600 14px var(--sans,system-ui);white-space:nowrap;cursor:pointer}
+.zonas button span{font-weight:500;margin-left:3px;font-variant-numeric:tabular-nums}
+.zonas button:hover:not(.on){background:var(--hover);color:var(--fg)}
+.zonas button.on{background:#cbd8d1;color:#11161a}
+.chatFiltro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding-bottom:8px;min-width:0}.chatFiltro:not(:has(>:not([hidden]))){display:none}
+#chatFuera{font-size:13px;color:var(--dim)}
+#mapaZonas{position:absolute;z-index:900;top:70px;left:480px;background:#11161a}
+@media (max-width:860px){#mapaZonas{top:calc(82px + env(safe-area-inset-top));left:12px;max-width:calc(100% - 76px)}.chatFiltro{padding:0;gap:2px 10px;flex:none}.zonas button{padding:0 9px;font-size:13px}}
+@media (pointer:coarse){.zonas button{height:40px}}
+#tab-chat>#map #mapaZonas{display:none}
 /* Pantalla de carga */
 html.cargando body>*:not(#splash){visibility:hidden!important}
 #splash{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:#0c1013;transition:opacity .4s ease}
@@ -903,12 +915,12 @@ footer{color:var(--dim2)}
 .ccSub>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccItem em{font:600 11px/18px var(--sans);min-width:18px;padding:0 5px;background:var(--ok);color:#06210f;text-align:center;font-variant-numeric:tabular-nums}
 @media (min-width:861px){
-  #tab-chat .chatcard{display:grid!important;grid-template:auto auto minmax(0,1fr) auto auto/220px minmax(0,1fr);column-gap:16px}
+  #tab-chat .chatcard{display:grid!important;grid-template:auto auto auto minmax(0,1fr) auto auto/220px minmax(0,1fr);column-gap:16px}
   #tab-chat .chatcard>*{grid-column:2}
   #tab-chat .chatBody{display:contents}
   #tab-chat #chatContacts{grid-column:1;grid-row:1/-1;width:auto;border-radius:0}
-  #tab-chat .chatHead{grid-row:1}#tab-chat .chatBuscar{grid-row:2}#tab-chat .chatComposer{grid-row:4}#tab-chat .chatnote{grid-row:5}
-  #tab-chat #chatBox{grid-column:2;grid-row:3;min-height:0}
+  #tab-chat .chatHead{grid-row:1}#tab-chat .chatBuscar{grid-row:2}#tab-chat .chatFiltro{grid-row:3;grid-column:2}#tab-chat .chatComposer{grid-row:5}#tab-chat .chatnote{grid-row:6}
+  #tab-chat #chatBox{grid-column:2;grid-row:4;min-height:0}
   #tab-chat .chatcard.chat-full{grid-template-columns:280px minmax(0,1fr)}
   #tab-chat .sheetAsa,.ccNuevo{display:none}
 }
@@ -1446,6 +1458,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <input type="text" id="ccBuscar" placeholder="Escribir a…" aria-label="Buscar un contacto para escribirle" autocomplete="off">
         <div id="ccLista"></div>
       </aside>
+      <div class="chatFiltro"><div class="zonas" id="chatZonas" role="group" aria-label="Mensajes de qué zona ver" hidden></div><span id="chatFuera" role="status" hidden></span></div>
       <div id="chatBox" role="log" aria-label="Mensajes"></div>
       </div>
       <button id="chatAlFinal" type="button" hidden>↓ Ir al final</button>

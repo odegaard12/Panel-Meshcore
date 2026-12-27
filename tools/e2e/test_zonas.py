@@ -45,7 +45,12 @@ with sync_playwright() as p:
     print('pines todos/solo Galicia:',tot,gal)
     cargar(pg,'http://127.0.0.1:%d/'%port)
     print('recuerda zona:',pg.evaluate("document.getElementById('zona-filtro').value"))
-    ok=not mal and gal==3 and tot>gal and por_defecto and respeta_toda
+    botones=pg.inner_text('#mapaZonas'); pg.click('#mapaZonas [data-z=esp]'); pg.wait_for_timeout(300)
+    esp=pg.evaluate("layerNeighbors.getLayers().filter(l=>l.getLatLng).length")
+    pg.click('#mapaZonas [data-z=""]'); pg.wait_for_timeout(300)
+    todos=pg.evaluate("[layerNeighbors.getLayers().filter(l=>l.getLatLng).length, zonaSel, +document.querySelector('#mapaZonas .on span').textContent]")
+    print('botones:',botones.split(),'España',esp,'todos',todos)
+    ok=not mal and gal==3 and esp>gal and todos[0]>esp and todos[1]=='' and todos[2]==todos[0] and tot>gal and por_defecto and respeta_toda
     print('RESULTADO:', 'TODO BIEN' if ok else '1 FALLO')
     b.close()
 sys.exit(0 if ok else 1)

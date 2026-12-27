@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.57.0] - 2026-12-27
+
+### Añadido
+
+- Botones de zona en el mapa y en el chat: la de tu repetidor, España, Portugal y todos, cada uno con su cuenta.
+  Con todo a la vista, los nodos del otro país salen más apagados.
+- Cada mensaje de canal dice de qué zona viene. Es aproximado: la del primer repetidor conocido que lo recogió y,
+  si no se sabe, la de otros mensajes de la misma persona.
+- Filtrar el chat no borra nada: lo de otras zonas se esconde, no avisa ni cuenta como sin leer, y una línea dice
+  cuántos mensajes no se ven. Lo tuyo, los privados y lo que te menciona se ven siempre.
+- La Raspberry guarda con cada mensaje los tres primeros repetidores de su camino. Los anteriores a esta versión
+  se completan mientras su paquete siga en el registro de radio.
+
+### Cambiado
+
+- Al encuadrar el mapa se deja sitio para los botones de arriba.
+
 ## [1.56.2] - 2026-12-27
 
 ### Corregido

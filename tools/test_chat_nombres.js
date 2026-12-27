@@ -5,9 +5,22 @@ const src = fs.readFileSync(__dirname + '/../bridge/panel-principal.js', 'utf8')
 const trozo = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i > 0 && j > i, 'no encuentro ' + a); return src.slice(i, j); };
 const guardado = {}, agenda = [];
 const localStorage = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } };
-const f = new Function('localStorage', 'WIOS', 'contactosChat', 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
+const red = [];
+const f = new Function('localStorage', 'WIOS', 'contactosChat', 'nodosUnidos', 'const REPEATER_POS=[42.6,-8.7], esMio=n=>n==="YO", $=()=>({}), rehacerChat=()=>{};' + trozo('const ZONAS=[', '// Sin elección guardada') + 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
   trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') +
-  'return {mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda);
+  'return {situador,verZona:(z,l)=>{ zonaChat=z; situa=situador(l); return l.filter(seVe).map(e=>e.text); },mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda, () => red);
+
+
+// Zona de un mensaje: la del primer repetidor conocido; si no, la de otros mensajes suyos. Lo tuyo, los privados y lo que te menciona se ven siempre.
+red.push({ advType: 2, pubkey: 'aa01', lat: 41.1, lon: -8.6, dist: 1 }, { advType: 2, pubkey: 'bb01', lat: 43.3, lon: -8.4, dist: 1 }, { advType: 2, pubkey: 'cc01', lat: 43.5, lon: -5.6, dist: 1 },
+  { advType: 2, pubkey: 'dd01', lat: 41.1, lon: -8.6, dist: 1 }, { advType: 2, pubkey: 'dd02', lat: 43.3, lon: -8.4, dist: 1 }, { advType: 1, pubkey: 'ee01', lat: 43.3, lon: -8.4, dist: 1 });
+const ch = (text, camino, mas) => ({ cls: 'in', kind: 'chan0', text, hops: 3, ...(camino ? { camino } : {}), ...mas });
+const zl = [ch('Rui: 1', 'aa01 bb01'), ch('Rui: 2'), ch('Uxia: 3', '9999 bb01'), ch('Pelayo: 4', 'cc01'), ch('Nadie: 5', 'dd ee01'), ch('Cerca: 6', '', { hops: 0 }), ch('Rui: 7 @[YO]', 'aa01'),
+  { cls: 'out', kind: 'chan0', text: '8' }, { cls: 'in', kind: 'priv', who: 'Rui', text: '9' }];
+const deZona = f.situador(zl), solo = z => f.verZona(z, zl).map(t => t.match(/\d/)[0]).join('');
+assert.deepStrictEqual(zl.map(deZona), ['por', 'por', 'gal', 'ast', '', 'gal', 'por', '', '']);
+assert.deepStrictEqual(['', 'gal', 'esp', 'por'].map(solo), ['123456789', '36789', '346789', '12789']);
+f.verZona('', zl);
 
 for (const [meta, a] of [['13:40 · enviado por WIO1 · a Ana', 'Ana'], ['13:40 · enviado por WIO1 · a Anabel', 'Anabel'],
   ['13:40 · enviado por WIO1 · a Ana María  ', 'Ana María'], ['13:40 · enviado por WIO1', ''], [null, '']])

@@ -34,6 +34,9 @@
     NODOS.push({ pubkey: clave(i + 21), advType: r ? 2 : 1, name: (r ? 'RPT-' : 'Nodo ') + (100 + i * 7), lat: +entre(39.9, 41).toFixed(3), lon: +entre(-4.4, -3.1).toFixed(3),
       hops: az() < .2 ? null : 1 + Math.floor(az() * 5), lastAdvert: INICIO - Math.floor(entre(600, 5 * 86400)) });
   }
+  // Lejos: lo que separan los botones de zona del mapa y del chat.
+  [['RPT-PLANALTO', 41.49, -6.27, 2, 6], ['RPT-RIBEIRA', 41.16, -8.52, 2, 8], ['RPT-BEIRA', 40.53, -7.27, 2, 7], ['Tiago', 41.2, -8.4, 1, 8], ['RPT-MESETA', 41.64, -4.74, 2, 5], ['RPT-RIBERA-ALTA', 41.6, -0.95, 2, 7]]
+    .forEach(([name, lat, lon, advType, hops], i) => NODOS.push({ pubkey: clave(i + 70), advType, name, lat, lon, hops, lastAdvert: INICIO - Math.floor(entre(600, 90000)) }));
   const REPKEY = NODOS[0].pubkey, porNombre = n => NODOS.find(c => c.name === n);
   const FICHAS = { [porNombre('Ana').pubkey]: { apodo: 'Ana, la de la ermita', nota: 'Omni de 5 dBi en el tejado. Escucha por las tardes.', fav: true }, [porNombre('RPT-CERRO-ALTO').pubkey]: { nota: 'Placa solar. Lo lleva Bruno.', fav: true } };
   const repes = NODOS.filter(c => c.advType === 2).slice(1, 9);
@@ -75,13 +78,13 @@
   const nuevo = x => { cola.push({ seq: ++seq, ...x }); };
   const hms = ms => new Date(ms).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   // Cada mensaje oído deja su paquete en el registro de radio: así «Por dónde llegó» también funciona.
-  function oido(kind, quien, texto, at, saltos, snr) {
+  function oido(kind, quien, texto, at, saltos, snr, entra) {   // entra: el primer repetidor que lo recoge
     const ph = hex2(az() * 256) + hex2(az() * 256) + hex2(az() * 256) + hex2(az() * 256);
-    const camino = n => { const p = [...repes].sort(() => az() - .5).slice(0, n); return p.map(c => c.pubkey.slice(0, 2)).join(''); };
-    const paq = (seg_, n, x) => ({ at: at / 1000 + seg_, idx: 2, snr: x, rssi: Math.round(-100 + x), len: 40 + texto.length, ph, pt: kind === 'priv' ? 2 : 5, rt: 1, hs: 1, path: camino(n) });
+    const camino = n => { const p = [...repes].sort(() => az() - .5).slice(0, n); if (entra && n) p[0] = porNombre(entra); return p.map(c => c.pubkey.slice(0, 4)).join(''); }, via = camino(saltos);
+    const paq = (seg_, n, x) => ({ at: at / 1000 + seg_, idx: 2, snr: x, rssi: Math.round(-100 + x), len: 40 + texto.length, ph, pt: kind === 'priv' ? 2 : 5, rt: 1, hs: 2, path: n === saltos ? via : camino(n) });
     RX.push(paq(1, saltos, snr));
     if (saltos) RX.push(paq(2.4, saltos + 1, Math.max(-12, snr - 6.5)));
-    return { ...(kind === 'priv' ? { pk: porNombre(quien).pubkey.slice(0, 12) } : {}), cls: 'in', who: kind === 'priv' ? quien : 'Canal ' + kind.slice(4), text: kind === 'priv' ? texto : quien + ': ' + texto, kind, at, rxat: at + 1000, hops: saltos, snr,
+    return { ...(kind === 'priv' ? { pk: porNombre(quien).pubkey.slice(0, 12) } : {}), cls: 'in', who: kind === 'priv' ? quien : 'Canal ' + kind.slice(4), text: kind === 'priv' ? texto : quien + ': ' + texto, kind, at, rxat: at + 1000, hops: saltos, snr, ...(saltos ? { camino: via.match(/.{4}/g).slice(0, 3).join(' ') } : {}),
       dedupKey: kind + '|' + at + '|' + texto, meta: hms(at) + ' · SNR ' + String(snr).replace('.', ',') + ' dB · vía WIO-CASA' };
   }
   const yo = (kind, a, texto, at, ms) => ({ ...(kind === 'priv' ? { pk: porNombre(a).pubkey.slice(0, 12), a } : {}), cls: 'out', who: null, text: texto, kind, at, dedupKey: null, meta: hms(at) + ' · enviado por WIO-CASA' + (kind === 'priv' ? ' · a ' + a : ' · ' + CANALES[kind.slice(4)]),
@@ -99,6 +102,9 @@
     oido('priv', 'Ana', 'Perfecto, ya os veo', hace(1195), 1, 10.5),
     oido('chan0', 'Diego', 'Alguien oye esto desde el valle?', hace(196), 3, -8.25),
     oido('chan0', 'Ana', '@[Diego] fuerte y claro', hace(193), 1, 11),
+    oido('chan0', 'Tiago', 'Boa tarde a todos, aqui da Ribeira', hace(150), 8, -6.5, 'RPT-RIBEIRA'),
+    oido('chan0', 'Inês', 'Boa tarde Tiago, chega bem aqui à serra', hace(147), 7, -4.25, 'RPT-BEIRA'),
+    oido('chan0', 'Marta', 'Buenas desde Valladolid, os leo a 5 saltos', hace(120), 5, -2, 'RPT-MESETA'),
     oido('chan2', 'Hugo móvil', 'prueba desde el tren', hace(95), 4, -11.5),
     oido('chan2', 'Hugo móvil', 'prueba 2, pasando el puente', hace(88), 2, 2),
     oido('chan0', 'Bruno', 'Hoy hay mucha menos interferencia que ayer', hace(41), 2, 5.5),

@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.56.2'
+PANEL_VERSION = '1.57.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1049,9 +1049,31 @@ def _msg_limpio(e):
     num = lambda k: (e[k] if isinstance(e.get(k), (int, float)) and not isinstance(e.get(k), bool) else None)
     # De quién es un privado: el principio de su clave y, en los míos, el nombre con el que se abrió la conversación.
     quien = {k: v for k, v in (('pk', txt('pk', 12)), ('a', txt('a', 80))) if v} if e.get('kind') == 'priv' else {}
+    if txt('camino', 24):
+        quien['camino'] = txt('camino', 24)
     return {**quien, 'rxat': num('rxat'), 'hops': num('hops'), 'snr': num('snr'), 'cls': e['cls'], 'who': txt('who', 80), 'text': str(e.get('text', ''))[:2000],
             'meta': txt('meta', 300), 'dedupKey': txt('dedupKey', 300), 'ack': txt('ack', 8), 'entregado': num('entregado'),
             'kind': str(e.get('kind') or 'out')[:12], 'at': int(at)}
+
+
+def poner_caminos(mensajes: list, rx) -> int:
+    """Apunta en cada mensaje los tres primeros repetidores por los que pasó: el primero está junto a quien escribe
+    y dice de qué zona viene. Se casa por hora, señal y saltos, y se guarda porque el registro de radio dura días."""
+    por = collections.defaultdict(list)
+    for m in rx:
+        if m.get('pt') in (2, 5) and m.get('path') and m.get('hs'):
+            por[m.get('snr'), len(m['path']) // 2 // m['hs']].append(m)
+    n = 0
+    for e in mensajes:
+        if e['cls'] != 'in' or e.get('camino') or not e.get('rxat') or not e.get('hops'):
+            continue
+        cerca = [m for m in por[e.get('snr'), e['hops']] if abs(m['at'] - e['rxat'] / 1000) <= 45]
+        if cerca:
+            m = min(cerca, key=lambda m: abs(m['at'] - e['rxat'] / 1000))
+            t = m['hs'] * 2
+            e['camino'] = ' '.join(m['path'][i:i + t] for i in range(0, min(len(m['path']), 3 * t), t))
+            n += 1
+    return n
 
 
 def _clave_msg(m):
@@ -1130,6 +1152,7 @@ class Chat:
                 'cls': 'in', 'who': who, 'text': m['texto'], 'kind': kind, 'at': ts * 1000, 'rxat': int(ahora * 1000),
                 'hops': m['saltos'], 'snr': m['snr'], 'dedupKey': clave, 'pk': m.get('de'),
                 'meta': time.strftime('%d/%m/%Y, %H:%M:%S', time.localtime(ts)) + snr + ' · vía ' + nodo})
+            poner_caminos([e], g.rx_log)
             log.append(e)
             avisos_.append({'idx': idx, 'entrada': e})
             nuevos += 1
@@ -2291,6 +2314,10 @@ app.router.add_post('/api/ble/history/sample', history_sample_now)
 
 
 async def _start_monitor(app_):
+    with contextlib.suppress(Exception):   # los mensajes de antes de la 1.57, mientras su paquete siga en el registro
+        log = _leer_json(CHAT_FILE, [])
+        if poner_caminos(log, g.rx_log):
+            chat._guardar(log)
     app_['tareas'] = [asyncio.create_task(monitor.loop()), asyncio.create_task(cuidador.loop())]
 
 

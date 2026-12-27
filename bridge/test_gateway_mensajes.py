@@ -184,6 +184,14 @@ async def main():
     gw.g.messages_waiting[2] = True
     await cu.atender(2)
     assert cu.espera[2] > time.time()
+    # De dónde viene un mensaje: sus tres primeros repetidores, casados por hora, señal y saltos.
+    paq = {'at': 1000.0, 'pt': 5, 'snr': 3.5, 'hs': 2, 'path': 'aaaabbbbccccdddd'}
+    msj = {'cls': 'in', 'rxat': 1010000, 'snr': 3.5, 'hops': 4}
+    casos = [dict(msj), {**msj, 'snr': 4}, {**msj, 'hops': 3}, {**msj, 'rxat': 1100000}, {**msj, 'cls': 'out'}, {**msj, 'hops': 0}]
+    assert gw.poner_caminos(casos, [{'at': 1000.0}, paq]) == 1 and casos[0]['camino'] == 'aaaa bbbb cccc'
+    assert not any('camino' in c for c in casos[1:])
+    limpio = gw._msg_limpio({**casos[0], 'at': 1, 'text': 'x'})
+    assert limpio['camino'] == 'aaaa bbbb cccc' and 'camino' not in gw._msg_limpio({**msj, 'at': 1, 'text': 'x'})
     print('OK la Raspberry atiende a los WIO')
 
 asyncio.run(main())

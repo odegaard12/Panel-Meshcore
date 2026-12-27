@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.56.2';
+const PANEL_VERSION='1.57.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -444,7 +444,7 @@ function huecoMapa(){
   const izq=c('#tab-equipos.on .devWrap'), der=c('#tab-chat.on .chatcard:not(.chat-full)')||c('#tab-equipos.on #statusBar');
   return {i:izq?Math.max(0,izq.right-m.left):0,d:der?Math.max(0,m.right-der.left):0,b:0};
 }
-const margenes=()=>{ const h=huecoMapa(); return {paddingTopLeft:[h.i+30,60],paddingBottomRight:[h.d+30,h.b+50]}; };
+const margenes=()=>{ const h=huecoMapa(); return {paddingTopLeft:[h.i+30,130],paddingBottomRight:[h.d+30,h.b+50]}; };
 function fitMapToEverything(){
   const pts=[REPEATER_POS,...INFRA.map(n=>[n.lat,n.lon])];
   for(const m of Object.values(wMarkers)) if(m) pts.push(m.getLatLng());
@@ -520,16 +520,19 @@ function nodosUnidos(idxs){
 // Días desde su último anuncio. La hora la pone SU reloj: si falta o está en el futuro, no se sabe (null).
 function edadDias(visto){ const d=(Date.now()/1000-visto)/86400; return visto&&d>-0.1?d:null; }
 let edadSel=+(leeLocal('meshcore-edad')||0);   // días; 0 = todos
+let zonasEnMapa=[];   // zona de cada nodo que pasa los demás filtros: las cifras de los botones
 function plotNeighbors(nodos,maxKm){
-  const sitios=new Map();
+  const sitios=new Map(); zonasEnMapa=[];
   for(const c of nodos){
     // La malla iberica no pasa de 1200 km: mas lejos es una posicion mal
     // anunciada (un nodo salia debajo de Africa) y solo estropea "Ver todo".
     if(c.dist==null || c.dist>DIST_MAX_MAPA || (maxKm!=null && c.dist>maxKm)) continue;
-    if(zonaSel && zonaDe(c.lat,c.lon)!==zonaSel) continue;
     const dias=edadDias(c.visto);
     if(edadSel && (dias==null||dias>edadSel)) continue;
     const ficha=fichaDe(c.pubkey); if(ficha.oculto) continue;
+    const zona=zonaDe(c.lat,c.lon); zonasEnMapa.push(zona);
+    if(!enGrupo(zona,zonaSel)) continue;
+    const fuera=!zonaSel&&zonaCasa&&paisDe(zona)!==paisDe(zonaCasa);   // con todo a la vista, lo de otro país va apagado
     // Varios en el mismo punto: se abren en corro (unos 30 m) para poder tocarlos todos.
     const sitio=c.lat.toFixed(4)+','+c.lon.toFixed(4), k=sitios.get(sitio)||0; sitios.set(sitio,k+1);
     const pos=k?[c.lat+0.0003*Math.sin(k*1.05),c.lon+0.0004*Math.cos(k*1.05)]:[c.lat,c.lon];
@@ -549,7 +552,7 @@ function plotNeighbors(nodos,maxKm){
       fila('Distancia','<b>'+c.dist.toFixed(2).replace('.',',')+' km</b>')+fila('Saltos',hopsTxt)+
       fila('Última vez visto',c.visto?humanAgo(c.visto*1000):'desconocido')+'</table>'+
       (c.pubkey?'<div class="popBt">'+(c.advType!==2&&c.name?'<button type="button" class="escribirle" data-pk="'+esc(c.pubkey)+'" data-nombre="'+esc(c.name)+'">Escribirle</button>':'')+'<button type="button" class="verFicha" data-pk="'+esc(c.pubkey)+'">Ficha</button></div>':'');
-    const mk=L.marker(pos,{icon:neighborIcon(c),title:nombreVisto(c)||tipo,rango:ficha.fav?1:(c.advType===2?2:6)+(dias==null||dias>7?8:0)+(c.hops??4),opacity:dias>7&&!ficha.fav?.45:1}).addTo(layerNeighbors).bindPopup(popup);
+    const mk=L.marker(pos,{icon:neighborIcon(c),title:nombreVisto(c)||tipo,rango:ficha.fav?1:(c.advType===2?2:6)+(dias==null||dias>7?8:0)+(c.hops??4),opacity:ficha.fav?1:dias>7?.45:fuera?.55:1}).addTo(layerNeighbors).bindPopup(popup);
     mk.on('click',e=>{ if(measuring||placingIdx){ mk.closePopup(); map.fire('click',{latlng:mk.getLatLng(),originalEvent:e.originalEvent}); } });
     if(c.pubkey) marcadorVecino.set(c.pubkey,mk);
   }
@@ -579,24 +582,35 @@ function zonaDe(lat,lon){
   for(const z of ZONAS) if(lat>=z[2]&&lat<=z[3]&&lon>=z[4]&&lon<=z[5]) return z[0];
   return 'otra';
 }
-const zonaNombre=id=>id==='sin'?'sin posición':id==='otra'?'otras':(ZONAS.find(z=>z[0]===id)||[0,id])[1];
+// Botones de zona del mapa y del chat: la de tu repetidor, el país entero, el de al lado y todo.
+const PAISES={esp:'España',por:'Portugal'}, paisDe=z=>z==='por'?'por':ZONAS.some(x=>x[0]===z)?'esp':'';
+const enGrupo=(z,g)=>!g||z===g||paisDe(z)===g;
+const zonaCasa=(z=>paisDe(z)?z:'')(zonaDe(REPEATER_POS[0],REPEATER_POS[1]));
+const GRUPOS=[...new Set([zonaCasa,'esp','por',''])].filter((g,i,t)=>g||i===t.length-1);
+const botonesZona=(sel,n)=>GRUPOS.map(g=>'<button type="button" data-z="'+g+'" class="'+(g===sel?'on':'')+'" aria-pressed="'+(g===sel)+'">'+(g?zonaNombre(g):'Todos')+' <span>'+(n[g]||0)+'</span></button>').join('');
+function contarGrupos(zs){ const n={}; for(const g of GRUPOS) n[g]=zs.filter(z=>enGrupo(z,g)).length; return n; }
+const zonaNombre=id=>PAISES[id]||(id==='sin'?'sin posición':id==='otra'?'otras':(ZONAS.find(z=>z[0]===id)||[0,id])[1]);
 // Sin elección guardada: la zona de tu repetidor (el mapa no se llena de Portugal). «Toda la red» guardada a mano se respeta.
 let zonaSel=''; try{ const g=localStorage.getItem('meshcore-zona'); zonaSel=g!==null?g:((typeof CFG!=='undefined'&&CFG.zonaInicial)||zonaDe(REPEATER_POS[0],REPEATER_POS[1])||''); }catch(e){}
 if(zonaSel==='otra'||zonaSel==='sin') zonaSel='';
 (function zonaSelector(){
   const sel=document.getElementById('zona-filtro'); if(!sel) return;
-  sel.innerHTML='<option value="">Zona: toda la red</option>'+ZONAS.map(z=>'<option value="'+z[0]+'">Solo '+z[1]+'</option>').join('');
+  sel.innerHTML='<option value="">Zona: toda la red</option><option value="esp">Solo España</option>'+ZONAS.map(z=>'<option value="'+z[0]+'">Solo '+z[1]+'</option>').join('');
   sel.value=zonaSel; sel.onchange=()=>{ zonaSel=sel.value; try{ localStorage.setItem('meshcore-zona',zonaSel); }catch(e){} renderAllNeighbors(); };
+  const f=document.createElement('div'); f.id='mapaZonas'; f.className='zonas'; f.setAttribute('role','group'); f.setAttribute('aria-label','Nodos de qué zona ver en el mapa');
+  $('#map').append(f); L.DomEvent.disableClickPropagation(f); L.DomEvent.disableScrollPropagation(f);
+  f.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; sel.value=b.dataset.z; sel.onchange(); fitMapToEverything(); };
 })();
 function resumenZonas(idxs){
   const el=document.getElementById('zonas-red'); if(!el) return;
   const vistos=nodosUnidos(idxs); let llena='';
   for(const idx of idxs){ const sv=loadNeighbors(idx); if(!sv||!sv.contacts) continue;
     const mx=(window.maxContactos||{})[idx]; if(mx&&sv.contacts.length>=mx) llena+=' · WIO'+idx+': agenda llena ('+sv.contacts.length+'/'+mx+'): los nodos nuevos se ven, pero no se les puede escribir'; }
-  const n={}; for(const c of vistos){ const z=zonaDe(c.lat,c.lon); n[z]=(n[z]||0)+1; }
+  const zs=vistos.map(c=>zonaDe(c.lat,c.lon)), n={}; for(const z of zs) n[z]=(n[z]||0)+1;
   const lista=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([z,k])=>zonaNombre(z)+' '+k).join(' · ');
   el.textContent=vistos.length?((zonaSel?'Mostrando solo '+zonaNombre(zonaSel)+'. En toda la red: ':'')+lista+llena):'';
 }
+function pintarZonasMapa(){ const m=zonasEnMapa; repintar($('#mapaZonas'),m.length?botonesZona(zonaSel,contarGrupos(m)):''); }
 function renderAllNeighbors(){
   layerNeighbors.clearLayers();
   marcadorVecino.clear();
@@ -604,7 +618,7 @@ function renderAllNeighbors(){
   const near=$('.layer-toggle[data-layer=near]')?.classList.contains('on');
   const idxs = via==='both' ? WIOS : [+via];
   plotNeighbors(nodosUnidos(idxs),near?150:null);
-  resumenZonas(idxs);
+  resumenZonas(idxs); pintarZonasMapa();
   if($('#tab-nodos').classList.contains('on')) pintarNodos();
 }
 $('#neighbors-via-select').onchange=renderAllNeighbors;
@@ -1572,9 +1586,22 @@ function leidos(){
   return l;
 }
 const llegada=e=>e.rxat||e.at||0, leidoHasta=(l,k)=>l[k]||l[k.split(SEP)[0]]||l.base;
+// De qué zona viene cada mensaje de canal: la del primer repetidor que lo recogió (el que está junto a quien escribe) y,
+// si no se conoce, la de otros mensajes suyos. Aproximado: quien viaja sale donde se le oyó la última vez.
+function situador(log){
+  const reps=nodosUnidos(WIOS).filter(c=>c.advType!==1&&c.pubkey&&c.dist!=null).map(c=>[c.pubkey,zonaDe(c.lat,c.lon)]), memo={}, autores=new Map();
+  const deHash=h=>memo[h]??=(z=>z.size===1?[...z][0]:'')(new Set(reps.filter(r=>r[0].startsWith(h)).map(r=>r[1])));
+  const propio=e=>e.hops===0?zonaCasa:e.camino?e.camino.split(' ').map(deHash).find(Boolean)||'':'';
+  for(const e of log) if(e.cls==='in'&&e.kind!=='priv'){ const z=propio(e); if(z) autores.set(autorYTexto(e)[0],z); }
+  return e=>e.cls!=='in'||e.kind==='priv'?'':propio(e)||autores.get(autorYTexto(e)[0])||'';
+}
+let zonaChat=leeLocal('meshcore-chat-zona')||'', situa=()=>''; if(!GRUPOS.includes(zonaChat)) zonaChat='';
+const meNombra=e=>[...String(e.text).matchAll(/@\[([^\]\n]{1,40})\]/g)].some(m=>esMio(m[1]));
+// Lo tuyo, los privados y lo que te menciona se ven siempre.
+const seVe=e=>!zonaChat||e.cls!=='in'||e.kind==='priv'||meNombra(e)||enGrupo(situa(e),zonaChat);
 function sinLeer(log){
   const l=leidos(), n={};
-  for(const e of log) if(e.cls==='in'){ const k=convDe(e); if(llegada(e)>leidoHasta(l,k)) n[k]=(n[k]||0)+1; }
+  for(const e of log) if(e.cls==='in'&&seVe(e)){ const k=convDe(e); if(llegada(e)>leidoHasta(l,k)) n[k]=(n[k]||0)+1; }
   return n;
 }
 function marcarLeida(k){
@@ -1620,6 +1647,7 @@ function datosHtml(e,at){
   let h=at?'<time>'+horaCorta(at)+'</time>':'';
   if(e.cls==='in'){
     const snr=e.snr!=null?e.snr:(m.match(/SNR (-?\d+(?:[.,]\d+)?)/)||[])[1], via=(m.match(/· vía (.+)$/)||[])[1];
+    const z=situa(e); if(z) h+=chip(zonaNombre(z),'zona','Zona aproximada: la del primer repetidor que lo recogió');
     if(e.hops!=null) h+=chip(textoSaltos(e.hops),'','Repetidores por los que pasó');
     if(snr!=null){ const v=+String(snr).replace(',','.'); h+=chip(String(v).replace('.',',')+' dB',v>=5?'bien':v>=0?'justo':'mal','Señal sobre ruido (SNR) con la que lo oyó tu WIO'); }
     if(via) h+=chip(via,'via','WIO que lo oyó');
@@ -1660,12 +1688,14 @@ function burbuja(e,nuevo){
 function chatAdd(cls,who,text,meta,persist=true,dedupKey=null,kind='out',at=null,extra=null,subir=true){
   if(at==null&&persist) at=Date.now();
   const box=$('#chatBox'), e={cls,who,text,meta,dedupKey,kind,at,...(extra||{})};
+  if(cls!=='sys') situa=situador([...loadChatLog(),e]);
   if(persist&&cls!=='sys'){
     const log=loadChatLog(); log.push(e); saveChatLog(log); historial?.push(e);
     if(subir) srv('/chat','POST',{entries:[e]});
     if(kind==='priv'){ const n=repes.size; mirarRepes(log); if(repes.size!==n&&!chatBusca) return rehacerChat(); }   // ha aparecido otro con ese nombre
   }
-  if(cls==='sys'||(convDe(e)===convActual()&&!chatBusca)){
+  if(cls!=='sys'&&!seVe(e)){ if(convDe(e)===convActual()&&!chatBusca) pintarZonasChat(loadChatLog().filter(x=>convDe(x)===convActual())); }
+  else if(cls==='sys'||(convDe(e)===convActual()&&!chatBusca)){
     box.querySelector('.vacio')?.remove();
     const pegado=box.scrollHeight-box.scrollTop-box.clientHeight<140;   // si estabas leyendo arriba, no te arrastra
     burbuja(e,persist);
@@ -1688,8 +1718,18 @@ function resaltar(el,q){
     const r=n.splitText(i), m=document.createElement('mark'); r.splitText(q.length); r.replaceWith(m); m.append(r);
   }
 }
+// Botones de zona del canal abierto y, con uno puesto, cuántos mensajes deja fuera.
+function pintarZonasChat(todos){
+  const de=convSel||chatBusca?[]:todos.filter(e=>e.cls==='in'), zs=de.map(situa), hay=zs.some(Boolean)||(zonaChat&&de.length);
+  $('#chatZonas').hidden=!hay; $('#chatFuera').hidden=!hay||!zonaChat; if(!hay) return;
+  repintar($('#chatZonas'),botonesZona(zonaChat,contarGrupos(zs)));
+  const fuera=de.filter(e=>!seVe(e)), sin=fuera.filter(e=>!situa(e)).length, otros=fuera.length-sin;
+  $('#chatFuera').textContent=!fuera.length?'No se queda ningún mensaje fuera.':'No se ven: '+[otros?otros+' de otras zonas':'',sin?sin+' sin situar':''].filter(Boolean).join(' y ')+'.';
+}
+$('#chatZonas').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; zonaChat=b.dataset.z; guardaLocal('meshcore-chat-zona',zonaChat); chatVer=VER_DE_GOLPE; rehacerChat(); };
 // Cabecera: qué conversación es y qué hay en ella.
 function pintarCabecera(todos){
+  pintarZonasChat(todos);
   const gente=new Set(todos.filter(e=>e.cls==='in').map(e=>autorYTexto(e)[0])).size, c=convSel&&contactoSel();
   if(c) $('#chatTitulo').innerHTML='<button type="button" class="titFicha" title="Abrir su ficha">'+esc(nombreVisto(c))+'</button>';
   else $('#chatTitulo').textContent=nombreConv(convActual());
@@ -1699,15 +1739,16 @@ function pintarCabecera(todos){
 }
 function rehacerChat(){
   mirarRepes(loadChatLog());
-  const q=plano(chatBusca), fuente=q&&historial||loadChatLog(), casa=e=>plano(e.text).includes(q)||plano(e.who||'').includes(q);
+  const q=plano(chatBusca), fuente=q&&historial||loadChatLog(); situa=situador(fuente);
+  const casa=e=>plano(e.text).includes(q)||plano(e.who||'').includes(q);
   const box=$('#chatBox'), k=convActual(), todos=fuente.filter(e=>convDe(e)===k), l=leidos();
-  const nuevos=q?[]:todos.filter(e=>e.cls==='in'&&llegada(e)>leidoHasta(l,k));
-  const casan=q?todos.filter(casa):todos;
+  const nuevos=q?[]:todos.filter(e=>e.cls==='in'&&seVe(e)&&llegada(e)>leidoHasta(l,k));
+  const casan=q?todos.filter(casa):todos.filter(seVe);
   const log=casan.slice(-Math.max(chatVer,nuevos.length+20));
   box.innerHTML=''; delete box.dataset.lastDay;
   if(casan.length>log.length) box.innerHTML='<button type="button" class="verMas">Ver '+Math.min(VER_DE_GOLPE,casan.length-log.length)+' anteriores</button>';
   if(!log.length) box.innerHTML='<div class="vacio">'+(q?'Nada con «'+esc(chatBusca)+'» en esta conversación.':
-    convSel&&!convPk&&repes.has(convSel)?'Hay varios contactos que se llaman «'+esc(convSel)+'».<br>Elige cuál en «+ Privado».':convSel?'Aún no habéis hablado. Escribe abajo para empezar.':'Aún no ha llegado nada a este canal.<br>Los mensajes se recogen solos, también con el panel cerrado.')+'</div>';
+    convSel&&!convPk&&repes.has(convSel)?'Hay varios contactos que se llaman «'+esc(convSel)+'».<br>Elige cuál en «+ Privado».':convSel?'Aún no habéis hablado. Escribe abajo para empezar.':todos.length?'Ningún mensaje de esta zona todavía.':'Aún no ha llegado nada a este canal.<br>Los mensajes se recogen solos, también con el panel cerrado.')+'</div>';
   let linea=null;
   for(const e of log){
     if(e===nuevos[0]&&viendoChat()){
@@ -3042,7 +3083,7 @@ async function sincronizarChat(){
   const desde=priv=>{ const l=c.log.filter(e=>(e.kind==='priv')===priv); return l.length>=(priv?1000:2000)?l[0].at:0; }, tope=[desde(false),desde(true)];
   const faltan=loc.filter(e=>e.cls==='out'&&(e.at||0)>Math.max(c.borrado||0,tope[+(e.kind==='priv')])&&!sv.has(claveMsg(e)));
   const nuevo=c.log.concat(faltan).sort((x,y)=>(x.at||0)-(y.at||0)).slice(-CHAT_LOG_MAX);
-  if(JSON.stringify(nuevo.map(e=>[claveMsg(e),e.entregado]))!==JSON.stringify(loc.map(e=>[claveMsg(e),e.entregado])))saveChatLog(nuevo);
+  if(JSON.stringify(nuevo.map(e=>[claveMsg(e),e.entregado,e.camino]))!==JSON.stringify(loc.map(e=>[claveMsg(e),e.entregado,e.camino])))saveChatLog(nuevo);
   if(historial) historial=c.log.concat(faltan);
   if(!chatBusca) rehacerChat();
   for(let i=0;i<faltan.length;i+=50) srv('/chat','POST',{entries:faltan.slice(i,i+50)});
@@ -3073,9 +3114,9 @@ function recibirMensaje(m){
   const e=m.entrada, k=claveMsg(e);
   if(loadChatLog().some(x=>claveMsg(x)===k)){ if(e.entregado!=null) marcarEntregado(e.ack,e.entregado); return; }   // lo envié yo desde aquí
   if(m.idx) window._chatUltimoWio=m.idx;
-  const {rxat,hops,snr,ack,entregado,pk,a}=e;
-  chatAdd(e.cls,e.who,e.text,e.meta,true,e.dedupKey,e.kind,e.at,{rxat,hops,snr,ack,entregado,pk,a},false);
-  if(e.cls==='in') notifyNewMessage(e.kind==='priv'?e.who:nombreCanal(e.kind),e.text);
+  const {rxat,hops,snr,ack,entregado,pk,a,camino}=e;
+  chatAdd(e.cls,e.who,e.text,e.meta,true,e.dedupKey,e.kind,e.at,{rxat,hops,snr,ack,entregado,pk,a,camino},false);
+  if(e.cls==='in'&&seVe(e)) notifyNewMessage(e.kind==='priv'?e.who:nombreCanal(e.kind),e.text);
 }
 // Privados: el equipo del destinatario confirma que lo ha recibido.
 function textoAcuse(ms){ return ms==null?'sin confirmar':'✓ entregado'+(ms?' en '+(ms/1000).toFixed(1).replace('.',',')+' s':''); }
@@ -3095,7 +3136,7 @@ function marcarEntregado(ack,ms){
       if(sd&&sd.contacts&&(!ld||(ld.ts||0)<sd.ts))   /* vacío y más nuevo = se borraron desde otro navegador */{ saveNeighbors(i,sd.contacts,sd.ts); cambio=true; }
       else if(ld&&ld.contacts&&ld.contacts.length&&(!sd||(sd.ts||0)<ld.ts)) srv('/vecinos/'+i,'PUT',{ts:ld.ts,contacts:ld.contacts});
     }
-    if(cambio){ renderAllNeighbors(); rellenarDestinosEnlace(); }
+    if(cambio){ renderAllNeighbors(); rellenarDestinosEnlace(); if(!chatBusca) rehacerChat(); }
   }
 })();
 function activeChatNode(){

@@ -12,7 +12,7 @@ const crear = (local, servidor, enChat) => {
   const srv = async (ruta, metodo, cuerpo) => { if (metodo === 'POST') { est.posts.push(...cuerpo.entries); return { ok: true }; } return servidor(ruta); };
   const f = new Function('est', 'srv', '$', 'CSS', 'window',
     'let historial=[{text:"viejo"}]; const chatBusca="", guardaLocal=()=>{}, nombreCanal=k=>k, CHAT_LOG_MAX=300, loadChatLog=()=>est.log.slice(), saveChatLog=l=>{est.log=l;}, rehacerChat=()=>{est.rehecho++;},' +
-    'notifyNewMessage=()=>{est.avisos++;},' +
+    'notifyNewMessage=()=>{est.avisos++;}, seVe=e=>!/^Rui/.test(e.text),' +
     'respuestaRepetidor=m=>est.cli.push(m), chatAdd=(cls,who,text,meta,p,dk,kind,at,extra,subir)=>{est.chat.push(text); est.log.push({cls,who,text,meta,kind,at,...extra}); est.subir=subir;};' +
     codigo + ';return {sincronizarChat,recogerMensajes,buscado:()=>historial.map(x=>x.text)};');
   const acuse = { classList: { add() {} }, set textContent(t) { est.entregado = t; } };
@@ -36,6 +36,13 @@ const e = (at, text, mas = {}) => ({ cls: 'in', who: 'Canal 0', kind: 'chan0', a
   assert.strictEqual(est.avisos, 1);
   await p.recogerMensajes(9);
   assert.strictEqual(est.chat.length, 1, 'sin novedades no se repite');
+
+  // Uno de una zona que no se quiere ver: se guarda, con su camino, pero no suena.
+  [est, p] = crear([], ruta => ruta === '/chat' ? { log: [], seq: 1, borrado: 0 }
+    : { seq: 2, resync: false, mensajes: [{ seq: 2, entrada: e(100, 'Rui: olá', { camino: 'aa01 bb01' }) }] }, false);
+  await p.sincronizarChat();
+  await p.recogerMensajes(2);
+  assert.deepStrictEqual([est.log[0].camino, est.avisos], ['aa01 bb01', 0]);
 
   // Historial lleno: lo que la Raspberry ya soltó por viejo no se le vuelve a subir.
   const lleno = Array.from({ length: 2000 }, (_, i) => e(1000 + i, 'm' + i));
