@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.58.0] - 2026-12-27
+
+### Añadido
+
+- Zona de los mensajes que entran por un repetidor que no está en la agenda: se deduce por los repetidores que van
+  pegados a él en las rutas oídas.
+- «Ruta» enseña los primeros repetidores de un mensaje aunque su paquete ya no esté en el registro de radio, y dice
+  la zona de los que no tienen nombre.
+- Nodos: filtro «España, entera», como en el mapa y en el chat.
+
 ## [1.57.0] - 2026-12-27
 
 ### Añadido

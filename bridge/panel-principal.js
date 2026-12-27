@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.57.0';
+const PANEL_VERSION='1.58.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -751,11 +751,12 @@ function pintarNodos(){
   // Zonas: solo las que hay, con cuántos. La elegida se queda aunque se vacíe, para que se vea por qué no sale nada.
   const enZona={}; for(const n of red){ const z=zonaDe(n.lat,n.lon); enZona[z]=(enZona[z]||0)+1; }
   const selZ=$('#nlZona'), zona=selZ.value; if(zona) enZona[zona]=enZona[zona]||0;
-  const optZ='<option value="">Todas las zonas</option>'+Object.entries(enZona).sort((a,b)=>b[1]-a[1]).map(([z,k])=>'<option value="'+z+'">'+(z==='sin'?'Sin posición':z==='otra'?'Otras zonas':zonaNombre(z))+' ('+k+')</option>').join('');
+  const enEsp=red.filter(n=>enGrupo(zonaDe(n.lat,n.lon),'esp')).length; delete enZona.esp;
+  const optZ='<option value="">Todas las zonas</option>'+(enEsp||zona==='esp'?'<option value="esp">España, entera ('+enEsp+')</option>':'')+Object.entries(enZona).sort((a,b)=>b[1]-a[1]).map(([z,k])=>'<option value="'+z+'">'+(z==='sin'?'Sin posición':z==='otra'?'Otras zonas':zonaNombre(z))+' ('+k+')</option>').join('');
   if(selZ._h!==optZ){ selZ.innerHTML=optZ; selZ.value=zona; selZ._h=optZ; }
   const oido=+$('#nlOido').value, filtrado=!!(zona||oido);
   selZ.classList.toggle('puesto',!!zona); $('#nlOido').classList.toggle('puesto',!!oido);
-  const todos=red.filter(n=>{ if(zona&&zonaDe(n.lat,n.lon)!==zona) return false;
+  const todos=red.filter(n=>{ if(!enGrupo(zonaDe(n.lat,n.lon),zona)) return false;
     if(!oido) return true; const d=edadDias(n.visto); return d!=null&&(oido>0?d<=oido:d>-oido); });
   const van=k=>{ const f=VER_NODOS.find(v=>v[0]===k)[2]; return todos.filter(n=>f(n)&&(k==='ocultos'||!fichaDe(n.pubkey).oculto)); };
   if(/ocultos|nuevos|aire|directos|salas/.test(nodosVer)&&!van(nodosVer).length) nodosVer='todos';
@@ -1586,11 +1587,16 @@ function leidos(){
   return l;
 }
 const llegada=e=>e.rxat||e.at||0, leidoHasta=(l,k)=>l[k]||l[k.split(SEP)[0]]||l.base;
+let zonaHash=()=>'';
 // De qué zona viene cada mensaje de canal: la del primer repetidor que lo recogió (el que está junto a quien escribe) y,
-// si no se conoce, la de otros mensajes suyos. Aproximado: quien viaja sale donde se le oyó la última vez.
+// si no se conoce, la de otros mensajes suyos. De un repetidor que no está en la agenda se deduce por los que van pegados
+// a él en las rutas (4 de cada 5 en la misma zona; medido: acierta en 219 de 220). Aproximado: quien viaja sale donde se le oyó la última vez.
 function situador(log){
-  const reps=nodosUnidos(WIOS).filter(c=>c.advType!==1&&c.pubkey&&c.dist!=null).map(c=>[c.pubkey,zonaDe(c.lat,c.lon)]), memo={}, autores=new Map();
-  const deHash=h=>memo[h]??=(z=>z.size===1?[...z][0]:'')(new Set(reps.filter(r=>r[0].startsWith(h)).map(r=>r[1])));
+  const reps=nodosUnidos(WIOS).filter(c=>c.advType!==1&&c.pubkey&&c.dist!=null).map(c=>[c.pubkey,zonaDe(c.lat,c.lon)]), memo={}, autores=new Map(), juntos=leeLocal('meshcore-juntos')||{}, memo2={};
+  const directa=h=>memo[h]??=(z=>z.size===1?[...z][0]:'')(new Set(reps.filter(r=>r[0].startsWith(h)).map(r=>r[1])));
+  const deducida=h=>{ const n={}; let s=0; for(const [v,k] of Object.entries(juntos[h]||{})){ const z=directa(v); if(z){ n[z]=(n[z]||0)+k; s+=k; } }
+    const m=Object.entries(n).sort((a,b)=>b[1]-a[1])[0]; return m&&s>1&&m[1]>=s*.8?m[0]:''; };
+  const deHash=zonaHash=h=>memo2[h]??=directa(h)||deducida(h);
   const propio=e=>e.hops===0?zonaCasa:e.camino?e.camino.split(' ').map(deHash).find(Boolean)||'':'';
   for(const e of log) if(e.cls==='in'&&e.kind!=='priv'){ const z=propio(e); if(z) autores.set(autorYTexto(e)[0],z); }
   return e=>e.cls!=='in'||e.kind==='priv'?'':propio(e)||autores.get(autorYTexto(e)[0])||'';
@@ -1674,7 +1680,7 @@ function burbuja(e,nuevo){
   const [quien,cuerpo]=autorYTexto(e), prev=box.lastElementChild;
   d.className='msg '+e.cls+(e.kind==='priv'?' priv':'')+(nuevo?' nuevo':'');
   d.dataset.kind=e.kind; d.dataset.quien=quien||''; if(at) d.dataset.at=at;
-  if(e.rxat){ d.dataset.rxat=e.rxat; if(e.hops!=null) d.dataset.hops=e.hops; if(e.snr!=null) d.dataset.snr=e.snr; }
+  if(e.rxat){ d.dataset.rxat=e.rxat; if(e.hops!=null) d.dataset.hops=e.hops; if(e.snr!=null) d.dataset.snr=e.snr; if(e.camino) d.dataset.camino=e.camino; }
   // Mensajes seguidos del mismo remitente (menos de 5 min): sin repetir el nombre.
   if(prev&&prev.classList.contains(e.cls)&&prev.dataset.quien===d.dataset.quien&&at&&at-prev.dataset.at<300000) d.classList.add('cont');
   if(quien) d.style.setProperty('--autor',colorDe(quien));
@@ -3032,7 +3038,7 @@ function textoCamino(m){
   const tam=(m.hs||1)*2, hs=[];
   for(let i=0;i<(m.path||'').length;i+=tam) hs.push(m.path.slice(i,i+tam));
   if(!hs.length) return '<b>directo</b> (sin repetidores)';
-  return hs.map(h=>{ const nom=nombresDeHash(h); return '<b>'+esc(nom.length===1?nom[0]:nom.length?nom.slice(0,3).join(' o '):'¿'+h+'?')+'</b>'; }).join(' → ');
+  return hs.map(h=>{ const nom=nombresDeHash(h); return '<b>'+esc(nom.length===1?nom[0]:nom.length?nom.slice(0,3).join(' o '):'¿'+h+'?')+'</b>'+(nom.length?'':(z=>z?' <span class="dim">('+zonaNombre(z)+')</span>':'')(zonaHash(h))); }).join(' → ');
 }
 async function rutaMensaje(d){
   let dlg=document.getElementById('dlgRuta');
@@ -3051,9 +3057,12 @@ async function rutaMensaje(d){
   const ms=((r&&r.samples)||[]).filter(m=>m.ph!==undefined);
   const cand=ms.filter(m=>Math.abs(m.at-rx)<=45&&(m.pt===5||m.pt===2)&&(snr==null||m.snr===snr)&&(hops==null||saltosDe(m)===hops))
                .sort((a,b)=>Math.abs(a.at-rx)-Math.abs(b.at-rx));
-  let h='<p class="dim">'+(hops==null?'Saltos: sin dato':'Saltos: <b>'+(hops||'directo')+'</b>')+(snr==null?'':' · SNR <b>'+snr+' dB</b>')+'</p>';
+  let h='<p class="dim">'+(hops==null?'Saltos: sin dato':'Saltos: <b>'+(hops||'directo')+'</b>')+(snr==null?'':' · SNR <b>'+String(snr).replace('.',',')+' dB</b>')+'</p>';
   if(!r) h+='<p>La Raspberry no contesta: ahora no se puede mirar por dónde llegó. Prueba dentro de un momento.</p>';
-  else if(!cand.length){
+  else if(!cand.length&&d.dataset.camino){
+    const c=d.dataset.camino.split(' ');
+    h+='<p class="rutaT">Primeros repetidores que lo recogieron</p><p class="rutaCam">Origen → '+textoCamino({hs:c[0].length/2,path:c.join('')})+(hops>c.length?' → <span class="dim">y '+(hops-c.length)+' más</span>':'')+'</p><p class="dim">El resto del camino ya no está en el registro de radio.</p>';
+  }else if(!cand.length){
     h+='<p>No tengo el detalle de los repetidores de este mensaje: el registro de paquetes guarda la ruta solo desde la 1.40.1 y de lo que oyó el repetidor.</p>';
   }else{
     const ancla=cand[0];
@@ -3077,7 +3086,7 @@ async function sincronizarChat(){
   if(!c||!Array.isArray(c.log)) return;
   chatCaduca=c.caduca||0; $('#g-chat-caduca').value=String(chatCaduca);
   $('#g-chat-avisar-f').hidden=c.avisar==null; $('#g-chat-avisar').value=c.avisar?'1':'0';
-  guardaLocal('meshcore-canales',c.canales||{});
+  guardaLocal('meshcore-canales',c.canales||{}); guardaLocal('meshcore-juntos',c.juntos||{});
   const sv=new Set(c.log.map(claveMsg)), loc=loadChatLog();
   // Con el historial lleno, la Raspberry suelta lo más viejo: volver a subirlo echaba a otros más nuevos.
   const desde=priv=>{ const l=c.log.filter(e=>(e.kind==='priv')===priv); return l.length>=(priv?1000:2000)?l[0].at:0; }, tope=[desde(false),desde(true)];

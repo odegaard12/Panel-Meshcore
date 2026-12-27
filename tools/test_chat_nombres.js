@@ -21,6 +21,9 @@ const deZona = f.situador(zl), solo = z => f.verZona(z, zl).map(t => t.match(/\d
 assert.deepStrictEqual(zl.map(deZona), ['por', 'por', 'gal', 'ast', '', 'gal', 'por', '', '']);
 assert.deepStrictEqual(['', 'gal', 'esp', 'por'].map(solo), ['123456789', '36789', '346789', '12789']);
 f.verZona('', zl);
+// De un repetidor que no está en la agenda, la zona sale de los que van pegados a él: dos veces o más y 4 de cada 5 iguales.
+guardado['meshcore-juntos'] = JSON.stringify({ f001: { aa01: 4, cc01: 1 }, f002: { aa01: 1 }, f003: { aa01: 1, bb01: 1 }, f004: { '9999': 9 } });
+assert.deepStrictEqual(['f001', 'f002', 'f003', 'f004', 'f001 bb01'].map((c, i) => f.situador([ch('X' + i + ': a', c)])(ch('X' + i + ': a', c))), ['por', '', '', '', 'por']);
 
 for (const [meta, a] of [['13:40 · enviado por WIO1 · a Ana', 'Ana'], ['13:40 · enviado por WIO1 · a Anabel', 'Anabel'],
   ['13:40 · enviado por WIO1 · a Ana María  ', 'Ana María'], ['13:40 · enviado por WIO1', ''], [null, '']])

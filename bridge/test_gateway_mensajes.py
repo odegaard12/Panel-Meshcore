@@ -192,6 +192,11 @@ async def main():
     assert not any('camino' in c for c in casos[1:])
     limpio = gw._msg_limpio({**casos[0], 'at': 1, 'text': 'x'})
     assert limpio['camino'] == 'aaaa bbbb cccc' and 'camino' not in gw._msg_limpio({**msj, 'at': 1, 'text': 'x'})
+    # Con quién va pegado un repetidor desconocido: cada mensaje cuenta una vez, y los hash de un byte no valen.
+    rutas = [{'pt': 5, 'hs': 2, 'ph': 'p1', 'path': 'aaaabbbbcccc'}, {'pt': 5, 'hs': 2, 'ph': 'p1', 'path': 'aaaabbbbdddd'},
+             {'pt': 5, 'hs': 2, 'ph': 'p2', 'path': 'ccccbbbb'}, {'pt': 4, 'hs': 2, 'ph': 'p3', 'path': 'eeeebbbb'},
+             {'pt': 5, 'hs': 1, 'ph': 'p4', 'path': 'bbcc'}, {'pt': 5}]
+    assert gw.repetidores_juntos({'bbbb'}, rutas) == {'bbbb': {'aaaa': 1, 'cccc': 2, 'dddd': 1}}
     print('OK la Raspberry atiende a los WIO')
 
 asyncio.run(main())

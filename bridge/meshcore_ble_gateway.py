@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.57.0'
+PANEL_VERSION = '1.58.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1076,6 +1076,25 @@ def poner_caminos(mensajes: list, rx) -> int:
     return n
 
 
+def repetidores_juntos(quiero: set, rx) -> dict:
+    """Con qué repetidores va pegado cada uno de los pedidos en las rutas oídas: {hash: {vecino: veces}}.
+
+    De un repetidor que no está en la agenda no se sabe dónde está, pero sí al lado de quién. Cada mensaje cuenta
+    una vez aunque se oiga repetido, y los hash de un byte no valen: los comparten demasiados."""
+    vistos, junto = set(), collections.defaultdict(collections.Counter)
+    for m in rx:
+        t = (m.get('hs') or 0) * 2
+        if t < 4 or m.get('pt') not in (2, 5):
+            continue
+        p = [m['path'][i:i + t] for i in range(0, len(m.get('path') or ''), t)]
+        for a, b in zip(p, p[1:]):
+            for x, y in ((a, b), (b, a)):
+                if x in quiero and x != y and (m.get('ph'), x, y) not in vistos:
+                    vistos.add((m.get('ph'), x, y))
+                    junto[x][y] += 1
+    return {x: dict(c.most_common(12)) for x, c in junto.items()}
+
+
 def _clave_msg(m):
     return (m['at'], m['kind'], m['who'], m['text'])
 
@@ -1415,7 +1434,13 @@ cuidador = Cuidador()
 
 async def chat_get(req):
     await guard(req)
-    r = web.json_response({'ok': True, 'log': _leer_json(CHAT_FILE, []), 'seq': chat.seq,
+    log, seq = _leer_json(CHAT_FILE, []), chat.seq
+    situados = [c['pubkey'] for c in [c for v in _leer_json(VEC_FILE, {}).values() for c in v.get('contacts', [])] + aire.lista()
+                if c.get('advType') != 1 and (c.get('lat') or c.get('lon'))]
+    quiero = {h for e in log for h in e.get('camino', '').split() if len(h) >= 4}
+    quiero -= {k[:n] for k in situados for n in (4, 6)}
+    juntos = await asyncio.to_thread(repetidores_juntos, quiero, list(g.rx_log)) if quiero else {}
+    r = web.json_response({'ok': True, 'log': log, 'seq': seq, 'juntos': juntos,
                            'canales': _leer_json(CANALES_FILE, {}), 'caduca': _leer_json(CADUCA_FILE, 0),
                            'avisar': bool(_leer_json(AVISAR_FILE, False)) if avisos.url else None,
                            'borrado': _leer_json(CHAT_FILE.with_suffix('.borrado'), 0)})
