@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.58.0';
+const PANEL_VERSION='1.59.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -1672,6 +1672,12 @@ function separarDia(at){
   box.dataset.lastDay=dia;
   box.insertAdjacentHTML('beforeend','<div class="msg sys daysep"><span>'+esc(etiquetaDia(at))+'</span></div>');
 }
+// Ratos en que no se pudo hablar con ningún WIO: se dicen donde caen, para no creer que no habló nadie.
+function textoSordo([a,b]){
+  const hora=t=>new Date(t*1000).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}), dia=t=>new Date(t*1000).toLocaleDateString('es-ES',{day:'numeric',month:'long'});
+  return 'Sin radio '+(dia(a)===dia(b)?'de '+hora(a)+' a '+hora(b):'desde las '+hora(a)+' del '+dia(a)+' hasta las '+hora(b)+' del '+dia(b))+'. Pueden faltar mensajes.';
+}
+function ratoSordo(r){ $('#chatBox').insertAdjacentHTML('beforeend','<div class="msg sys sordo" title="El puente, el PC o el WIO estaban apagados o dormidos: el WIO guarda pocos mensajes">'+textoSordo(r)+'</div>'); }
 // Añade una burbuja (o un aviso) al final de la conversación abierta.
 function burbuja(e,nuevo){
   const box=$('#chatBox'), at=e.at||atDesdeMeta(e.meta), d=document.createElement('div');
@@ -1756,7 +1762,9 @@ function rehacerChat(){
   if(!log.length) box.innerHTML='<div class="vacio">'+(q?'Nada con «'+esc(chatBusca)+'» en esta conversación.':
     convSel&&!convPk&&repes.has(convSel)?'Hay varios contactos que se llaman «'+esc(convSel)+'».<br>Elige cuál en «+ Privado».':convSel?'Aún no habéis hablado. Escribe abajo para empezar.':todos.length?'Ningún mensaje de esta zona todavía.':'Aún no ha llegado nada a este canal.<br>Los mensajes se recogen solos, también con el panel cerrado.')+'</div>';
   let linea=null;
+  const ratos=q||convSel||!log.length?[]:(leeLocal('meshcore-sordo')||[]).filter(r=>r[0]*1000>=(log[0].at||0));
   for(const e of log){
+    while(ratos.length&&(e.at||0)>=ratos[0][0]*1000) ratoSordo(ratos.shift());
     if(e===nuevos[0]&&viendoChat()){
       separarDia(e.at);
       box.insertAdjacentHTML('beforeend','<div id="chatNuevos" class="msg sys daysep"><span>'+nuevos.length+(nuevos.length===1?' mensaje nuevo':' mensajes nuevos')+'</span></div>');
@@ -1764,6 +1772,7 @@ function rehacerChat(){
     }
     burbuja(e);
   }
+  ratos.forEach(ratoSordo);
   if(q){   // lo que hay en las demás, para saltar a ellas sin repetir la búsqueda
     const otras=new Map(); for(const e of fuente){ const c=convDe(e); if(c!==k&&c!=='p:'&&casa(e)){ const o=otras.get(c)||{n:0}; o.n++; if(e.pk) o.pk=e.pk; otras.set(c,o); } }
     if(otras.size) box.insertAdjacentHTML('beforeend','<div class="enOtras"><span>También sale en</span>'+[...otras].sort((a,b)=>b[1].n-a[1].n).slice(0,8).map(([c,o])=>'<button type="button" data-k="'+esc(c)+'" data-pk="'+esc(o.pk||'')+'">'+esc(nombreConv(c))+' <b>'+o.n+'</b></button>').join('')+'</div>');
@@ -3086,7 +3095,7 @@ async function sincronizarChat(){
   if(!c||!Array.isArray(c.log)) return;
   chatCaduca=c.caduca||0; $('#g-chat-caduca').value=String(chatCaduca);
   $('#g-chat-avisar-f').hidden=c.avisar==null; $('#g-chat-avisar').value=c.avisar?'1':'0';
-  guardaLocal('meshcore-canales',c.canales||{}); guardaLocal('meshcore-juntos',c.juntos||{});
+  guardaLocal('meshcore-canales',c.canales||{}); guardaLocal('meshcore-juntos',c.juntos||{}); guardaLocal('meshcore-sordo',c.sordo||[]);
   const sv=new Set(c.log.map(claveMsg)), loc=loadChatLog();
   // Con el historial lleno, la Raspberry suelta lo más viejo: volver a subirlo echaba a otros más nuevos.
   const desde=priv=>{ const l=c.log.filter(e=>(e.kind==='priv')===priv); return l.length>=(priv?1000:2000)?l[0].at:0; }, tope=[desde(false),desde(true)];
@@ -3105,7 +3114,7 @@ async function recogerMensajes(seq){
     if(msgSeq==null){ await sincronizarChat(); return; }   // la primera carga falló (mala cobertura)
     const r=await srv('/mensajes?desde='+msgSeq,'GET');
     if(!r) return;
-    if(r.resync){ await sincronizarChat(); return; }
+    if(r.resync||(r.sordo||0)!==((leeLocal('meshcore-sordo')||[]).at(-1)||[0,0])[1]){ await sincronizarChat(); return; }
     if(r.mensajes.length>15){   // de vuelta tras horas: de uno en uno se congelaba el móvil
       r.mensajes.filter(m=>m.cli).forEach(recibirMensaje);
       await sincronizarChat();

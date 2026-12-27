@@ -40,6 +40,15 @@ class Nodo:
 
 
 async def main():
+    # 0. Ratos sin hablar con ningún WIO: se apuntan, sobreviven a un reinicio y uno corto no cuenta.
+    cu = gw.Cuidador()
+    cu.oye(1000), cu.oye(1000 + cu.SORDO_MIN), cu.oye(20000)
+    otro = gw.Cuidador()
+    assert otro.ratos == [[1000 + cu.SORDO_MIN, 20000]] and otro.oyo == 20000
+    otro.oye(20120), otro.oye(5)      # un reloj que da un salto atrás no cuenta como rato
+    assert len(otro.ratos) == 1 and otro.oyo == 20120
+    gw.SORDO_FILE.unlink()
+
     # 1. Historial roto: se tira de la copia del día, el roto se aparta y no se pierde lo guardado.
     mete('primero del todo')
     mete('segundo del todo', 5)

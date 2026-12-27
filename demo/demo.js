@@ -229,7 +229,7 @@
     switch (ruta) {
       case '/status': return { ok: true, relay: true, relay_since: INICIO - 5400, puentes: [{ nombre: 'Raspberry', desde: INICIO - 5400, wios: [1, 2].filter(i => estado(i).connected) }], msg_seq: seq, wios: [estado(1), estado(2)], devices: {} };
       case '/chat':
-        if (metodo === 'GET') return { ok: true, log: LOG.slice().sort((x, y) => x.at - y.at), seq, canales: { 2: CANALES }, borrado: 0, caduca };
+        if (metodo === 'GET') return { ok: true, log: LOG.slice().sort((x, y) => x.at - y.at), seq, sordo: [[INICIO - 8400, INICIO - 7260]], canales: { 2: CANALES }, borrado: 0, caduca };
         for (const e of b.entries || []) if (!LOG.some(x => x.at === e.at && x.text === e.text && x.kind === e.kind)) { LOG.push(e); if (e.cls !== 'in') nuevo({ entrada: e }); }
         return { ok: true, n: LOG.length };
       case '/chat/borrar': {
@@ -239,7 +239,7 @@
         return { ok: true, borrados: n - LOG.length };
       }
       case '/chat/caducidad': caduca = b.dias; return { ok: true, dias: caduca, borrados: 0 };
-      case '/mensajes': { const d = +q.get('desde'); return d < base || d > seq ? { ok: true, seq, resync: true, mensajes: [] } : { ok: true, seq, resync: false, mensajes: cola.filter(m => m.seq > d) }; }
+      case '/mensajes': { const d = +q.get('desde'); return d < base || d > seq ? { ok: true, seq, resync: true, mensajes: [] } : { ok: true, sordo: INICIO - 7260, seq, resync: false, mensajes: cola.filter(m => m.seq > d) }; }
       case '/vecinos': return { ok: true, vecinos: { 2: { ts: INICIO * 1000, contacts: NODOS } }, nuevos: { [porNombre('Hugo móvil').pubkey.slice(0, 12)]: INICIO - 2 * 86400, [porNombre('RPT-LLANO').pubkey.slice(0, 12)]: INICIO - 5 * 86400 }, aire: AIRE };
       case '/fichas': return { ok: true, fichas: FICHAS };
       case '/dispositivos': return { ok: true, devices: { 1: { name: WIOS[1].name }, 2: { name: WIOS[2].name } }, max: 4 };

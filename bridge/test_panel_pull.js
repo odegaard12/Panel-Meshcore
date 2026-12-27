@@ -11,7 +11,7 @@ const crear = (local, servidor, enChat) => {
   const est = { log: local, chat: [], cli: [], avisos: 0, posts: [], rehecho: 0, entregado: null };
   const srv = async (ruta, metodo, cuerpo) => { if (metodo === 'POST') { est.posts.push(...cuerpo.entries); return { ok: true }; } return servidor(ruta); };
   const f = new Function('est', 'srv', '$', 'CSS', 'window',
-    'let historial=[{text:"viejo"}]; const chatBusca="", guardaLocal=()=>{}, nombreCanal=k=>k, CHAT_LOG_MAX=300, loadChatLog=()=>est.log.slice(), saveChatLog=l=>{est.log=l;}, rehacerChat=()=>{est.rehecho++;},' +
+    'let historial=[{text:"viejo"}]; const chatBusca="", caja={}, guardaLocal=(k,v)=>{caja[k]=v;}, leeLocal=k=>caja[k], nombreCanal=k=>k, CHAT_LOG_MAX=300, loadChatLog=()=>est.log.slice(), saveChatLog=l=>{est.log=l;}, rehacerChat=()=>{est.rehecho++;},' +
     'notifyNewMessage=()=>{est.avisos++;}, seVe=e=>!/^Rui/.test(e.text),' +
     'respuestaRepetidor=m=>est.cli.push(m), chatAdd=(cls,who,text,meta,p,dk,kind,at,extra,subir)=>{est.chat.push(text); est.log.push({cls,who,text,meta,kind,at,...extra}); est.subir=subir;};' +
     codigo + ';return {sincronizarChat,recogerMensajes,buscado:()=>historial.map(x=>x.text)};');
@@ -36,6 +36,15 @@ const e = (at, text, mas = {}) => ({ cls: 'in', who: 'Canal 0', kind: 'chan0', a
   assert.strictEqual(est.avisos, 1);
   await p.recogerMensajes(9);
   assert.strictEqual(est.chat.length, 1, 'sin novedades no se repite');
+
+  // Al volver de un rato sin radio se relee el chat, para que salga el aviso.
+  let leidas=0;
+  [est, p] = crear([], ruta => ruta === '/chat' ? (leidas++, { log: [], seq: 5, borrado: 0, sordo: leidas>1 ? [[1, 2000]] : [] }) : { seq: 6, sordo: 2000, resync: false, mensajes: [] }, false);
+  await p.sincronizarChat();
+  await p.recogerMensajes(6);
+  assert.strictEqual(leidas, 2);
+  await p.recogerMensajes(6);
+  assert.strictEqual(leidas, 2, 'una vez vale');
 
   // Uno de una zona que no se quiere ver: se guarda, con su camino, pero no suena.
   [est, p] = crear([], ruta => ruta === '/chat' ? { log: [], seq: 1, borrado: 0 }

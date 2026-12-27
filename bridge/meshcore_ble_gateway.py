@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.58.0'
+PANEL_VERSION = '1.59.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1009,6 +1009,7 @@ async def wio_pausa(req):
 CHAT_FILE = Path(os.getenv('MESHCORE_CHAT_FILE', str(Path.home() / '.meshcore-chat.json')))
 CANALES_FILE = CHAT_FILE.with_suffix('.canales')
 CADUCA_FILE = CHAT_FILE.with_suffix('.caduca')
+SORDO_FILE = CHAT_FILE.with_suffix('.sordo')     # ratos sin poder hablar con ningún WIO: {oyo, ratos: [[desde, hasta]]}
 AVISAR_FILE = CHAT_FILE.with_suffix('.avisar')   # avisar por ntfy de privados y menciones; apagado de fábrica
 CADUCA_DIAS = (0, 30, 90, 180, 365)   # días que se guardan los mensajes; 0 = siempre (lo normal)
 FICHAS_FILE = Path(os.getenv('MESHCORE_FICHAS_FILE', str(Path.home() / '.meshcore-fichas.json')))
@@ -1299,6 +1300,8 @@ class Cuidador:
     CONTACTOS_CADA = 6 * 3600
     CONTACTOS_PRISA = 1800   # si se oye a alguien que no está en la copia de la agenda
     REPASO = 120   # por si se perdió un aviso
+    SORDO_MIN = 1200   # más de esto sin hablar con ningún WIO se dice en el chat; siempre por encima de SORDO_CADA
+    SORDO_CADA = 900
 
     def __init__(self):
         self.avisar = asyncio.Event()
@@ -1308,6 +1311,23 @@ class Cuidador:
         self.contactos: dict[int, float] = {}  # cuándo toca mirar la agenda
         self.pendientes: dict[int, list] = {}  # sacados del nodo y aún sin guardar
         self.prisa: set[int] = set()           # agendas cuya copia se sabe vieja
+        s = _leer_json(SORDO_FILE, {})
+        self.oyo, self.ratos, self._oyo_guardado = s.get('oyo', 0), s.get('ratos', []), s.get('oyo', 0)
+
+    def oye(self, ahora: float):
+        """Un WIO acaba de contestar. Si llevaba rato sin hacerlo ninguno (PC dormido, puente o WIO apagado), se apunta:
+        el nodo guarda pocos mensajes en su cola y el chat no puede hacer como si nadie hubiera hablado."""
+        rato = self.oyo and ahora - self.oyo > self.SORDO_MIN
+        if rato:
+            self.ratos = (self.ratos + [[int(self.oyo), int(ahora)]])[-100:]
+        self.oyo = max(self.oyo, ahora)
+        if rato or self.oyo - self._oyo_guardado > self.SORDO_CADA:
+            self.guardar_oye()
+
+    def guardar_oye(self):
+        with contextlib.suppress(OSError):   # con la tarjeta llena, primero los mensajes
+            _escribir_json(SORDO_FILE, {'oyo': int(self.oyo), 'ratos': self.ratos})
+            self._oyo_guardado = self.oyo
 
     def releer(self, idx: int):
         if idx not in self.prisa:
@@ -1353,6 +1373,7 @@ class Cuidador:
                 g.messages_waiting[idx] = False
                 await self.recoger(idx)
                 self.repaso[idx] = ahora
+                self.oye(ahora)
         except Exception as exc:
             self.espera[idx] = ahora + 20
             self.repaso.pop(idx, None)
@@ -1440,7 +1461,7 @@ async def chat_get(req):
     quiero = {h for e in log for h in e.get('camino', '').split() if len(h) >= 4}
     quiero -= {k[:n] for k in situados for n in (4, 6)}
     juntos = await asyncio.to_thread(repetidores_juntos, quiero, list(g.rx_log)) if quiero else {}
-    r = web.json_response({'ok': True, 'log': log, 'seq': seq, 'juntos': juntos,
+    r = web.json_response({'ok': True, 'log': log, 'seq': seq, 'juntos': juntos, 'sordo': cuidador.ratos,
                            'canales': _leer_json(CANALES_FILE, {}), 'caduca': _leer_json(CADUCA_FILE, 0),
                            'avisar': bool(_leer_json(AVISAR_FILE, False)) if avisos.url else None,
                            'borrado': _leer_json(CHAT_FILE.with_suffix('.borrado'), 0)})
@@ -1455,7 +1476,7 @@ async def mensajes_get(req):
         desde = int(req.query.get('desde', ''))
     except ValueError:
         raise web.HTTPBadRequest(text='falta «desde»')
-    return web.json_response({'ok': True, **chat.novedades(desde)})
+    return web.json_response({'ok': True, 'sordo': cuidador.ratos[-1][1] if cuidador.ratos else 0, **chat.novedades(desde)})
 
 
 async def chat_post(req):
@@ -2293,6 +2314,8 @@ app = web.Application(client_max_size=256 * 1024,  # la agenda llena de un WIO (
 async def _volcar_al_parar(_app):
     g._volcar_rx()
     aire.volcar()
+    if cuidador.oyo:
+        cuidador.guardar_oye()
     # Sin cerrar el enlace del relé, la parada lo esperaba 60 s y systemd acababa matando el proceso.
     for p in list(g.puentes.values()):
         with contextlib.suppress(Exception):
