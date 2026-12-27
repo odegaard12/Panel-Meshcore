@@ -542,7 +542,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 #tab-equipos>#map .leaflet-bottom.leaflet-left{left:452px}
 #tab-chat>#map .leaflet-top.leaflet-left{top:12px;left:0}
 #tab-chat>#map .leaflet-bottom.leaflet-left{left:0}
-#tab-equipos #cfgAviso{top:68px!important;bottom:auto!important;left:50%!important;transform:translateX(-50%);max-width:520px}
+#tab-equipos #cfgAviso{top:116px!important;bottom:auto!important;left:50%!important;transform:translateX(-50%);max-width:520px}
 #tab-chat>#map .leaflet-top.leaflet-right{display:none}
 #tab-chat .msg.in{cursor:pointer}
 .popChat .leaflet-popup-content{font-size:13px}
@@ -747,7 +747,7 @@ html:not(.cargando) #splash{opacity:0;pointer-events:none}
   header,#tab-equipos .devWrap,#tab-equipos .equiposWrap .grid,#tab-equipos .mapLegend,#tab-equipos #cfgAviso{zoom:var(--esc)}
   #tab-equipos>#map .leaflet-top.leaflet-left{left:calc(436px*var(--esc) + 12px)!important;top:calc(64px*var(--esc))!important}
   #tab-equipos>#map .leaflet-bottom.leaflet-left{left:calc(436px*var(--esc) + 12px)!important}
-  #tab-equipos #cfgAviso{top:calc(68px*var(--esc))!important}
+  #tab-equipos #cfgAviso{top:calc(116px/var(--esc))!important}
 }
 body.pastilla-choca #tab-equipos .devWrap,body.pastilla-choca #tab-equipos .equiposWrap .grid{top:68px!important}
 body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
@@ -811,7 +811,7 @@ body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4
   #tab-equipos.on,#tab-chat.on{height:100dvh!important}
   #tab-equipos .devWrap,#tab-chat .chatcard{top:auto!important}
   #tab-equipos>#map .leaflet-top.leaflet-left,#tab-chat>#map .leaflet-top.leaflet-left{display:none}
-  #tab-equipos #cfgAviso{top:56px!important;left:12px!important;transform:none;}
+  #tab-equipos #cfgAviso{top:calc(130px + env(safe-area-inset-top))!important;left:12px!important;transform:none;}
   #tab-equipos>#map .leaflet-bottom.leaflet-left{display:none}
   #tab-equipos>#map .leaflet-top.leaflet-right{top:52px;bottom:auto}
 }

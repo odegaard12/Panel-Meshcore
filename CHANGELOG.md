@@ -19,6 +19,7 @@ según [SemVer](https://semver.org/lang/es/).
 ### Cambiado
 
 - Al encuadrar el mapa se deja sitio para los botones de arriba.
+- El aviso de «configuración de ejemplo» baja un poco: tapaba esos botones en una instalación nueva.
 
 ## [1.56.2] - 2026-12-27
 
