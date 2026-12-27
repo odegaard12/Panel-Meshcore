@@ -25,7 +25,7 @@ def main(destino):
     h = (RAIZ / 'dashboard.html').read_text(encoding='utf-8')
     for f in JS:
         h = cambia(h, f'src="/{f}"', f'src="{f}"')
-    h = cambia(h, '"/vendor/', '"vendor/', 2)
+    h = cambia(h, '"/leaflet/', '"leaflet/', 2)
     h = cambia(h, '<link rel="manifest" href="/manifest.webmanifest">\n', '')
     h = cambia(h, 'href="/apple-touch-icon.png"', 'href="apple-touch-icon.png"')
     h = cambia(h, '<script src="config.js"></script>', '<script src="demo.js"></script>')
@@ -42,7 +42,7 @@ def main(destino):
     for f in ('demo.js', 'demo.css'):
         shutil.copy(RAIZ / 'demo' / f, destino)
     shutil.copy(RAIZ / 'pwa' / 'apple-touch-icon.png', destino)
-    shutil.copytree(RAIZ / 'vendor', destino / 'vendor', dirs_exist_ok=True)
+    shutil.copytree(RAIZ / 'vendor' / 'leaflet', destino / 'leaflet', dirs_exist_ok=True)
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Panel MeshCore</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Panel MeshCore"%3E %3Crect width="64" height="64" rx="14" fill="%230f151f"/%3E %3Cg stroke="%233fd67a" stroke-width="2.4" stroke-linecap="round" fill="none"%3E %3Cpath d="M18 44 L32 26 L46 44 Z" opacity=".55"/%3E %3Cpath d="M24.5 17.5 a10.5 10.5 0 0 1 15 0" opacity=".8"/%3E %3Cpath d="M20 13 a17 17 0 0 1 24 0" opacity=".45"/%3E %3C/g%3E %3Cg fill="%233fd67a"%3E %3Ccircle cx="32" cy="26" r="5"/%3E %3Ccircle cx="18" cy="44" r="4.2"/%3E %3Ccircle cx="46" cy="44" r="4.2"/%3E %3C/g%3E %3C/svg%3E">
-<link rel="stylesheet" href="/vendor/leaflet/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="stylesheet" href="/leaflet/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 <style>
 :root{
   /* superficies */
@@ -714,7 +714,8 @@ html.cargando body>*:not(#splash){visibility:hidden!important}
 #splash{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:#0c1013;transition:opacity .4s ease}
 html:not(.cargando) #splash{opacity:0;pointer-events:none}
 #splash .spCaja{text-align:center;color:var(--dim,#9aa6b3);font:500 14px var(--sans,system-ui)}
-#splash .spT{margin-top:14px}
+#splash .spT{margin-top:14px;max-width:34ch;line-height:1.5}#splash.falla .spT{color:#e9eff5;font-size:16px}#splash.falla .spN{animation:none;opacity:.35}
+#splash button{margin-top:16px;height:44px;padding:0 20px;border:0;background:#3fd67a;color:#0b1510;font:600 16px var(--sans,system-ui);cursor:pointer}
 #splash .spN{animation:spLate 1.2s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
 #splash .spN:nth-child(2){animation-delay:.2s}#splash .spN:nth-child(3){animation-delay:.4s}
 @keyframes spLate{0%,100%{opacity:.35}50%{opacity:1}}
@@ -2085,7 +2086,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 
 <footer>Panel MeshCore <span id="panelVersion"></span></footer>
 
-<script src="/vendor/leaflet/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script src="/leaflet/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script src="/meshcore-ble-guard.js"></script>
 <script src="config.js"></script>
 <script src="/panel-principal.js"></script>

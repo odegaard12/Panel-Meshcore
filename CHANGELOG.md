@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.56.2] - 2026-12-27
+
+### Corregido
+
+- Detrás de Cloudflare u otro cortafuegos, el panel podía quedarse en «Cargando» para siempre: muchos bloquean
+  la ruta `/vendor/` por los escáneres, y de ahí salía el mapa. Ahora va en `/leaflet/`.
+- Si no llega un fichero o el panel no arranca, la pantalla de carga dice qué falta y deja recargar.
+
 ## [1.56.1] - 2026-12-27
 
 ### Añadido

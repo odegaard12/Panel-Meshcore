@@ -103,7 +103,7 @@ Desde la Pi, en el repo. Tu `config.js`, el histórico y el chat no se tocan:
 git pull
 cp dashboard.html ~/meshcore-panel/www/index.html
 cp bridge/*.js bridge/login.html pwa/* ~/meshcore-panel/www/
-cp -r vendor ~/meshcore-panel/www/
+cp -r vendor/leaflet ~/meshcore-panel/www/
 sudo systemctl restart meshcore-ble-gateway
 ```
 

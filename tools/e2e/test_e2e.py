@@ -257,6 +257,17 @@ with sync_playwright() as p:
        'reducir movimiento: las barras no se animan')
     pg.context.close()
 
+    # ---------------------------------------------------------------- falta una pieza (un cortafuegos la bloquea)
+    ctx = b.new_context(viewport={'width': 390, 'height': 844})
+    pg = ctx.new_page()
+    pg.route('**/leaflet.js', lambda r: r.fulfill(status=403, content_type='text/html', body='no'))
+    pg.goto(URL)
+    pg.wait_for_selector('#splash.falla button')
+    ok('leaflet.js' in pg.inner_text('#splash'), 'si no llega el mapa, dice qué falta en vez de quedarse en «Cargando»')
+    if os.environ.get('E2E_FOTOS'):
+        pg.screenshot(path=os.path.join(os.environ['E2E_FOTOS'], 'no_arranca.png'))
+    ctx.close()
+
     # ---------------------------------------------------------------- página de acceso
     ctx = b.new_context(viewport={'width': 1440, 'height': 900})
     pg = ctx.new_page()
@@ -282,7 +293,7 @@ with sync_playwright() as p:
         pg.fill('#u', ' ejemplo ')
         pg.fill('#p', ' con espacios ')
         pg.click('#b')
-        pg.wait_for_function("document.getElementById('b').textContent==='Entrar'&&!document.getElementById('b').disabled")
+        pg.wait_for_selector('#m.on')   # wait_for_function no vale aquí: la CSP de la entrada no deja evaluar texto
         abierta.append(pg.evaluate("document.getElementById('ayuda').open"))
     ok(abierta == [False, True], 'acceso: al segundo fallo explica cómo poner otra contraseña %s' % abierta)
     ok(pedido[0] == {'username': 'ejemplo', 'password': ' con espacios '}, 'acceso: quita espacios al usuario, nunca a la contraseña')
