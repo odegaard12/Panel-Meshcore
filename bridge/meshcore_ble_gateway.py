@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.54.1'
+PANEL_VERSION = '1.55.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1550,9 +1550,11 @@ async def wio_anadir_contacto(req):
 def leer_contacto(f: bytes) -> dict:
     """Una trama CONTACT (3) con los mismos campos que parseContact() en el panel."""
     lat, lon = struct.unpack_from('<ii', f, 136)
+    # Vale la hora que apuntó el WIO al oírlo; la del anuncio la pone el reloj del otro nodo, que a menudo está mal. 0: no se sabe.
+    horas = (int.from_bytes(f[144:148], 'little'), int.from_bytes(f[132:136], 'little'))
     return {'pubkey': f[1:33].hex(), 'advType': f[33], 'hops': None if f[35] == 255 else f[35] & 0x3F,
             'name': f[100:132].split(b'\0')[0].decode('utf-8', 'replace'),
-            'lastAdvert': int.from_bytes(f[132:136], 'little'), 'lat': lat / 1e6, 'lon': lon / 1e6}
+            'lastAdvert': next((t for t in horas if 1735689600 < t < time.time() + 120), 0), 'lat': lat / 1e6, 'lon': lon / 1e6}
 
 
 def guardar_vecinos(idx: int, contactos: list, ts: int | None = None):

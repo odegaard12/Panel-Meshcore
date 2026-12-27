@@ -76,6 +76,10 @@ async def main():
     vec = json.load(open(os.environ['MESHCORE_VECINOS_FILE']))['2']
     assert [c['pubkey'] for c in vec['contacts']] == [ANA.hex(), RAK.hex()] and w.vistos.count(4) == 1, vec
     assert set(vec['contacts'][0]) == {'pubkey', 'advType', 'hops', 'name', 'lastAdvert', 'lat', 'lon'}
+    # Cuándo se oyó: la hora del WIO; si no es creíble, la del anuncio; si tampoco, no se sabe.
+    oido = lambda anuncio, wio: gw.leer_contacto(contacto(ANA, 2, 0)[:132] + u32(anuncio) + bytes(8) + u32(wio))['lastAdvert']
+    mayo24 = 1715770351
+    assert [oido(mayo24, AHORA - 60), oido(AHORA - 90, mayo24), oido(mayo24, 0), oido(AHORA + 9999999, 7)] == [AHORA - 60, AHORA - 90, 0, 0]
     cu.contactos.clear()
     await cu.atender(2)
     assert w.vistos.count(4) == 1, 'la copia es reciente: no se vuelve a pedir'

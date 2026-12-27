@@ -3,6 +3,22 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.55.0] - 2026-12-27
+
+### Añadido
+
+- Si la agenda del WIO está llena, «Añadir a la agenda» propone cambiarlo por el repetidor que lleva más
+  tiempo sin oírse. Antes solo decía que no cabía.
+- «Hacer sitio en la agenda…» (antes «Liberar contactos lejanos…») deja elegir: los que no se oyen hace
+  30 días, los que están a más de 200 km o los que cumplen las dos cosas.
+
+### Corregido
+
+- «Visto hace…» usa la hora a la que lo oyó tu WIO. Antes usaba la que anuncia el propio nodo, y los que
+  tienen el reloj mal salían como vistos hace años. Si ninguna hora es fiable, no se inventa.
+- Al hacer sitio ya no se quitan los que tienen favorito, apodo o nota, ni los tuyos, ni los que se oyen
+  directos. Antes solo se miraba la distancia.
+
 ## [1.54.1] - 2026-12-27
 
 ### Corregido

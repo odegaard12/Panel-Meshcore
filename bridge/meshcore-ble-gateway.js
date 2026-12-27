@@ -125,6 +125,9 @@
     const d=dv(b);
     return {adv_type:b[1],tx_power:b[2],max_tx_power:b[3],public_key:Array.from(b.slice(4,36)).map(x=>x.toString(16).padStart(2,'0')).join(''),lat:d.getInt32(36,true)/1e6,lon:d.getInt32(40,true)/1e6,freq:d.getUint32(48,true)/1000,bw:d.getUint32(52,true)/1000,sf:b[56],cr:b[57],name:new TextDecoder().decode(b.slice(58)).replace(/\0+$/,'')};
   }
+  // Cuándo se oyó: vale la hora que apuntó el WIO (los 4 últimos bytes). La del anuncio la pone el reloj del otro nodo,
+  // y muchos no lo tienen en hora (1970, mayo de 2024). Si ninguna es creíble, 0: no se sabe.
+  function horaOido(...horas){ const lim=Date.now()/1000+120; return horas.find(t=>t>1735689600&&t<lim)||0; }
   function parseContact(b){
     const d=dv(b);
     const plen=b[35];
@@ -135,7 +138,7 @@
       advType: b[33],
       hops,
       name: new TextDecoder().decode(b.slice(100,132)).replace(/\0+$/,''),
-      lastAdvert: d.getUint32(132,true),
+      lastAdvert: horaOido(b.length>=148?d.getUint32(144,true):0, d.getUint32(132,true)),
       lat: d.getInt32(136,true)/1e6,
       lon: d.getInt32(140,true)/1e6
     };

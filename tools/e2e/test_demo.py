@@ -158,10 +158,37 @@ with sync_playwright() as p:
         assert not pg.locator('#fnEsc').count() and 'no está en la agenda' in pg.inner_text('#fnAire')
         assert 'Se ha anunciado' in pg.inner_text('#fnOye') and 'RPT-ERMITA' in pg.inner_text('#fnOye')
         foto('ficha_aire')
+        # Agenda llena: propone cambiarlo por el que lleva más sin oírse, nunca por uno marcado. Cancelar no toca nada.
+        pg.evaluate('''() => { const de = srv; window.pedido = []; let llena = true;
+            fichas[prescindibles(nodosAire.find(n => /irene/i.test(n.name)).idx)[0].pubkey] = { nota: 'no tocar' }; window.sale = prescindibles(nodosAire.find(n => /irene/i.test(n.name)).idx)[0];
+            srv = async (r, m, c) => { if (m === 'POST') pedido.push([r.split('/').pop(), c.pubkeys]);
+                if (/borrar_contactos/.test(r)) llena = false;
+                return /anadir_contacto/.test(r) && llena ? { ok: false, llena: true } : de(r, m, c); }; }''')
         pg.click('#fnPon')
+        espera("document.querySelector('#dlgPregunta')?.open")
+        assert pg.evaluate("document.querySelector('#dlgPregunta p').textContent.includes(sale.name)"), pg.inner_text('#dlgPregunta')
+        foto('agenda_llena')
+        pg.click('#dlgPNo')
+        espera("!document.querySelector('#fnPon').disabled")
+        assert pg.evaluate("pedido.length") == 1
+        pg.click('#fnPon')
+        espera("document.querySelector('#dlgPregunta').open")
+        pg.click('#dlgPSi')
         espera("!!document.querySelector('#fnEsc')&&!document.querySelector('#fnAire')")
+        assert pg.evaluate("JSON.stringify(pedido.slice(1)) === JSON.stringify([['anadir_contacto', null], ['borrar_contactos', [sale.pubkey]], ['anadir_contacto', null]])"), pg.evaluate("pedido")
         pg.click('#fnX')
         pg.fill('#nlFilter', '')
+        # Hacer sitio: cinco callados, uno con nota y otro sin hora fiable. Dice cuántos son y solo quita los que tocan.
+        van = pg.evaluate('''() => { const i = WIOS.find(wioEnlazado), v = loadNeighbors(i), r = v.contacts.filter(c => c.advType === 2 && c.hops !== 0 && !esMio(c.name) && !fichas[c.pubkey]).slice(0, 5);
+            r.forEach(c => c.lastAdvert -= 40 * 86400); r[4].lastAdvert = 0; fichas[r[3].pubkey] = { nota: 'no tocar' };
+            saveNeighbors(i, v.contacts, v.ts); pedido.length = 0; document.querySelector('#btn-limpiar-lejanos').click(); return r.slice(0, 3).map(c => c.pubkey).sort(); }''')
+        espera("document.querySelector('#dlgPregunta').open")
+        assert '3 repetidores' in pg.inner_text('#dlgPregunta fieldset label'), pg.inner_text('#dlgPregunta')
+        foto('hacer_sitio')
+        pg.click('#dlgPSi')
+        espera("pedido.length===1")
+        assert sorted(pg.evaluate("pedido[0][1]")) == van
+        espera("!document.querySelector('#dlgPregunta').open")
         pg.evaluate("showTab('gestion')")
         espera("document.querySelector('#g-relay-chip').textContent==='● Conectado'")
         if nombre == 'pc':   # la lista de nodos se ordena tocando la cabecera, y se acuerda

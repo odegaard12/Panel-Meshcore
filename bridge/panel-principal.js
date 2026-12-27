@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.54.1';
+const PANEL_VERSION='1.55.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -605,18 +605,27 @@ function renderAllNeighbors(){
 $('#neighbors-via-select').onchange=renderAllNeighbors;
 $('#edad-filtro').value=String(edadSel);
 $('#edad-filtro').onchange=e=>{ edadSel=+e.target.value; guardaLocal('meshcore-edad',edadSel); renderAllNeighbors(); };
-// Libera sitio en la agenda del WIO (350 contactos): quita los repetidores a más de LEJOS_KM. Si vuelven a anunciarse, se guardan otra vez.
-const LEJOS_KM=200;
+// Hacer sitio en la agenda de un WIO (350 contactos). Si uno de los quitados vuelve a anunciarse, se guarda otra vez.
+const LEJOS_KM=200, CALLADO_DIAS=30;
+// Lo que se puede quitar: repetidores que no son tuyos, no oyes directos y no has marcado (favorito, apodo o nota). Primero, el que lleva más sin oírse.
+function prescindibles(idx){
+  return nodosUnidos([idx]).filter(n=>{ const f=fichaDe(n.pubkey); return n.pubkey&&!n.aire&&n.advType===2&&n.hops!==0&&!esMio(n.name)&&!f.fav&&!f.apodo&&!f.nota; })
+    .sort((a,b)=>(a.visto||Infinity)-(b.visto||Infinity)||0);   // sin hora fiable, al final
+}
 $('#btn-limpiar-lejanos').onclick=async()=>{
-  const sel=$('#neighbors-via-select').value;
-  const idx=sel==='both'?(WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected)||0):+sel;
-  const sv=idx&&loadNeighbors(idx);
-  if(!sv||!sv.contacts) return avisoMapa('Conecta un WIO y pulsa «Actualizar vecinos» antes de liberar contactos.');
-  const lejos=sv.contacts.filter(c=>c.advType===2&&c.pubkey&&(c.lat||c.lon)&&distKm(REPEATER_POS,[c.lat,c.lon])>LEJOS_KM).slice(0,400);
-  if(!lejos.length) return avisoMapa('No hay repetidores a más de '+LEJOS_KM+' km que quitar.');
-  if(!confirm('WIO'+idx+': se quitarán de su agenda '+lejos.length+' repetidores a más de '+LEJOS_KM+' km (quedarán '+(sv.contacts.length-lejos.length)+' contactos).\n\nNo cambia lo que oye ni retransmite: solo libera sitio. Si uno vuelve a anunciarse, se guarda otra vez.\n\n¿Continuar?')) return;
-  avisoMapa('Quitando '+lejos.length+' repetidores de WIO'+idx+'…');
-  const r=await srv('/wio/'+idx+'/borrar_contactos','POST',{confirmed:true,pubkeys:lejos.map(c=>c.pubkey)});
+  const sel=$('#neighbors-via-select').value, idx=sel==='both'?WIOS.find(wioEnlazado):+sel, sv=idx&&loadNeighbors(idx);
+  if(!sv||!sv.contacts||!wioEnlazado(idx)) return avisoMapa('Conecta un WIO y pulsa «Actualizar vecinos» antes de hacer sitio.');
+  if(!fichasOk) return avisoMapa('No he podido leer tus favoritos y notas: la Raspberry no contesta. Sin eso no quito nada.','var(--warn)');
+  const sobran=prescindibles(idx), callado=n=>n.visto&&n.visto<Date.now()/1000-CALLADO_DIAS*86400, lejos=n=>n.dist>LEJOS_KM;
+  const grupos=[['callados','Los que no se oyen hace '+CALLADO_DIAS+' días',sobran.filter(callado)],['lejos','Los que están a más de '+LEJOS_KM+' km',sobran.filter(lejos)],
+    ['ambos','Solo los que cumplen las dos cosas',sobran.filter(n=>callado(n)&&lejos(n))]].filter(g=>g[2].length);
+  if(!grupos.length) return avisoMapa('No hay repetidores lejanos ni callados que quitar.');
+  const que=await preguntar('¿Hacer sitio en la agenda de WIO'+idx+'?','Tiene '+sv.contacts.length+' contactos. Se quitan solo repetidores: ni los tuyos, ni los que oyes directos, ni los que tienen favorito, apodo o nota. No cambia lo que oye ni lo que repite.','Quitar repetidores','peligro',
+    grupos.map(([k,t,l])=>[k,t,l.length+(l.length===1?' repetidor':' repetidores')]));
+  if(!que) return;
+  const van=grupos.find(g=>g[0]===que)[2];
+  avisoMapa('Quitando '+van.length+(van.length===1?' repetidor':' repetidores')+' de WIO'+idx+'…');
+  const r=await srv('/wio/'+idx+'/borrar_contactos','POST',{confirmed:true,pubkeys:van.map(c=>c.pubkey)});
   if(!r||!r.ok) return avisoMapa('No se pudo borrar: el WIO no contestó. No se ha cambiado nada seguro; actualiza vecinos para ver cómo quedó.');
   avisoMapa('Quitados '+r.borrados+' de '+r.pedidos+(r.fallos?' ('+r.fallos+' fallaron)':'')+'.',r.fallos?'var(--warn)':undefined);
   scanNeighbors(idx);
@@ -822,10 +831,18 @@ function abrirFicha(pk){
   srv('/rxlog?anuncios='+pk+'&limit=3000','GET').then(r=>{ if(r&&r.samples) pintarAnuncios(oye,r.samples); });
   if(pon) el('#fnPon').onclick=async e=>{
     const b=e.currentTarget, t=b.textContent; b.disabled=true; b.textContent='Añadiendo…';
-    const r=await srv('/wio/'+pon+'/anadir_contacto','POST',{pubkey:pk});
+    const anade=()=>srv('/wio/'+pon+'/anadir_contacto','POST',{pubkey:pk});
+    let r=await anade(), quitado='';
+    const sale=r&&r.llena&&fichasOk&&prescindibles(pon).find(c=>c.visto);
+    if(sale){   // agenda llena: se cambia por el repetidor que lleva más sin oírse
+      if(!await preguntar('La agenda de WIO'+pon+' está llena','Para añadir a '+nombreVisto(n)+' hay que quitar a otro. El repetidor que lleva más sin oírse es '+(sale.name||'uno sin nombre')+(sale.visto?' ('+humanAgo(sale.visto*1000)+')':'')+'. Si vuelve a anunciarse, se podrá guardar otra vez.','Quitarlo y añadir')){ b.disabled=false; b.textContent=t; return; }
+      const q=await srv('/wio/'+pon+'/borrar_contactos','POST',{confirmed:true,pubkeys:[sale.pubkey]});
+      if(q&&q.borrados){ quitado=sale.name||'uno sin nombre'; r=await anade(); }
+      else r=null;
+    }
     if(r&&r.ok){ await scanNeighbors(pon); if(dlg.open) abrirFicha(pk); return; }
     b.disabled=false; b.textContent=t;
-    el('#fnAire').textContent=r&&r.llena?'La agenda de WIO'+pon+' está llena. Libera contactos lejanos en el mapa y vuelve a probar.':'WIO'+pon+' no lo ha añadido: no contesta. Inténtalo otra vez.';
+    el('#fnAire').textContent=quitado?'Ya hay sitio (he quitado a '+quitado+'), pero WIO'+pon+' no lo ha añadido. Vuelve a pulsar.':r&&r.llena?'La agenda de WIO'+pon+' está llena. Quita algún contacto desde su ficha y vuelve a probar.':'WIO'+pon+' no lo ha añadido: no contesta. Inténtalo otra vez.';
   };
   const guarda=async c=>{ el('#fnEstado').textContent='Guardando…'; const ok=await guardarFicha(pk,c);
     if(el('#fnEstado')) el('#fnEstado').textContent=ok?'Guardado.':'No se ha guardado: la Raspberry no contesta. Vuelve a intentarlo.'; if(ok) el('#fnT').textContent=nombreVisto(n); return ok; };
@@ -2493,7 +2510,8 @@ const PREFS_UI=['meshcore-chat-visto','meshcore-chat-leido','meshcore-devtab','m
 let gSesion=null;
 
 // Pregunta con nombre (en vez del confirm() del navegador): devuelve true si se acepta.
-function preguntar(titulo,texto,si,clase='peligro'){
+// Con `opciones` ([valor, título, detalle]) devuelve la elegida; sin ellas, sí o no.
+function preguntar(titulo,texto,si,clase='peligro',opciones=null){
   return new Promise(res=>{
     let dlg=document.getElementById('dlgPregunta');
     if(!dlg){
@@ -2504,7 +2522,9 @@ function preguntar(titulo,texto,si,clase='peligro'){
     }
     dlg.querySelector('h3').textContent=titulo; dlg.querySelector('p').textContent=texto; dlg.querySelector('#dlgPSi').textContent=si; dlg.querySelector('#dlgPSi').className=clase;
     dlg.querySelector('#dlgPNo').onclick=()=>dlg.close('no'); dlg.querySelector('#dlgPSi').onclick=()=>dlg.close('si');
-    dlg.onclose=()=>res(dlg.returnValue==='si');
+    dlg.querySelector('fieldset')?.remove();
+    if(opciones) dlg.querySelector('p').insertAdjacentHTML('afterend','<fieldset aria-labelledby="dlgPreguntaT">'+opciones.map(([v,t,d],i)=>'<label><input type="radio" name="dlgPOp" value="'+esc(v)+'"'+(i?'':' checked')+'><span>'+esc(t)+'<small>'+esc(d)+'</small></span></label>').join('')+'</fieldset>');
+    dlg.onclose=()=>res(dlg.returnValue==='si'&&(!opciones||dlg.querySelector('input:checked').value));
     dlg.returnValue='no'; dlg.showModal();
   });
 }
