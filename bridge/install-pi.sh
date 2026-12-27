@@ -58,9 +58,30 @@ $BIND_LINE
 ExecStart=$VENV/bin/python $ROOT/bridge/meshcore_ble_gateway.py
 Restart=always
 RestartSec=3
+# Si alguien engaña al gateway: solo escribe en tu carpeta, no toca su propio código, no lee tus
+# claves y no llega a Docker (estar en ese grupo es ser administrador).
 NoNewPrivileges=yes
+CapabilityBoundingSet=
 PrivateTmp=yes
-ProtectSystem=full
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=$HOME
+ReadOnlyPaths=$ROOT
+InaccessiblePaths=-$HOME/.ssh -$HOME/.gnupg -$HOME/.docker -/run/docker.sock
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

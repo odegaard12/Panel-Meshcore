@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.54.1] - 2026-12-27
+
+### Corregido
+
+- «Nuevos» ya no se llena de golpe cuando la Raspberry lee la agenda de un WIO tras días sin hacerlo:
+  lo que aparece entonces no se cuenta como oído por primera vez hoy.
+
+### Seguridad
+
+- El servicio del gateway se instala mucho más cerrado: solo escribe en tu carpeta, no puede cambiar su
+  propio código, ni leer tus claves SSH, ni usar Docker. En una instalación que ya existe, se aplica al
+  volver a lanzar `bridge/install-pi.sh`.
+
 ## [1.54.0] - 2026-12-26
 
 ### Mejorado

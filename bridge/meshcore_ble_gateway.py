@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.54.0'
+PANEL_VERSION = '1.54.1'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1558,7 +1558,9 @@ def leer_contacto(f: bytes) -> dict:
 def guardar_vecinos(idx: int, contactos: list, ts: int | None = None):
     datos = _leer_json(VEC_FILE, {})
     if contactos:   # antes de guardar la lista: compara con lo que había
-        _apuntar_vistos(contactos, not (datos.get(str(idx)) or {}).get('contacts'))
+        # Tras más de dos días sin leer esa agenda no se sabe cuándo entró cada uno: no son novedad de hoy.
+        v = datos.get(str(idx)) or {}
+        _apuntar_vistos(contactos, not v.get('contacts') or (v.get('ts') or 0) / 1000 < time.time() - 2 * 86400)
     datos[str(idx)] = {'ts': int(time.time() * 1000) if ts is None else ts, 'contacts': contactos}
     _escribir_json(VEC_FILE, datos)
     if not any(v.get('contacts') for v in datos.values()):   # se borraron los contactos: tampoco queda esto

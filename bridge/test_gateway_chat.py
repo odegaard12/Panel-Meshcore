@@ -86,8 +86,8 @@ async def main():
         assert v['2']['ts'] == 5 and v['2']['contacts'] == [{'name': 'N'}]
         # Nodos nuevos: lo que un WIO ya traía en la agenda no lo es; lo que aparece después, sí, una semana.
         n = lambda *ks: [{'name': k, 'pubkey': k * 32} for k in ks]
-        async def pon(i, cs):
-            return (await (await c.put(f'/api/ble/vecinos/{i}', headers=H, json={'ts': 6, 'contacts': cs})).json())['nuevos']
+        async def pon(i, cs, hace=0):
+            return (await (await c.put(f'/api/ble/vecinos/{i}', headers=H, json={'ts': int((time.time() - hace) * 1000), 'contacts': cs})).json())['nuevos']
         await pon(2, [])
         assert await pon(2, n('aa', 'bb')) == {}
         assert await pon(1, n('cc')) == {}, 'primera lista de otro WIO'
@@ -98,6 +98,8 @@ async def main():
         assert gw._nodos_nuevos() == {}
         gw.VISTOS_FILE.unlink()   # versión anterior: había lista pero no esto
         assert list(await pon(2, n('bb', 'dd', 'ee'))) == ['ee' * 6]
+        await pon(2, n('bb', 'ee'), hace=3 * 86400)
+        assert list(await pon(2, n('bb', 'ee', 'ff'))) == ['ee' * 6], 'agenda sin leer en días: lo que aparece no es de hoy'
         await pon(1, [])
         await pon(2, [])
         assert not gw.VISTOS_FILE.exists(), 'al borrar los contactos no queda nada'
