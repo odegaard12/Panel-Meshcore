@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.56.0';
+const PANEL_VERSION='1.56.1';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -860,6 +860,7 @@ function abrirFicha(pk){
     const b=e.currentTarget, t=b.textContent; b.disabled=true; b.textContent='Añadiendo…';
     const anade=()=>srv('/wio/'+pon+'/anadir_contacto','POST',{pubkey:pk});
     let r=await anade(), quitado='';
+    if(r&&r.llena) await scanNeighbors(pon);   // para proponer a quien sigue ahí: el WIO cambia su agenda solo
     const sale=r&&r.llena&&fichasOk&&prescindibles(pon).find(c=>c.visto);
     if(sale){   // agenda llena: se cambia por el repetidor que lleva más sin oírse
       if(!await preguntar('La agenda de WIO'+pon+' está llena','Para añadir a '+nombreVisto(n)+' hay que quitar a otro. El repetidor que lleva más sin oírse es '+(sale.name||'uno sin nombre')+(sale.visto?' ('+humanAgo(sale.visto*1000)+')':'')+'. Si vuelve a anunciarse, se podrá guardar otra vez.','Quitarlo y añadir')){ b.disabled=false; b.textContent=t; return; }

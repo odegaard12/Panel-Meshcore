@@ -127,7 +127,7 @@ CATALOG: tuple[RepeaterCommand, ...] = (
                     'no contesta: se pierde el enlace unos segundos'),
 
     # Expuestos pero deliberadamente bloqueados en el panel.
-    RepeaterCommand('password', 'Cambiar contrasena de admin', BLOCKED, True,
+    RepeaterCommand('password', 'Cambiar contraseña de admin', BLOCKED, True,
                     'si se pierde, el nodo solo se recupera fisicamente'),
     RepeaterCommand('erase', 'Borrado de fabrica', BLOCKED, True,
                     'destructivo e irreversible; ademas es solo por serie'),
@@ -262,7 +262,7 @@ def parse_login_result(raw: bytes) -> dict:
     if raw[0] == PUSH_LOGIN_SUCCESS:
         return {'ok': True}
     if raw[0] == PUSH_LOGIN_FAILED:
-        return {'ok': False, 'error': 'contrasena rechazada por el repetidor'}
+        return {'ok': False, 'error': 'contraseña rechazada por el repetidor'}
     return {'ok': False, 'error': f'respuesta inesperada 0x{raw[0]:02x}'}
 
 

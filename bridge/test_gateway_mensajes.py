@@ -83,6 +83,15 @@ async def main():
     cu.contactos.clear()
     await cu.atender(2)
     assert w.vistos.count(4) == 1, 'la copia es reciente: no se vuelve a pedir'
+    # Se oyó a alguien que no está en la copia: se relee, pero no más de una vez cada media hora.
+    cu.releer(2)
+    await cu.atender(2)
+    assert w.vistos.count(4) == 1 and cu.prisa == {2}
+    assert 0 < cu.contactos[2] - AHORA <= cu.CONTACTOS_PRISA + 60
+    gw.guardar_vecinos(2, vec['contacts'], int((AHORA - 1900) * 1000))
+    cu.contactos.clear()
+    await cu.atender(2)
+    assert w.vistos.count(4) == 2 and not cu.prisa
     # Si la agenda falla, los mensajes no esperan ni se vuelve a pedir en cada vuelta.
     gw.guardar_vecinos(2, vec['contacts'], 1000)
     bien, pedidas = gw.g.command, []

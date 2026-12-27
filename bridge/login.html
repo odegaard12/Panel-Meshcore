@@ -30,6 +30,7 @@ button{font:inherit;font-weight:650;border:0;cursor:pointer}
 .caps{margin-top:8px;font-size:16px}.caps[hidden]{display:none}
 .fila{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
 .msg{display:none;flex:1 1 200px;font-weight:600;line-height:1.35;color:var(--error)}.msg.on{display:block}
+.ayuda{margin-top:16px;font-size:16px}.ayuda summary{cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:4px;width:fit-content}.ayuda p{margin:0 0 10px}.ayuda code{display:block;background:var(--campo);padding:12px 14px;margin-bottom:10px;font-size:15px;overflow-wrap:anywhere;user-select:all}
 .priv{position:relative;z-index:2;background:var(--suelo);color:#eef3f0;padding:0 var(--m) 18px;font-size:16px}.priv summary{cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:4px;width:fit-content}.priv p{margin:0 0 10px;max-width:62ch}
 /* el monte de la portada: la señal sale al comprobar y se queda a medias si la contraseña no vale */
 .monte{position:relative;flex:1;min-height:200px;margin:0 var(--m)}
@@ -39,7 +40,7 @@ button{font:inherit;font-weight:650;border:0;cursor:pointer}
 @keyframes va{from{clip-path:inset(-9px 100% -9px -9px)}to{clip-path:inset(-9px -9px -9px -9px)}}
 .sacude{animation:sacude .38s ease}
 @keyframes sacude{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
-@media (min-width:900px){.monte{min-height:46vh;margin-top:-34vh}}
+@media (min-width:900px){.monte{min-height:46vh;margin-top:-34vh}main:has(.ayuda[open])~.monte .senal{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -63,6 +64,13 @@ button{font:inherit;font-weight:650;border:0;cursor:pointer}
       </div>
       <div class="fila"><button id="b" type="submit">Entrar</button><div class="msg" id="m" role="alert"></div></div>
     </form>
+    <details class="ayuda" id="ayuda">
+      <summary>¿No te deja entrar?</summary>
+      <p>La contraseña es la de este panel, no la del WIO ni la del repetidor. Pulsa «Ver» para comprobar lo que escribes.</p>
+      <p>Si no la recuerdas, pon otra desde la terminal de la Raspberry, con tu usuario al final:</p>
+      <code>sudo htpasswd -B /etc/nginx/meshcore-tls/htpasswd TU_USUARIO</code>
+      <p>Vale desde ese momento y no se borra ningún dato.</p>
+    </details>
   </main>
   <div class="monte" aria-hidden="true"><svg class="senal" viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="M0 808L683.3 80L1000 652"/></svg><svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path class="tierra" d="M-300 1002L-300 868L0 868L5.6 866L16.7 869L27.8 864L38.9 867L50 876L61.1 877L72.2 879L83.3 878L94.4 872L105.6 889L116.7 893L127.8 899L138.9 896L150 897L161.1 898L172.2 896L183.3 897L194.4 889L205.6 892L216.7 895L227.8 881L238.9 885L250 875L261.1 875L272.2 886L283.3 871L294.4 859L305.6 852L316.7 841L327.8 823L338.9 833L350 766L361.1 777L372.2 767L383.3 771L394.4 749L405.6 709L416.7 703L427.8 649L438.9 639L450 685L461.1 707L472.2 731L483.3 746L494.4 752L505.6 746L516.7 734L527.8 739L538.9 751L550 738L561.1 725L572.2 715L583.3 705L594.4 679L605.6 626L616.7 539L627.8 450L638.9 425L650 240L661.1 219L672.2 196L683.3 140L694.4 240L705.6 336L716.7 421L727.8 450L738.9 494L750 522L761.1 499L772.2 512L783.3 567L794.4 593L805.6 575L816.7 573L827.8 550L838.9 541L850 526L861.1 588L872.2 612L883.3 628L894.4 648L905.6 659L916.7 665L927.8 667L938.9 668L950 679L961.1 688L972.2 693L983.3 709L994.4 714L1000 712L1300 712L1300 1002Z"/></svg></div>
   <details class="priv">

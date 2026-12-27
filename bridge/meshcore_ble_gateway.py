@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.56.0'
+PANEL_VERSION = '1.56.1'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1255,6 +1255,7 @@ class Cuidador:
 
     HORA_CADA = 6 * 3600
     CONTACTOS_CADA = 6 * 3600
+    CONTACTOS_PRISA = 1800   # si se oye a alguien que no está en la copia de la agenda
     REPASO = 120   # por si se perdió un aviso
 
     def __init__(self):
@@ -1264,6 +1265,12 @@ class Cuidador:
         self.espera: dict[int, float] = {}
         self.contactos: dict[int, float] = {}  # cuándo toca mirar la agenda
         self.pendientes: dict[int, list] = {}  # sacados del nodo y aún sin guardar
+        self.prisa: set[int] = set()           # agendas cuya copia se sabe vieja
+
+    def releer(self, idx: int):
+        if idx not in self.prisa:
+            self.prisa.add(idx)
+            self.contactos.pop(idx, None)
 
     def tardio(self, idx: int, raw: bytes):
         """Un mensaje que llegó cuando ya no se esperaba su respuesta."""
@@ -1321,13 +1328,12 @@ class Cuidador:
         Devuelve cuándo toca volver a mirar."""
         guardado = (_leer_json(VEC_FILE, {}).get(str(idx)) or {}).get('ts', 0) / 1000
         ahora = time.time()
-        if not 0 <= ahora - guardado < self.CONTACTOS_CADA:
-            tramas = await g.command(idx, bytes([0x04]), timeout=30, stream_until={4})
-            lista_ = [leer_contacto(f) for f in tramas if f[:1] == b'\x03' and len(f) >= 144]
-            if lista_:
-                guardar_vecinos(idx, lista_)
-            guardado = ahora
-        return guardado + self.CONTACTOS_CADA
+        cada = self.CONTACTOS_PRISA if idx in self.prisa else self.CONTACTOS_CADA
+        if not 0 <= ahora - guardado < cada:
+            await copiar_agenda(idx)
+            self.prisa.discard(idx)
+            return ahora + self.CONTACTOS_CADA
+        return guardado + cada
 
     async def leer_canales(self, idx: int):
         """Los nombres de los canales que tiene el WIO. La clave viene en la misma respuesta y no sale de aquí."""
@@ -1510,6 +1516,8 @@ class Aire:
         while len(self.nodos) > self.MAX:
             del self.nodos[next(iter(self.nodos))]
         self._sucio = True
+        if agendas.get(m['idx']) and pk not in agendas[m['idx']]:
+            cuidador.releer(m['idx'])    # lo normal es que el WIO lo acabe de guardar: sin esto salía «sin guardar» horas
         if v is None:
             # Nuevo de verdad: ni en el registro de radio (que lleva semanas) ni con el registro recién empezado.
             log = g.rx_log
@@ -1541,6 +1549,7 @@ class Aire:
 
 AIRE_FILE = VEC_FILE.with_suffix('.aire')
 aire = Aire()
+agendas: dict[int, set] = {int(i): {c.get('pubkey') for c in v.get('contacts', [])} for i, v in _leer_json(VEC_FILE, {}).items()}
 
 
 async def vecinos_get(req):
@@ -1550,9 +1559,19 @@ async def vecinos_get(req):
     return r
 
 
+async def copiar_agenda(idx: int) -> set:
+    """Lee la agenda del WIO, guarda la copia y devuelve las claves que tiene."""
+    tramas = await g.command(idx, bytes([0x04]), timeout=30, stream_until={4})
+    lista_ = [leer_contacto(f) for f in tramas if f[:1] == b'\x03' and len(f) >= 144]
+    if lista_:
+        guardar_vecinos(idx, lista_)
+    return {c['pubkey'] for c in lista_}
+
+
 async def wio_anadir_contacto(req):
     """ADD_UPDATE_CONTACT (0x09) con un nodo oído por radio: sin estar en la agenda del WIO no se le puede escribir.
-    No emite nada. La hora es la del propio anuncio: con otra, el WIO daría por viejos los siguientes."""
+    No emite nada. La hora es la del propio anuncio: con otra, el WIO daría por viejos los siguientes.
+    Con la agenda llena no se manda: si tiene puesto reemplazar, el WIO echaría al más antiguo sin decir a quién."""
     await guard(req)
     idx, pk = int(req.match_info['idx']), str((await cuerpo(req)).get('pubkey'))
     n = aire.nodos.get(pk)
@@ -1562,6 +1581,11 @@ async def wio_anadir_contacto(req):
               + n['name'].encode()[:31].decode('utf-8', 'ignore').encode().ljust(32, b'\0')
               + struct.pack('<Iii', n['ts'], round(n['lat'] * 1e6), round(n['lon'] * 1e6)))
     try:
+        tiene = await copiar_agenda(idx)
+        if pk in tiene:
+            return web.json_response({'ok': True, 'ya': True})
+        if len(tiene) >= parse_device_info(await g.command(idx, bytes([0x16, 0x03]))).get('max_contactos', 1 << 16):
+            return web.json_response({'ok': False, 'llena': True})
         r = await g.command(idx, trama_)
     except Exception as exc:
         raise fallo(exc)
@@ -1589,6 +1613,7 @@ def guardar_vecinos(idx: int, contactos: list, ts: int | None = None):
         _apuntar_vistos(contactos, not v.get('contacts') or (v.get('ts') or 0) / 1000 < time.time() - 2 * 86400)
     datos[str(idx)] = {'ts': int(time.time() * 1000) if ts is None else ts, 'contacts': contactos}
     _escribir_json(VEC_FILE, datos)
+    agendas[idx] = {c.get('pubkey') for c in contactos}
     if not any(v.get('contacts') for v in datos.values()):   # se borraron los contactos: tampoco queda esto
         VISTOS_FILE.unlink(missing_ok=True)
         aire.olvidar()
@@ -2085,7 +2110,7 @@ async def auth_login(req):
     quien = auth_mod.anotar_acceso(user, ip, ok)
     if not ok:
         print(f'auth: intento fallido usuario={quien!r} ip={ip}', flush=True)
-        return web.json_response({'error': 'Usuario o contrasena incorrectos.'}, status=401)
+        return web.json_response({'error': 'Usuario o contraseña incorrectos.'}, status=401)
     print(f'auth: sesion iniciada usuario={user[:64]!r} ip={ip}', flush=True)
     resp = web.json_response({'ok': True, 'user': user})
     resp.set_cookie(auth_mod.COOKIE_NAME, auth_mod.make_session(user),

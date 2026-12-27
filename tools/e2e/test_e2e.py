@@ -275,6 +275,17 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.getElementById('m').classList.contains('on') && document.getElementById('f').classList.contains('sacude') && document.getElementById('hoja').classList.contains('no')"),
        'acceso: un fallo se muestra y el formulario se sacude')
     ok(pg.input_value('#p') == '', 'acceso: la contraseña se vacía al fallar')
+    pedido = []
+    pg.route('**/api/auth/login', lambda r: (pedido.append(r.request.post_data_json), r.fulfill(status=401, content_type='application/json', body='{"error":"Usuario o contraseña incorrectos."}')))
+    abierta = []
+    for _ in range(2):
+        pg.fill('#u', ' ejemplo ')
+        pg.fill('#p', ' con espacios ')
+        pg.click('#b')
+        pg.wait_for_function("document.getElementById('b').textContent==='Entrar'&&!document.getElementById('b').disabled")
+        abierta.append(pg.evaluate("document.getElementById('ayuda').open"))
+    ok(abierta == [False, True], 'acceso: al segundo fallo explica cómo poner otra contraseña %s' % abierta)
+    ok(pedido[0] == {'username': 'ejemplo', 'password': ' con espacios '}, 'acceso: quita espacios al usuario, nunca a la contraseña')
     ok(not errs, 'acceso sin errores %s' % errs[:2])
     ctx.close()
 

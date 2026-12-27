@@ -5,6 +5,8 @@
   const msg  = document.getElementById('m');
   const hoja = document.getElementById('hoja');
 
+  let fallos = 0;
+
   function fail(text) {
     msg.textContent = text;
     msg.classList.add('on');
@@ -40,7 +42,7 @@
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-          username: document.getElementById('u').value,
+          username: document.getElementById('u').value.trim(),   // el móvil deja un espacio al autocompletar
           password: document.getElementById('p').value
         })
       });
@@ -57,6 +59,7 @@
         location.replace(location.origin + destino);
         return;
       }
+      if (r.status === 401 && ++fallos > 1) document.getElementById('ayuda').open = true;   // a la segunda, qué hacer
       const body = await r.json().catch(() => ({}));
       fail(body.error || 'Usuario o contraseña incorrectos.');
     } catch (e) {

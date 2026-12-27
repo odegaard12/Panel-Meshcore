@@ -3,6 +3,21 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.56.1] - 2026-12-27
+
+### Añadido
+
+- La página de entrada explica qué hacer si la contraseña no vale: cuál es y cómo poner otra desde la
+  Raspberry. Se abre sola al segundo fallo.
+
+### Corregido
+
+- «Añadir a la agenda» con la agenda llena y el reemplazo automático activado: el WIO echaba al contacto más
+  antiguo sin decir a quién. Ahora se comprueba antes y el panel pregunta a quién quitar.
+- Un nodo recién guardado por el WIO podía salir horas como «Sin guardar»: si se oye a alguien que no está en
+  la copia de la agenda, la Raspberry la vuelve a leer (como mucho cada media hora).
+- Al entrar se quitan los espacios que el móvil deja junto al usuario, y el aviso ya escribe bien «contraseña».
+
 ## [1.56.0] - 2026-12-27
 
 ### Añadido

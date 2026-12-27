@@ -103,8 +103,12 @@ async def main():
         assert [len(m.get('path', '')) // 2 for m in r['samples']] == [0, 3, 1, 2]
 
         # A la agenda: la trama que espera el WIO, con la hora del propio anuncio.
-        mandado = []
+        mandado, wio, tope = [], [en_agenda[0]], 350
         async def command(idx, t, *a, **k):
+            if t[0] == 4:
+                return [b'\x02'] + [b'\x03' + k_ + b'\x02\x00\xff' + bytes(64) + b'x'.ljust(32, b'\0') + bytes(16) for k_ in wio] + [b'\x04']
+            if t[0] == 0x16:
+                return bytes([0x0D, 11, tope // 2, 40])
             mandado.append((idx, t))
             return gw._resp_prueba
         gw.g.command, gw._resp_prueba = command, b'\x00'
@@ -115,6 +119,14 @@ async def main():
         assert t[100:132].rstrip(b'\0').decode() == 'Recién' and struct.unpack('<Iii', t[132:]) == (1000, 40500000, -3700000)
         gw._resp_prueba = b'\x01\x03'
         assert await (await pon(recien[0].hex())).json() == {'ok': False, 'llena': True}
+        # Agenda llena: no se le manda nada, que con «reemplazar» echaría al más antiguo sin decir a quién.
+        antes, tope = len(mandado), 2
+        wio.append(conocido[0])
+        assert await (await pon(recien[0].hex())).json() == {'ok': False, 'llena': True} and len(mandado) == antes
+        # El WIO ya lo había guardado solo: no se añade dos veces y la copia queda al día.
+        wio[1] = recien[0]
+        assert await (await pon(recien[0].hex())).json() == {'ok': True, 'ya': True} and len(mandado) == antes
+        assert {x['pubkey'] for x in (await vecinos())['vecinos']['2']['contacts']} == {k_.hex() for k_ in wio}
         assert (await pon('ab' * 32)).status == 404 and (await pon(None)).status == 404
         assert (await c.post('/api/ble/wio/2/anadir_contacto', json={'pubkey': recien[0].hex()})).status == 401
 
@@ -129,6 +141,15 @@ async def main():
         for i in range(12):
             del gw.aire.nodos[nodo(f'inventado {i}')[0].hex()]
         gw.aire._nuevos.clear()
+
+        # Oír a alguien que no está en la copia de la agenda la da por vieja; si ya estaba, no.
+        gw.cuidador.prisa.clear()
+        await oye(anuncio(recien, 'Recién', 1), b'\x07')
+        assert not gw.cuidador.prisa
+        gw.cuidador.contactos[2] = time.time() + 9999
+        await oye(anuncio(conocido, 'Conocido'), b'\x01')
+        assert gw.cuidador.prisa == {2} and 2 not in gw.cuidador.contactos
+        await oye(anuncio(recien, 'Recién', 1), b'\x07')
 
         # Sobrevive a un reinicio, tiene tope y se borra con los contactos.
         gw.aire.volcar()
