@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.62.0] - 2026-12-28
+
+### Corregido
+
+- Con el teléfono tumbado, el chat no enseñaba ningún mensaje. Ahora el mapa va a un lado y el chat o el panel al otro.
+- Un teléfono grande tumbado recibía la versión de ordenador encogida, con letra diminuta.
+- Al girar el teléfono se quedaba la altura del panel que tenía de pie.
+- En el teléfono, el chat perdía la altura elegida al abrirse el teclado o esconderse la barra del navegador.
+- Los filtros de Nodos salían con las esquinas recortadas («odos» en vez de «Todos») al ocupar dos filas.
+
 ## [1.61.1] - 2026-12-28
 
 ### Añadido

@@ -1085,7 +1085,7 @@ h2.statsTitle,h3.statName,h3.cardtitle,.gtit h3.n{margin:0}
 .statName,.cardtitle,.gtit .n{font-size:20px!important;font-weight:680;letter-spacing:-.02em;line-height:1.2}
 button:not(.msg *):not(.linklike):not(.leaflet-container *){font-weight:600}
 /* Secciones de cada página: palabras grandes, la abierta en tinta */
-.statsTabs{background:none;padding:0;gap:26px;margin:0 0 30px}
+.statsTabs{background:none;border-radius:0;padding:0;gap:26px;margin:0 0 30px}
 .statsTabs button{height:auto;min-height:44px;line-height:1.2;padding:8px 0;font-size:21px!important;font-weight:660!important;letter-spacing:-.025em;color:#7d8983}
 .statsTabs button:hover:not(.on){background:none;color:var(--fg)}
 .statsTabs button.on{background:none;color:var(--fg)}
@@ -1171,6 +1171,16 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 #tab-gestion label,.gchip,#g-t-leer,#g-t-accion,#g-t-resp,.kpiK,.kpiS{font-size:13px!important}
 #statusBar .k,#statusBar b,.ccItem b,.ccSec{font-size:13px!important}.msg b,.ccItem i,.ccItem em{font-size:13px}
 #enSvg{background:var(--cielo);height:260px}
+/* Teléfono tumbado: no hay alto para mapa arriba y panel abajo; van uno al lado del otro. La misma medida, en TUMBADO (JS). */
+@media (min-width:600px) and (max-width:860px) and (max-height:500px){
+  #tab-equipos .devWrap,#tab-chat .chatcard:not(.chat-full){left:auto!important;right:0;top:calc(48px + env(safe-area-inset-top))!important;bottom:0;width:56%!important;height:auto!important;max-height:none!important}
+  #tab-chat .chatcard:not(.chat-full){padding-top:10px!important}
+  .sheetAsa{display:none}
+  #tab-equipos>#map .leaflet-top.leaflet-right{right:56%;top:130px}
+  #mapaZonas{max-width:calc(44% - 24px)}
+  #tab-chat #chatSub{display:none}
+  #chatZonas button{height:34px}
+}
 </style>
 </head>
 <body>

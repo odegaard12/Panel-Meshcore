@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.61.1';
+const PANEL_VERSION='1.62.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -110,7 +110,7 @@ window.addEventListener('load',()=>{
 });
 function fitChatCardToViewport(){
   const card=$('.chatcard');
-  if(!card) return;
+  if(!card||innerWidth<=860) return;   // en el teléfono manda la hoja: esto le quitaba la altura elegida al abrir el teclado
   const top=card.getBoundingClientRect().top;
   card.style.height=Math.max(500,window.innerHeight-top-16)+'px';
 }
@@ -438,10 +438,11 @@ function rotular(){
 let rotulaT; const rotularLuego=()=>{ clearTimeout(rotulaT); rotulaT=setTimeout(rotular,60); };
 map.on('moveend zoomend resize layeradd layerremove',rotularLuego);
 // Lo que tapan las columnas: el mapa se encuadra y se centra en lo que queda a la vista.
+const TUMBADO=matchMedia('(min-width:600px) and (max-width:860px) and (max-height:500px)');
 function huecoMapa(){
   const m=$('#map').getBoundingClientRect(), c=s=>{ const e=$(s); return e&&e.offsetParent!==null?e.getBoundingClientRect():null; };
-  if(innerWidth<=860) return {i:0,d:0,b:Math.round(m.height*.45)};
-  const izq=c('#tab-equipos.on .devWrap'), der=c('#tab-chat.on .chatcard:not(.chat-full)')||c('#tab-equipos.on #statusBar');
+  if(innerWidth<=860&&!TUMBADO.matches) return {i:0,d:0,b:Math.round(m.height*.45)};
+  const izq=TUMBADO.matches?null:c('#tab-equipos.on .devWrap'), der=c('#tab-chat.on .chatcard:not(.chat-full)')||c(TUMBADO.matches?'#tab-equipos.on .devWrap':'#tab-equipos.on #statusBar');
   return {i:izq?Math.max(0,izq.right-m.left):0,d:der?Math.max(0,m.right-der.left):0,b:0};
 }
 const margenes=()=>{ const h=huecoMapa(); return {paddingTopLeft:[h.i+30,130],paddingBottomRight:[h.d+30,h.b+50]}; };
@@ -3380,7 +3381,8 @@ WIOS.forEach(i=>{
     wrap.prepend(asa);
     let i=i0;
     const fija=v=>{ wrap.style.setProperty('height',v,'important'); wrap.style.setProperty('max-height',v,'important'); };
-    const poner=k=>{ if(innerWidth>860) return; i=Math.max(0,Math.min(alturas.length-1,k)); fija((alturas[i]*100)+'%'); if(soloTitulo) wrap.classList.toggle('hoja-min',i===0); setTimeout(()=>{ if(typeof map!=='undefined') map.invalidateSize(); },300); };
+    const suelta=()=>{ wrap.style.removeProperty('height'); wrap.style.removeProperty('max-height'); wrap.classList.remove('hoja-min'); };
+    const poner=k=>{ if(innerWidth>860||TUMBADO.matches) return suelta(); i=Math.max(0,Math.min(alturas.length-1,k)); fija((alturas[i]*100)+'%'); if(soloTitulo) wrap.classList.toggle('hoja-min',i===0); setTimeout(()=>{ if(typeof map!=='undefined') map.invalidateSize(); },300); };
     let y0=null, hIni=0;
     asa.addEventListener('pointerdown',e=>{ if(innerWidth>860) return; y0=e.clientY; hIni=wrap.getBoundingClientRect().height; asa.setPointerCapture(e.pointerId); wrap.style.transition='none'; });
     asa.addEventListener('pointermove',e=>{ if(y0==null) return; const H=wrap.parentElement.getBoundingClientRect().height; fija(Math.max(H*alturas[0],Math.min(H*alturas[alturas.length-1],hIni+(y0-e.clientY)))+'px'); });
@@ -3392,6 +3394,9 @@ WIOS.forEach(i=>{
       let mejor=0; alturas.forEach((a,k)=>{ if(Math.abs(a-fr)<Math.abs(alturas[mejor]-fr)) mejor=k; }); poner(mejor);
     });
     asa.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); poner((i+1)%alturas.length); } });
+    // Al girar el teléfono, la altura puesta de pie no vale tumbado; al volver, se recupera.
+    let tocada=false; asa.addEventListener('pointerdown',()=>{ tocada=true; });
+    for(const q of [TUMBADO,matchMedia('(max-width:860px)')]) q.addEventListener('change',()=>{ if(tocada||wrap.style.height) poner(i); });
     return {poner,get i(){return i;}};
   };
   const hojaPanel=hoja($('#tab-equipos .devWrap'),[.13,.28,.62,.86],2);
@@ -3476,6 +3481,15 @@ function pintarEqMap(){
   }
 }
 window.addEventListener('resize',()=>{ if(typeof map!=='undefined') map.invalidateSize(); });
+// Un teléfono grande tumbado pasa de 860 px y recibía la versión de ordenador encogida al 60 %: letra de 8 px. Se le da el
+// ancho de un teléfono y el navegador lo ajusta. Se mira la pantalla y no la ventana: el teclado también deja una ventana baja.
+function anchoTumbado(){
+  const v=document.querySelector('meta[name=viewport]'), [corto,largo]=[screen.width,screen.height].sort((a,b)=>a-b);
+  const si=matchMedia('(pointer:coarse)').matches&&corto<=500&&largo>860&&/^landscape/.test((screen.orientation||{}).type||'');
+  const c=v.content.replace(/width=[^,]+/,si?'width=860':'width=device-width').replace(/,initial-scale=1/,'')+(si?'':',initial-scale=1');
+  if(v.content!==c) v.content=c;
+}
+anchoTumbado(); window.addEventListener('resize',anchoTumbado);
 // Si la pastilla de arriba no cabe entre los paneles laterales (pantalla
 // estrecha o zoom del navegador al 125 %), los paneles bajan debajo de ella.
 function colocarPaneles(){
@@ -3527,7 +3541,7 @@ $('#chatBox').addEventListener('click',e=>{
   const c=nodosUnidos(WIOS).find(x=>x.name===nombre&&(x.lat||x.lon));
   if(!c){ chatAviso(nombre+' no anuncia su posición: no se puede situar en el mapa.'); return; }
   const z=Math.max(map.getZoom(),12), ancho=window.innerWidth>860;
-  const off=ancho?[Math.min(720,window.innerWidth-32)/2,0]:[0,Math.round(window.innerHeight*.33)];
+  const off=ancho?[Math.min(720,window.innerWidth-32)/2,0]:TUMBADO.matches?[Math.round(window.innerWidth*.28),0]:[0,Math.round(window.innerHeight*.33)];
   map.flyTo(map.unproject(map.project([c.lat,c.lon],z).add(off),z),z,{duration:.8});
   const saltos=c.hops==null?'sin ruta fija':c.hops===0?'directo':c.hops+(c.hops===1?' salto':' saltos');
   L.popup({className:'popChat',autoPan:false}).setLatLng([c.lat,c.lon])

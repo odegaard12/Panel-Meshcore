@@ -26,7 +26,10 @@ async def main():
     w.on_change = lambda _i: estados.append(dict(w.status()))
     stop = asyncio.Event()
     t = asyncio.create_task(r.keep(w, stop))
-    await asyncio.sleep(0.4)
+    for _ in range(200):            # espera a los reintentos, no a un reloj: con el equipo cargado 0,4 s no llegaban
+        if Falso.intentos > 2:
+            break
+        await asyncio.sleep(0.05)
     stop.set(); t.cancel()
     ult = estados[-1]
     print('intentos:', Falso.intentos)

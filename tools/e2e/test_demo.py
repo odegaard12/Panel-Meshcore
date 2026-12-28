@@ -277,5 +277,31 @@ with sync_playwright() as p:
         assert not (mal or otros or rotos), (nombre, mal, otros, rotos)
         foto('portada')
         pg.context.close()
+    # Teléfono que se gira con la hoja movida: tumbado, el mapa y el panel van al lado, los mensajes se ven y la letra no encoge.
+    for corto, largo in ((390, 844), (430, 932)):
+        pg = b.new_context(viewport={'width': corto, 'height': largo}, has_touch=True, is_mobile=True).new_page()
+        pg.goto(URL, wait_until='domcontentloaded')
+        pg.wait_for_selector('html:not(.cargando)', state='attached')
+        for pest, hoja in (('equipos', '#tab-equipos .devWrap'), ('chat', '#card-chat')):
+            medir = lambda: pg.evaluate("""s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return {
+                izq: r.left / innerWidth, alto: r.height / innerHeight, puesto: e.style.height, ancho: innerWidth, lista: document.querySelector('#chatBox').clientHeight,
+                esc: getComputedStyle(document.documentElement).getPropertyValue('--esc').trim(), sobra: document.documentElement.scrollWidth - innerWidth } }""", hoja)
+            pg.evaluate("t => showTab(t)", pest)
+            pg.click(hoja + ' .sheetAsa')
+            pg.wait_for_timeout(500)
+            de_pie = medir()
+            pg.set_viewport_size({'width': corto, 'height': largo - 60})   # la barra del navegador que aparece: la hoja no se mueve de donde se dejó
+            pg.wait_for_timeout(400)
+            assert abs(medir()['alto'] - de_pie['alto']) < .03, (pest, de_pie, medir())
+            pg.set_viewport_size({'width': largo, 'height': corto})
+            pg.wait_for_timeout(900)
+            t = medir()
+            assert .4 < t['izq'] < .5 and t['alto'] > .8 and float(t['esc']) == 1 and t['ancho'] <= 860 and t['sobra'] <= 1, (largo, pest, t)
+            assert pest != 'chat' or t['lista'] > 120, t
+            pg.set_viewport_size({'width': corto, 'height': largo})
+            pg.wait_for_timeout(900)
+            v = medir()
+            assert v['ancho'] == corto and v['izq'] == 0 and abs(v['alto'] - de_pie['alto']) < .02, (pest, de_pie, v)
+        pg.context.close()
     b.close()
 print('OK demostración y portada')
