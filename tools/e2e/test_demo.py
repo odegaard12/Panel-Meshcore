@@ -193,6 +193,24 @@ with sync_playwright() as p:
         espera("pedido.length===1")
         assert sorted(pg.evaluate("pedido[0][1]")) == van
         espera("!document.querySelector('#dlgPregunta').open")
+        # ayuda donde surge la duda
+        pg.evaluate("showTab('stats')")
+        pg.click('[data-duda="d-numeros"]')
+        assert pg.evaluate("document.body.dataset.tab==='dudas' && document.getElementById('d-numeros').open && document.activeElement.parentElement.id==='d-numeros'"), nombre + ': el enlace no abre su pregunta'
+        pg.fill('#dudasFiltro', 'ubicacion casa')
+        assert 0 < pg.locator('.dudas details:visible').count() < 6, nombre + ': el buscador de dudas no filtra (o no ignora tildes)'
+        pg.fill('#dudasFiltro', 'zzz')
+        assert 'Nada' in pg.inner_text('#dudasN'), nombre + ': no dice que no hay resultados'
+        pg.fill('#dudasFiltro', '')
+        assert pg.locator('.dudas details:visible').count() > 20, nombre + ': al borrar la búsqueda no vuelven todas'
+        pg.evaluate("showTab('chat')")
+        pg.evaluate("elegirCanal(0)")   # antes quedó abierto un canal vacío
+        dato = pg.locator('#chatBox .msg.in .dato[title*="SNR"]').last
+        dato.click()
+        assert 'Lo clara que' in pg.inner_text('#chatBox .datoQue'), nombre + ': tocar un dato del mensaje no lo explica'
+        assert pg.evaluate("document.querySelector('.datoQue').getBoundingClientRect().bottom <= document.querySelector('#chatBox').getBoundingClientRect().bottom + 1"), nombre + ': la explicación queda tapada'
+        dato.click()
+        assert not pg.locator('#chatBox .datoQue').count(), nombre + ': al volver a tocar no se quita la explicación'
         pg.evaluate("showTab('gestion')")
         espera("document.querySelector('#g-relay-chip').textContent==='● Conectado'")
         if nombre == 'pc':   # la lista de nodos se ordena tocando la cabecera, y se acuerda

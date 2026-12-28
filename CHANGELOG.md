@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.63.1] - 2026-12-29
+
+### Añadido
+
+- Buscador en «Dudas», y enlaces a la pregunta que toca desde Nodos y Analítica.
+- En el chat, al tocar los saltos, la señal o la zona de un mensaje se dice qué significa. Antes solo salía con ratón.
+
 ## [1.63.0] - 2026-12-28
 
 ### Añadido

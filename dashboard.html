@@ -1089,7 +1089,7 @@ button:not(.msg *):not(.linklike):not(.leaflet-container *){font-weight:600}
 .statsTabs button:hover:not(.on){background:none;color:var(--fg)}
 .statsTabs button.on{background:none;color:var(--fg)}
 /* Sin cajas: cada bloque se separa por el aire */
-.statcard,#tab-gestion .card{background:none!important;border:0!important;padding:0!important}
+.statcard,#tab-gestion .card,#tab-dudas .card{background:none!important;border:0!important;padding:0!important}
 .statcard:hover{border:0}
 input,select,textarea{background-color:var(--raise)!important;border-color:transparent!important}
 .leaflet-container input,input[type=range],input[type=checkbox]{background:none!important}
@@ -1150,7 +1150,8 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 @media (max-width:860px){.statsActions :is(button,select),#tab-gestion :is(button,.gboton):not(#gestionTabs button),#tab-gestion :is(input,select):not([type=checkbox],[type=radio],[type=range]){min-height:44px!important}}
 .statsNote,.okbox,.warnbox{background:var(--raise);border:0;padding:16px 20px;font-size:14px;color:var(--fg)}
 .dudas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:44px 5vw;align-items:start}.dudas h3{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:-.025em}
-.dudas a{color:var(--ok)}.dudas ol{margin:0 0 12px;padding-left:22px}.dudas li{margin:0 0 6px;padding-left:4px}.dudas .r button{min-height:44px;padding:0 16px}.dudas details{max-width:76ch}.dudas summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 0;font-size:16px;font-weight:600;line-height:1.35;color:var(--fg);cursor:pointer;list-style:none}
+.datoQue{margin-top:6px;font-size:13px;line-height:1.4;color:var(--fg)}.msg.in .dato[title]{cursor:help}
+.dudas a{color:var(--ok)}.dudas [hidden]{display:none}#dudasN{align-self:center;font-size:14px;color:var(--dim)}#tab-dudas .nodosBusca{margin-bottom:32px}.dudas ol{margin:0 0 12px;padding-left:22px}.dudas li{margin:0 0 6px;padding-left:4px}.dudas .r button{min-height:44px;padding:0 16px}.dudas details{max-width:76ch}.dudas summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 0;font-size:16px;font-weight:600;line-height:1.35;color:var(--fg);cursor:pointer;list-style:none}
 .dudas summary::-webkit-details-marker{display:none}.dudas summary::before{content:'›';flex:none;width:12px;color:var(--ok);font-size:22px;line-height:1;transition:transform .15s}.dudas details[open]>summary::before{transform:rotate(90deg)}
 .dudas .r{padding:0 0 18px 24px;font-size:15px;line-height:1.6;color:var(--fg)}.dudas .r p{margin:0 0 12px}.dudas .r>:last-child{margin-bottom:0}
 .dudas dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:0 0 12px}.dudas :is(dt,dd){margin:0;font-size:15px!important}.dudas dt{font-weight:650}
@@ -1498,6 +1499,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       <div>
         <h2 class="statsTitle">Nodos</h2>
         <div class="statsSub" id="nodosSub" role="status">Lo que oyen tus WIO por radio.</div>
+        <a class="linklike" href="#dudas" data-duda="d-aparatos">Qué es cada aparato</a>
       </div>
       <div class="statsActions">
         <button id="nodosActualizar" title="Volver a leer la agenda del WIO conectado">Actualizar</button>
@@ -1633,6 +1635,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       <div>
         <h2 class="statsTitle">Analítica de radio</h2>
         <div class="statsSub" id="statsSub">Medidas reales de cada paquete que oye tu nodo, no texto del chat.</div>
+        <a class="linklike" href="#dudas" data-duda="d-numeros">Qué significan estos números</a>
       </div>
       <div class="statsActions">
         <select id="statsRange" title="Periodo a analizar" aria-label="Periodo a analizar">
@@ -2048,6 +2051,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="statsSub">Cómo funciona MeshCore, cómo se escribe, qué cuentan las webs de la red y qué se sabe de ti. Pulsa una pregunta.</div>
       </div>
     </div>
+    <div class="nodosBusca"><input type="text" enterkeyhint="search" id="dudasFiltro" aria-label="Buscar en las dudas" placeholder="Buscar: saltos, mapa, privado…" autocomplete="off"><span id="dudasN" role="status"></span></div>
     <div class="dudas">
 
       <section><h3>Lo básico</h3>
@@ -2055,7 +2059,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <p>Una red de radio para escribirse sin internet, sin tarjeta SIM y sin operador. Cada equipo habla con los que tiene cerca, y los repetidores llevan el mensaje más lejos.</p>
         <p>Este panel es solo la ventana desde la que ves y usas tu parte. La red sigue funcionando aunque el panel esté apagado.</p>
       </div></details>
-      <details><summary>¿Qué es cada aparato?</summary><div class="r">
+      <details id="d-aparatos"><summary>¿Qué es cada aparato?</summary><div class="r">
         <dl>
           <dt>WIO</dt><dd>Tu equipo para leer y escribir. Habla por Bluetooth con un puente (la Raspberry o un PC), que lo trae al panel. No reenvía los mensajes de otros.</dd>
           <dt>Repetidor</dt><dd>Un equipo fijo, casi siempre en alto, que reenvía lo que oye. Es el que da alcance a la red.</dd>
@@ -2082,7 +2086,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <p>El saludo con el que un equipo dice «estoy aquí»: lleva su nombre, su clave pública, qué tipo de equipo es y, solo si lo tiene activado, su posición. Quien lo oye lo apunta en su agenda.</p>
         <p>Los repetidores se anuncian solos cada cierto tiempo. Un equipo personal, como un WIO, solo cuando tú lo pides.</p>
       </div></details>
-      <details><summary>¿Qué significan SNR, RSSI y los demás números?</summary><div class="r">
+      <details id="d-numeros"><summary>¿Qué significan SNR, RSSI y los demás números?</summary><div class="r">
         <dl>
           <dt>SNR</dt><dd>Cuánto destaca la señal sobre el ruido. Más alto, mejor. Por encima de 5 es muy buena; por debajo de 0 aún se entiende, pero va justa.</dd>
           <dt>RSSI</dt><dd>La fuerza con la que llega, en dBm. Cuanto más cerca de 0, más fuerte: −70 es mejor que −110.</dd>
@@ -2171,18 +2175,18 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <p>Cada línea une dos equipos que se han oído. El color es la calidad de la señal (SNR). «En ambos sentidos» es que se oyen los dos; «en un solo sentido», que uno oye al otro pero no al revés. Suele pasar cuando uno está más alto o emite con más potencia.</p>
       </div></details>
       <details><summary>¿Tengo que apuntarme para salir en ellas?</summary><div class="r">
-        <p>No. Si un observador oye tu anuncio, tu equipo puede salir con su nombre, sin que hagas nada. En el mapa solo sale si además comparte su posición.</p>
+        <p>No. Si un observador oye tu anuncio, tu equipo puede salir con su nombre, sin que hagas nada. En el mapa solo sale si además comparte su ubicación.</p>
         <p>Para usar la red no te hacen falta esas webs. Sirven para curiosear y para ver si tu repetidor llega lejos.</p>
       </div></details>
 
       </section><section><h3>Tu ubicación y tu privacidad</h3>
       <details><summary>¿Se puede saber dónde estoy?</summary><div class="r">
-        <p>Un WIO solo dice dónde está si tiene activado compartir la posición. El panel lo mira cada vez que se conecta: lo tienes en Gestión → Equipos, en «Tu ubicación». Si la comparte, te avisa y ahí mismo lo cortas.</p>
+        <p>Un WIO solo dice dónde está si tiene activado compartir la ubicación. El panel lo mira cada vez que se conecta: lo tienes en Gestión → Equipos, en «Tu ubicación». Si la comparte, te avisa y ahí mismo lo cortas.</p>
         <p><button type="button" id="duda-ubi">Ver mi ubicación</button></p>
         <p>Aun sin compartirla, se puede adivinar la <b>zona</b>: los mensajes llevan apuntados los repetidores por los que pasan, y el primero suele ser uno que te queda cerca. Eso es parte de cómo funciona la red y no se puede quitar.</p>
       </div></details>
       <details><summary>¿Y mi repetidor?</summary><div class="r">
-        <p>Un repetidor sí suele anunciar su posición, porque ayuda a los demás a entender la red, y sale en los mapas públicos. Si está en tu casa, ponle un punto aproximado, como el centro del pueblo. Se cambia en la app oficial de MeshCore, en los ajustes del repetidor; desde este panel no.</p>
+        <p>Un repetidor sí suele anunciar su ubicación, porque ayuda a los demás a entender la red, y sale en los mapas públicos. Si está en tu casa, ponle un punto aproximado, como el centro del pueblo. Se cambia en la app oficial de MeshCore, en los ajustes del repetidor; desde este panel no.</p>
         <p>Lo que ya se haya publicado puede tardar en desaparecer de las webs, y no depende de ti.</p>
       </div></details>
       <details><summary>¿Quién puede leer lo que escribo?</summary><div class="r">

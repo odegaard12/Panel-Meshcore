@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.63.0';
+const PANEL_VERSION='1.63.1';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -1657,8 +1657,8 @@ function datosHtml(e,at){
   if(e.cls==='in'){
     const snr=e.snr!=null?e.snr:(m.match(/SNR (-?\d+(?:[.,]\d+)?)/)||[])[1], via=(m.match(/· vía (.+)$/)||[])[1];
     const z=situa(e); if(z) h+=chip(zonaNombre(z),'zona','Zona aproximada: la del primer repetidor que lo recogió');
-    if(e.hops!=null) h+=chip(textoSaltos(e.hops),'','Repetidores por los que pasó');
-    if(snr!=null){ const v=+String(snr).replace(',','.'); h+=chip(String(v).replace('.',',')+' dB',v>=5?'bien':v>=0?'justo':'mal','Señal sobre ruido (SNR) con la que lo oyó tu WIO'); }
+    if(e.hops!=null) h+=chip(textoSaltos(e.hops),'','Repetidores por los que pasó hasta tu WIO');
+    if(snr!=null){ const v=+String(snr).replace(',','.'); h+=chip(String(v).replace('.',',')+' dB',v>=5?'bien':v>=0?'justo':'mal','Lo clara que le llegó la señal a tu WIO (SNR). Más de 5 es muy buena; menos de 0, justa'); }
     if(via) h+=chip(via,'via','WIO que lo oyó');
   }else{
     const por=(m.match(/enviado por ([^·]+)/)||[])[1];
@@ -2636,6 +2636,20 @@ function gestionIr(g,foco){
   try{ localStorage.setItem('meshcore-gestion-sub',g); }catch(e){}
 }
 $('#duda-ubi').onclick=()=>{ showTab('gestion'); gestionIr('equipos',true); };
+// Los enlaces «Qué significa…» abren su pregunta en Dudas; el buscador deja solo las que llevan esas palabras.
+document.querySelectorAll('[data-duda]').forEach(a=>a.onclick=e=>{
+  e.preventDefault(); showTab('dudas'); $('#dudasFiltro').value=''; filtrarDudas();
+  const d=document.getElementById(a.dataset.duda); d.open=true; d.scrollIntoView({block:'center'}); d.querySelector('summary').focus({preventScroll:true});
+});
+function filtrarDudas(){
+  const pal=plano($('#dudasFiltro').value).split(/\s+/).filter(Boolean); let n=0;
+  document.querySelectorAll('.dudas section').forEach(s=>{
+    let hay=0; s.querySelectorAll('details').forEach(d=>{ const t=plano(d.textContent), si=pal.every(p=>t.includes(p)); d.hidden=!si; hay+=si; });
+    s.hidden=!hay; n+=hay;
+  });
+  $('#dudasN').textContent=!pal.length?'':n===1?'1 pregunta':n?n+' preguntas':'Nada con esas palabras. Prueba con otra.';
+}
+$('#dudasFiltro').oninput=filtrarDudas;
 function gestionAnima(){ const e=$('#gestionGrid'); e.classList.remove('subIn'); void e.offsetWidth; e.classList.add('subIn'); }
 document.querySelectorAll('#gestionTabs button').forEach(b=>{
   b.onclick=()=>{ gestionIr(b.dataset.sub); gestionAnima(); gestionAlAbrir(); };
@@ -3528,6 +3542,14 @@ $('#chatBox').addEventListener('click',e=>{
   if(rt){ e.stopPropagation(); rutaMensaje(rt.closest('.msg')); return; }
   const re=e.target.closest('.reenviar');
   if(re){ e.stopPropagation(); enviarMensaje(re.closest('.msg').querySelector('.body').textContent); return; }
+  const dt=e.target.closest('.dato[title]');   // en el móvil no hay ratón que enseñe el título: se dice al tocar
+  if(dt){
+    e.stopPropagation();
+    const m=dt.closest('.msg'), ya=m.querySelector('.datoQue'), t=dt.textContent+': '+dt.title+'.', otra=ya?.textContent!==t;
+    $('#chatBox .datoQue')?.remove();
+    if(otra){ dt.closest('.meta').insertAdjacentHTML('afterend','<div class="datoQue" role="status">'+esc(t)+'</div>'); m.scrollIntoView({block:'nearest'}); }
+    return;
+  }
   const bt=e.target.closest('.resp'); if(!bt) return;
   e.stopPropagation();
   const m=bt.closest('.msg'); const quien=m.dataset.quien||m.querySelector('.who b')?.textContent||'';
