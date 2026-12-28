@@ -3,6 +3,7 @@
 #   MESHCORE_WIO1_NAME='MeshCore-UNO' MESHCORE_WIO2_NAME='-' bash bridge/instalar-puente-pi.sh
 #       ('-' = no hay segundo WIO; MESHCORE_BLE_PIN si no es 123456). La próxima vez ya no hace falta repetirlos.
 #   bash bridge/instalar-puente-pi.sh --medir    no instala nada: dice con qué señal oye la Raspberry a cada WIO
+#       (conectados no se anuncian: se los pide un minuto al PC y se los devuelve)
 #   bash bridge/instalar-puente-pi.sh --quitar   lo deja como estaba
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,25 +20,52 @@ fi
 
 if [ "${1:-}" = --medir ]; then
   exec "$ROOT/bridge/.venv/bin/python" - <<'PY'
-import asyncio, statistics
+import asyncio, json, statistics, urllib.request
+from pathlib import Path
 from bleak import BleakScanner
 
-oido = {}
+oido, otros = {}, set()
+
+def api(ruta, cuerpo=None):
+    r = urllib.request.Request('http://127.0.0.1:8780/api/ble' + ruta, None if cuerpo is None else json.dumps(cuerpo).encode(),
+                               {'X-MeshCore-Token': (Path.home() / '.meshcore-ble-token').read_text().strip(), 'Content-Type': 'application/json'})
+    return json.load(urllib.request.urlopen(r, timeout=15))
+
+def pausa(idx, on):
+    try:
+        api(f'/wio/{idx}/pausa', {'on': on})
+    except Exception as e:
+        print(f'WIO{idx}: no se pudo ' + ('soltar' if on else 'devolver: en el panel, «Lo he encendido»') + f' ({e})')
 
 def anuncio(disp, a):
     nombre = a.local_name or disp.name or disp.address
     if 'meshcore' in nombre.lower() or any(u.lower().startswith('6e400001') for u in a.service_uuids):
         oido.setdefault(nombre, []).append(a.rssi)
+    else:
+        otros.add(disp.address)
 
 async def main():
-    print('Escuchando 20 segundos...', flush=True)
-    async with BleakScanner(anuncio):
-        await asyncio.sleep(20)
+    try:
+        cogidos = [w['idx'] for w in api('/status')['wios'] if w.get('connected')]
+    except Exception:
+        cogidos = []   # sin el gateway en marcha se mide igual
+    try:
+        for i in cogidos:
+            pausa(i, True)
+        if cogidos:
+            await asyncio.sleep(6)
+        print('Escuchando 20 segundos...', flush=True)
+        async with BleakScanner(anuncio):
+            await asyncio.sleep(20)
+    finally:
+        for i in cogidos:
+            pausa(i, False)
     for nombre, v in sorted(oido.items()):
         s = statistics.median(v)
         print(f'{nombre}: {s:.0f} dBm, ' + ('llega bien' if s >= -78 else 'llega justo: se cortará a ratos, acércalos' if s >= -88 else 'demasiado lejos para este Bluetooth'))
     if not oido:
-        print('No se oye ningún WIO. Si está encendido, o queda lejos o ya está conectado al PC o al móvil: conectado no se anuncia.')
+        print('No se oye ningún WIO' + (f', y sí otros {len(otros)} aparatos: el Bluetooth funciona. ' if otros else ' ni ningún otro aparato: puede que falle el Bluetooth. ')
+              + 'Si el WIO está encendido, o queda lejos o lo tiene cogido la app del móvil (conectado no se anuncia).')
 
 asyncio.run(main())
 PY

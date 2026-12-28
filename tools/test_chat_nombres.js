@@ -7,8 +7,8 @@ const guardado = {}, agenda = [];
 const localStorage = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } };
 const red = [];
 const f = new Function('localStorage', 'WIOS', 'contactosChat', 'nodosUnidos', 'const REPEATER_POS=[42.6,-8.7], esMio=n=>n==="YO", $=()=>({}), rehacerChat=()=>{};' + trozo('const ZONAS=[', '// Sin elección guardada') + 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
-  trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') +
-  'return {situador,verZona:(z,l)=>{ zonaChat=z; situa=situador(l); return l.filter(seVe).map(e=>e.text); },mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda, () => red);
+  trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') + trozo('const ratosMudos=', 'function ratoSordo') +
+  'return {ratosMudos,resumenSordo,situador,verZona:(z,l)=>{ zonaChat=z; situa=situador(l); return l.filter(seVe).map(e=>e.text); },mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda, () => red);
 
 
 // Zona de un mensaje: la del primer repetidor conocido; si no, la de otros mensajes suyos. Lo tuyo, los privados y lo que te menciona se ven siempre.
@@ -21,6 +21,13 @@ const deZona = f.situador(zl), solo = z => f.verZona(z, zl).map(t => t.match(/\d
 assert.deepStrictEqual(zl.map(deZona), ['por', 'por', 'gal', 'ast', '', 'gal', 'por', '', '']);
 assert.deepStrictEqual(['', 'gal', 'esp', 'por'].map(solo), ['123456789', '36789', '346789', '12789']);
 f.verZona('', zl);
+// Horas sin radio en 7 días: lo de antes no cuenta, y de un rato a caballo solo la parte de dentro.
+const hoy = 1e9, dia_ = 86400;
+// Lo que el WIO guardó y entregó después no se anuncia como perdido; lo mío enviado no cuenta como oído.
+assert.deepStrictEqual(f.ratosMudos([[10, 20], [30, 40]], [{ cls: 'in', at: 15000 }, { cls: 'out', at: 35000 }]), [[30, 40]]);
+assert(f.resumenSordo([], hoy).startsWith('Ningún rato'));
+assert(f.resumenSordo([[hoy - 9 * dia_, hoy - 8 * dia_], [hoy - 8 * dia_, hoy - 7 * dia_ + 3600], [hoy - 5400, hoy - 1800]], hoy).startsWith('2 h en 2 ratos.'));
+assert(f.resumenSordo([[hoy - 1500, hoy]], hoy).startsWith('25 min en 1 rato.'));
 // De un repetidor que no está en la agenda, la zona sale de los que van pegados a él: dos veces o más y 4 de cada 5 iguales.
 guardado['meshcore-juntos'] = JSON.stringify({ f001: { aa01: 4, cc01: 1 }, f002: { aa01: 1 }, f003: { aa01: 1, bb01: 1 }, f004: { '9999': 9 } });
 assert.deepStrictEqual(['f001', 'f002', 'f003', 'f004', 'f001 bb01'].map((c, i) => f.situador([ch('X' + i + ': a', c)])(ch('X' + i + ': a', c))), ['por', '', '', '', 'por']);

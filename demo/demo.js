@@ -229,7 +229,7 @@
     switch (ruta) {
       case '/status': return { ok: true, relay: true, relay_since: INICIO - 5400, puentes: [{ nombre: 'Raspberry', desde: INICIO - 5400, wios: [1, 2].filter(i => estado(i).connected) }], msg_seq: seq, wios: [estado(1), estado(2)], devices: {} };
       case '/chat':
-        if (metodo === 'GET') return { ok: true, log: LOG.slice().sort((x, y) => x.at - y.at), seq, sordo: [[INICIO - 8400, INICIO - 7260]], canales: { 2: CANALES }, borrado: 0, caduca };
+        if (metodo === 'GET') return { ok: true, log: LOG.slice().sort((x, y) => x.at - y.at), seq, sordo: [[INICIO - 8700, INICIO - 7260]], canales: { 2: CANALES }, borrado: 0, caduca };
         for (const e of b.entries || []) if (!LOG.some(x => x.at === e.at && x.text === e.text && x.kind === e.kind)) { LOG.push(e); if (e.cls !== 'in') nuevo({ entrada: e }); }
         return { ok: true, n: LOG.length };
       case '/chat/borrar': {

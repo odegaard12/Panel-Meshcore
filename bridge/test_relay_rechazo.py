@@ -66,6 +66,9 @@ async def main():
     assert len(avisos) == 1, lineas
     assert '127.0.0.1' in avisos[0] and 'MESHCORE_RELAY_IP' in avisos[0], avisos
     assert esperas[:4] == [30] * 4, esperas
+    class Clave:
+        host, port, ssl, is_ssl = '192.0.2.1', 443, True, True
+    assert r.motivo_gateway(r.aiohttp.ClientConnectorError(Clave, OSError(110, 'x')))[0].startswith('la Raspberry no contesta en 192.0.2.1:443')
     assert r.motivo_gateway(OSError('sin red')) == ('sin red', r.RETRY)
     print('OK: el rechazo se explica una vez y entra solo al permitirlo')
 

@@ -701,6 +701,8 @@ def motivo_gateway(exc: Exception) -> tuple[str, float]:
         # Visto el 26/12/2026: el PC pasó de la wifi al cable, cambió de IP y el puente quedó fuera sin decir por qué.
         return ('la Raspberry rechaza a este equipo (403): sale con la IP %s y no está entre las permitidas. '
                 'Si ha cambiado de wifi a cable, añádela con MESHCORE_RELAY_IP en deploy/apply-nginx.sh' % ip_de_salida(GATEWAY_WS), 30)
+    if isinstance(exc, aiohttp.ClientConnectorError):   # su texto trae el objeto TLS entero y no dice nada
+        return f'la Raspberry no contesta en {exc.host}:{exc.port} (¿apagada, o este equipo en otra red?)', RETRY
     return str(exc) or type(exc).__name__, RETRY
 
 

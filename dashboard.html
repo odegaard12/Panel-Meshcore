@@ -710,6 +710,8 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .dlgBt .peligro{background:#f26b6b;color:#1d0505;border-color:transparent;font-weight:600}
 .msg.sys.daysep#chatNuevos span{background:rgba(63,214,122,.16);color:#3fd67a}
 #tab-chat .msg.sordo{align-self:stretch;max-width:none;margin:10px 0;padding:8px 12px;background:#2a2210;color:#f2b23a;font-size:13px;font-style:normal;text-align:left}
+#sinRed{position:fixed;left:0;right:0;bottom:0;max-width:none;z-index:1300;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#f2b23a;color:#11161a;font-size:15px;font-weight:600;text-align:center}
+body:has(#sinRed:not([hidden])) .wrap{padding-bottom:72px}
 /* Botones de zona, los mismos en el mapa y en el chat */
 .zonas{display:flex;overflow-x:auto;scrollbar-width:none;background:var(--raise);width:max-content;max-width:100%}.zonas[hidden],.zonas:empty{display:none}
 .zonas button{height:36px;padding:0 12px;border:0;border-radius:0;background:transparent;color:var(--dim);font:600 14px var(--sans,system-ui);white-space:nowrap;cursor:pointer}
@@ -1191,6 +1193,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
   <nav class="top" aria-label="Enlaces">
     <a id="cfg-terminal" href="#" target="_blank" rel="noopener" hidden>Terminal →</a></nav>
 </header>
+<p id="sinRed" role="status" hidden></p>
 
 <div class="wrap" role="main" id="contenido" tabindex="-1">
   <section class="tabview on" id="tab-equipos">
@@ -1938,6 +1941,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="gtit"><h3 class="n" id="g-t-relay">Puente Bluetooth</h3><span class="gchip off" id="g-relay-chip" role="status">—</span></div>
         <p class="gsub">El equipo que habla con tus WIO por Bluetooth: la propia Raspberry, un PC, o los dos (si uno se va, sigue el otro).</p>
         <div class="gfilak"><div><div class="t">Enlace con la Raspberry</div><div class="d" id="g-relay-txt">—</div></div></div>
+        <div class="gfilak"><div><div class="t">Sin conexión con el WIO en los últimos 7 días</div><div class="d" id="g-sordo">—</div></div></div>
         <div class="gfilak"><div><div class="t">Si cambias de PC</div><div class="d">Hay que decirle a la Raspberry la IP del nuevo y reiniciar el relay.</div></div><a class="gboton" href="https://github.com/odegaard12/Panel-Meshcore#readme" target="_blank" rel="noopener">Ver la guía ↗</a></div>
       </div>
 

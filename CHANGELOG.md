@@ -3,6 +3,27 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.60.0] - 2026-12-28
+
+### Añadido
+
+- Gestión → Equipos → Puente Bluetooth: cuántas horas se ha estado sin conexión con el WIO en los últimos 7 días.
+- Si la Raspberry deja de contestar con el panel abierto, una franja lo dice en todas las pestañas y desde qué hora es
+  lo que se ve. Antes el chat aconsejaba apagar y encender el WIO, que no tenía la culpa.
+- `instalar-puente-pi.sh --medir` pide los WIO al PC mientras mide y se los devuelve al acabar. Si no los oye, dice
+  si oye otros aparatos: así se sabe si el WIO queda lejos o si falla el Bluetooth.
+
+### Corregido
+
+- El chat ya no dice «Pueden faltar mensajes» si no faltan: un WIO encendido guarda hasta 256 y los entrega al volver
+  la conexión. Solo se señalan los ratos de los que no llegó nada.
+- Tras un corte de luz, una línea a medio escribir en el histórico o en el registro de radio ya no los deja vacíos
+  ni se lleva por delante la muestra siguiente.
+- Recién arrancada, la Raspberry espera a tener la hora de la red antes de recoger mensajes: quedaban con la de antes
+  del corte.
+- Con la Raspberry apagada, entrando por un túnel sale la página propia (y vuelve sola) en vez de su error 5xx.
+- El registro del puente dice que la Raspberry no contesta, sin volcar el error interno.
+
 ## [1.59.0] - 2026-12-28
 
 ### Añadido

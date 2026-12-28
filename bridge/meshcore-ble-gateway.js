@@ -237,7 +237,7 @@
   async function refreshGatewayUnaVez(){
     try{
       const s=await api('/status');
-      let cambiaMapa=false; window.panelSinRed=false;
+      let cambiaMapa=false; window.panelSinRed=false; if(typeof pintarSinRed==='function') pintarSinRed();
       if(typeof recogerMensajes==='function') recogerMensajes(s.msg_seq);
       gatewayOnline=true;
       if(typeof hayRelay!=='undefined') hayRelay=!!s.relay;
@@ -278,7 +278,7 @@
       if(cambiaMapa&&typeof refreshMarkers==='function') refreshMarkers();   // pin verde o gris, al momento
       if(typeof refreshChatUI==='function') refreshChatUI();
     }catch(e){
-      gatewayOnline=false; window.panelSinRed=true;
+      gatewayOnline=false; window.panelSinRed=true; if(typeof pintarSinRed==='function') pintarSinRed();
       let habia=false;
       for(const idx of WIOS){
         setWConnectedUI(idx,false);

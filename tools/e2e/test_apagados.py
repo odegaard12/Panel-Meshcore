@@ -85,6 +85,19 @@ with sync_playwright() as p:
             pg.evaluate("showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()")
             pg.wait_for_timeout(600)
             pg.screenshot(path=os.environ['E2E_FOTOS'] + '/puente-w-%d.png' % ancho)
+        # La Raspberry deja de contestar: se dice en todas las pestañas, sin echar la culpa al WIO, y se quita solo.
+        pg.route('**/api/**', lambda r: r.abort())
+        pg.locator('#sinRed', has_text='Sin conexión con la Raspberry').wait_for(state='visible', timeout=25000)
+        for tab in ('equipos', 'chat', 'nodos', 'stats', 'gestion'):
+            pg.evaluate("showTab('%s')" % tab)
+            exige(pg.is_visible('#sinRed'), '%d: en %s no dice que falta la Raspberry' % (ancho, tab))
+        exige('A tus WIO no les pasa nada' in pg.text_content('#chatNote'), '%d: el chat culpa al WIO' % ancho)
+        pg.evaluate("gestionIr('repetidor')")
+        exige('La Raspberry no contesta' in pg.text_content('#g-sesion-estado'), '%d: Gestión culpa al WIO' % ancho)
+        pg.locator('#status-w1', has_text='no se sabe').wait_for(state='attached', timeout=15000)
+        exige(pg.evaluate("document.querySelector('#sinRed').offsetWidth >= innerWidth - 20"), '%d: la franja no cruza la pantalla' % ancho)
+        pg.unroute('**/api/**')
+        pg.locator('#sinRed').wait_for(state='hidden', timeout=15000)
         S.ESTADO['relay'] = True
         exige(not errores, '%d: errores de JavaScript %s' % (ancho, errores))
         pg.close()

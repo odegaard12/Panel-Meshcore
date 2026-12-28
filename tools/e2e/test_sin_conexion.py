@@ -16,6 +16,11 @@ class Pi(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
     def do_GET(self):
+        if caida == 502:                 # el túnel contesta por ella con su página de error
+            self.send_response(502)
+            self.send_header('Content-Length', '3')
+            self.end_headers()
+            return self.wfile.write(b'502')
         if caida:                        # como una Pi apagada: corta sin contestar
             self.close_connection = True
             return self.connection.close()
@@ -46,6 +51,11 @@ with sync_playwright() as p:
         if FOTOS:
             pg.screenshot(path=os.path.join(FOTOS, f'sin-conexion-{nombre}.png'))
         caida = False                    # vuelve la Pi: nadie toca nada
+        pg.wait_for_function("document.title === 'panel'", timeout=30000)
+        caida = 502
+        pg.goto(url)
+        assert pg.inner_text('h1') == 'El panel no contesta', pg.content()[:200]
+        caida = False
         pg.wait_for_function("document.title === 'panel'", timeout=30000)
     b.close()
 print('OK sin conexión: página propia y vuelta sola')

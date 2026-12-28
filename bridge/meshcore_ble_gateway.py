@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.59.0'
+PANEL_VERSION = '1.60.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -215,6 +215,23 @@ def _escribir(path: Path, texto: str) -> None:
         os.fsync(fh.fileno())
     _privado(tmp)
     tmp.replace(path)
+
+
+def leer_lineas(path: Path) -> list:
+    """Las líneas de un .jsonl. Tras un corte de luz la última puede acabar en basura: se salta esa, no el fichero entero."""
+    return path.read_text(encoding='utf-8', errors='replace').split('\n')[:-1]
+
+
+def cerrar_linea(path: Path) -> None:
+    """Lo que quedó a medio escribir se cierra, para que la siguiente línea no se pegue a él y se pierdan las dos."""
+    with contextlib.suppress(OSError), path.open('rb+') as fh:
+        if fh.seek(0, 2) and fh.seek(-1, 2) >= 0 and fh.read(1) != b'\n':
+            fh.write(b'\n')
+
+
+def hora_sin_poner() -> bool:
+    """La Raspberry no tiene pila de reloj: recién arrancada va con la hora de antes del corte hasta que la coge de la red."""
+    return os.name == 'posix' and time.monotonic() < 180 and not Path('/run/systemd/timesync/synchronized').exists()
 
 
 def guardar_dispositivos(d: dict) -> None:
@@ -333,8 +350,9 @@ class RelayGateway:
         self.relay_since = 0.0
 
     def _cargar_rx_log(self):
+        cerrar_linea(RX_LOG_FILE)
         with contextlib.suppress(Exception):
-            for linea in RX_LOG_FILE.read_text().splitlines():
+            for linea in leer_lineas(RX_LOG_FILE):
                 with contextlib.suppress(Exception):
                     self.rx_log.append(json.loads(linea))
             self._reescribir_rx_log()
@@ -607,6 +625,7 @@ class Monitor:
         self.target = None  # {'idx': 1|2, 'pubkey': hex}
         self.last_sample_at = 0.0
         self.last_error = ''
+        cerrar_linea(self.path)
         if self.target_file.exists():
             with contextlib.suppress(Exception):
                 self.target = json.loads(self.target_file.read_text())
@@ -631,7 +650,7 @@ class Monitor:
 
     def _trim(self):
         with contextlib.suppress(Exception):
-            lines = self.path.read_text().splitlines()
+            lines = leer_lineas(self.path)
             if len(lines) > self.MAX_LINES * 1.1:   # con margen: recortar en cada muestra eran 8 MB a la tarjeta cada 15 min
                 _escribir(self.path, '\n'.join(lines[-self.MAX_LINES:]) + '\n')
 
@@ -640,7 +659,7 @@ class Monitor:
             return []
         out = []
         with contextlib.suppress(Exception):
-            for line in self.path.read_text().splitlines()[-limit:]:
+            for line in leer_lineas(self.path)[-limit:]:
                 with contextlib.suppress(Exception):
                     out.append(json.loads(line))
         return out
@@ -1316,7 +1335,7 @@ class Cuidador:
 
     def oye(self, ahora: float):
         """Un WIO acaba de contestar. Si llevaba rato sin hacerlo ninguno (PC dormido, puente o WIO apagado), se apunta:
-        el nodo guarda pocos mensajes en su cola y el chat no puede hacer como si nadie hubiera hablado."""
+        si el WIO estaba apagado, el chat no puede hacer como si nadie hubiera hablado."""
         rato = self.oyo and ahora - self.oyo > self.SORDO_MIN
         if rato:
             self.ratos = (self.ratos + [[int(self.oyo), int(ahora)]])[-100:]
@@ -1444,8 +1463,9 @@ class Cuidador:
                 with contextlib.suppress(Exception):
                     chat.caducar()
             self.avisar.clear()
-            for idx in CHANNELS:
-                await self.atender(idx)
+            if not hora_sin_poner():   # lo recogido ahora se quedaría con una hora falsa; el WIO lo guarda
+                for idx in CHANNELS:
+                    await self.atender(idx)
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self.avisar.wait(), 3)
 

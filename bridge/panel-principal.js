@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.59.0';
+const PANEL_VERSION='1.60.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -1672,12 +1672,20 @@ function separarDia(at){
   box.dataset.lastDay=dia;
   box.insertAdjacentHTML('beforeend','<div class="msg sys daysep"><span>'+esc(etiquetaDia(at))+'</span></div>');
 }
-// Ratos en que no se pudo hablar con ningún WIO: se dicen donde caen, para no creer que no habló nadie.
+// Ratos sin poder hablar con ningún WIO. Si siguió encendido guarda los mensajes (hasta 256) y los da al volver:
+// solo se dicen los ratos de los que no llegó nada, que es cuando no se sabe si nadie habló o si estaba apagado.
+const ratosMudos=(ratos,log)=>ratos.filter(([a,b])=>!log.some(e=>e.cls==='in'&&e.at>=a*1000&&e.at<=b*1000));
 function textoSordo([a,b]){
   const hora=t=>new Date(t*1000).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}), dia=t=>new Date(t*1000).toLocaleDateString('es-ES',{day:'numeric',month:'long'});
-  return 'Sin radio '+(dia(a)===dia(b)?'de '+hora(a)+' a '+hora(b):'desde las '+hora(a)+' del '+dia(a)+' hasta las '+hora(b)+' del '+dia(b))+'. Pueden faltar mensajes.';
+  return (dia(a)===dia(b)?'De '+hora(a)+' a '+hora(b):'Desde las '+hora(a)+' del '+dia(a)+' hasta las '+hora(b)+' del '+dia(b))+' no llegó nada: el WIO estaba sin conexión, quizá apagado.';
 }
-function ratoSordo(r){ $('#chatBox').insertAdjacentHTML('beforeend','<div class="msg sys sordo" title="El puente, el PC o el WIO estaban apagados o dormidos: el WIO guarda pocos mensajes">'+textoSordo(r)+'</div>'); }
+// Cuánto se ha estado sin hablar con el WIO en una semana: dice si el PC que hace de puente se duerme.
+function resumenSordo(ratos,ahora){
+  const desde=ahora-7*86400, l=ratos.filter(r=>r[1]>desde), m=Math.round(l.reduce((s,r)=>s+r[1]-Math.max(r[0],desde),0)/60);
+  if(!l.length) return 'Ningún rato de más de 20 minutos apuntado.';
+  return (m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''))+' en '+l.length+(l.length===1?' rato':' ratos')+'. Si el WIO sigue encendido guarda los mensajes y los entrega al volver; las medidas de radio y del repetidor de esos ratos se pierden.';
+}
+function ratoSordo(r){ $('#chatBox').insertAdjacentHTML('beforeend','<div class="msg sys sordo" title="Encendido y sin conexión, el WIO guarda los mensajes y los entrega después">'+textoSordo(r)+'</div>'); }
 // Añade una burbuja (o un aviso) al final de la conversación abierta.
 function burbuja(e,nuevo){
   const box=$('#chatBox'), at=e.at||atDesdeMeta(e.meta), d=document.createElement('div');
@@ -1762,7 +1770,7 @@ function rehacerChat(){
   if(!log.length) box.innerHTML='<div class="vacio">'+(q?'Nada con «'+esc(chatBusca)+'» en esta conversación.':
     convSel&&!convPk&&repes.has(convSel)?'Hay varios contactos que se llaman «'+esc(convSel)+'».<br>Elige cuál en «+ Privado».':convSel?'Aún no habéis hablado. Escribe abajo para empezar.':todos.length?'Ningún mensaje de esta zona todavía.':'Aún no ha llegado nada a este canal.<br>Los mensajes se recogen solos, también con el panel cerrado.')+'</div>';
   let linea=null;
-  const ratos=q||convSel||!log.length?[]:(leeLocal('meshcore-sordo')||[]).filter(r=>r[0]*1000>=(log[0].at||0));
+  const ratos=q||convSel||!log.length?[]:ratosMudos(leeLocal('meshcore-sordo')||[],fuente).filter(r=>r[0]*1000>=(log[0].at||0));
   for(const e of log){
     while(ratos.length&&(e.at||0)>=ratos[0][0]*1000) ratoSordo(ratos.shift());
     if(e===nuevos[0]&&viendoChat()){
@@ -2684,12 +2692,13 @@ function gestionSync(){
   });
   const rel=(($('#status-relay')||{}).textContent||'—').trim(), rc=$('#g-relay-chip');
   $('#g-relay-txt').textContent=rel+(/^Ninguno/.test(rel)?'. '+QUE_MIRAR_PUENTE:'');
+  $('#g-sordo').textContent=resumenSordo(leeLocal('meshcore-sordo')||[],Date.now()/1000);
   const ok=rel!=='—'&&!/^(Ninguno|sin conexión)/i.test(rel);
   rc.className='gchip '+(ok?'ok':(rel==='—'?'off':'warn')); rc.textContent=ok?'● Conectado':(rel==='—'?'—':'● Sin enlace');
   gestionRepetidorEstado();
   // Sin ningún WIO no se puede abrir sesión: se dice antes de escribir la contraseña.
   const e=$('#g-sesion-estado'), hay=WIOS.some(i=>$('#devpanel-w'+i).classList.contains('online'));
-  if(!hay && (e.hidden||!e.textContent)){ e.hidden=false; e.className='gsub gestado'; e.dataset.previo='1'; e.textContent=hayRelay?'Ahora no hay ningún WIO conectado: enciende uno para poder abrir la sesión.':'El PC del Bluetooth no está conectado: sin él no se puede hablar con el repetidor.'; }
+  if(!hay && (e.hidden||!e.textContent||e.dataset.previo)){ e.hidden=false; e.className='gsub gestado'; e.dataset.previo='1'; e.textContent=window.panelSinRed?'La Raspberry no contesta: hasta que vuelva no se puede abrir la sesión.':hayRelay?'Ahora no hay ningún WIO conectado: enciende uno para poder abrir la sesión.':'El PC del Bluetooth no está conectado: sin él no se puede hablar con el repetidor.'; }
   else if(hay && e.dataset.previo){ delete e.dataset.previo; e.hidden=true; e.textContent=''; }
 }
 function gestionDatos(){
@@ -3622,7 +3631,19 @@ async function updateStatusBar(){
     marcaTab('rak', rakVivo, null);
     $('#devtabdot-rak')?.classList.toggle('warn', !rakVivo && !!rakResumen);
 
-  }catch(e){ relayEl.textContent='sin conexión al puente'; relayEl.style.color='var(--err)'; }
+  }catch(e){ relayEl.textContent='sin conexión con la Raspberry'; relayEl.style.color='var(--err)';
+    WIOS.forEach(i=>{ const el=$('#status-w'+i); if(el){ el.textContent='no se sabe'; el.style.color='var(--dim)'; el.title='La Raspberry no contesta'; } });
+  }
+}
+// La Raspberry no contesta: se dice en todas las pestañas, porque lo que se ve es lo último guardado. Un fallo suelto no cuenta.
+let ultimaRed=Date.now();
+function pintarSinRed(){
+  const el=$('#sinRed');
+  if(!window.panelSinRed){ ultimaRed=Date.now(); el.hidden=true; return; }
+  if(!el.hidden||Date.now()-ultimaRed<10000) return;
+  const d=new Date(ultimaRed), hora=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  el.hidden=false;
+  el.textContent='Sin conexión con la Raspberry desde las '+hora+(d.toDateString()===new Date().toDateString()?'':' del '+d.toLocaleDateString('es-ES',{day:'numeric',month:'long'}));
 }
 // Con el WIO apagado la ficha se quedaba en blanco: qué hacer y qué se puede mirar mientras tanto.
 function pintarSinWio(i,w,relay){
@@ -3777,7 +3798,9 @@ function updateListening(){
   const note=$('#chatNote'); note.classList.toggle('mal',!ns.length);
   if(!ns.length){
     const mudo=WIOS.find(i=>wNodes[i]&&wNodes[i].device&&wNodes[i].device.gatt.connected);
-    note.textContent = !hayRelay
+    note.textContent = window.panelSinRed
+      ? 'La Raspberry no contesta: mira que esté encendida y en la red. A tus WIO no les pasa nada.'
+      : !hayRelay
       ? 'No se puede enviar: '+SIN_PUENTE+'. Lo que oigan los WIO mientras tanto se lee cuando vuelva.'
       : mudo
       ? 'WIO'+mudo+' está enlazado pero no contesta. Apágalo y enciéndelo; si tienes la app MeshCore del móvil conectada a él, ciérrala.'

@@ -137,6 +137,16 @@ async def main():
     m.path.write_text('{"at":1}\n' * 111)
     m._trim()
     assert len(m.path.read_text().splitlines()) == 100
+
+    # 9. Corte de luz a mitad de escribir: basura al final no vacía el histórico ni se come la muestra siguiente.
+    for basura in (b'{"at":2,"ba', b'\xff\xfe\x00\x00', b''):
+        m.path.write_bytes(b'{"at":1}\n' + basura)
+        n = gw.Monitor()
+        n.append({'at': 3})
+        assert [x['at'] for x in n.read()] == [1, 3], (basura, n.read())
+    m.path.write_bytes(b'')
+    gw.cerrar_linea(m.path)
+    assert m.path.read_bytes() == b''
     print('OK no se pierden mensajes')
 
 

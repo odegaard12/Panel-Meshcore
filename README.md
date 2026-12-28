@@ -63,7 +63,7 @@ navegador ──HTTPS──> nginx (TLS + login) ──> gateway 127.0.0.1:8780 
   Cada companion lo lleva el puente que lo alcance; si ese se va, lo coge el otro.
 - El **repetidor** se gestiona por LoRa a través de un companion: no necesita Bluetooth.
 
-Versión actual: **1.59.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
+Versión actual: **1.60.0** · cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -108,7 +108,8 @@ o desde el propio panel calcula la potencia radiada y no deja pasar del límite 
 **4. El puente Bluetooth**
 
 *En la propia Raspberry* (si tiene los companion a su alcance, no hace falta ningún PC).
-La primera orden solo mide con qué señal los oye; la segunda instala el puente:
+La primera orden solo mide con qué señal los oye (si los lleva un PC, se los pide un minuto y se los devuelve);
+la segunda instala el puente:
 
 ```bash
 bash bridge/instalar-puente-pi.sh --medir
