@@ -117,10 +117,10 @@ with sync_playwright() as p:
         assert pg.inner_text('#chatCount') == 'sobran 10', pg.inner_text('#chatCount')   # 160 - «WIO-CASA: »
         hueco = pg.evaluate("(() => { const i = document.querySelector('#chatInput'), c = document.querySelector('#chatCount'); return i.getBoundingClientRect().right - parseFloat(getComputedStyle(i).paddingRight) - c.getBoundingClientRect().left; })()")
         assert hueco <= 0, f'{nombre}: el contador pisa lo que escribes ({hueco} px)'
-        n = pg.evaluate("loadChatLog().length")
+        n = pg.evaluate("loadChatLog().filter(e => e.cls === 'out').length")   # solo los míos: la demo recibe respuestas mientras tanto
         pg.press('#chatInput', 'Enter')
         espera("/No cabe por radio: sobran 10 letras/.test(document.querySelector('#chatBox').innerText)")
-        assert pg.evaluate("loadChatLog().length") == n and len(pg.input_value('#chatInput')) == 80
+        assert pg.evaluate("loadChatLog().filter(e => e.cls === 'out').length") == n and len(pg.input_value('#chatInput')) == 80
         pg.fill('#chatInput', '')
         # Buscar mira todas las conversaciones: lo de aquí, y a un toque lo de las demás.
         pg.click('#chatBuscarB')
@@ -205,7 +205,8 @@ with sync_playwright() as p:
         assert pg.locator('.dudas details:visible').count() > 20, nombre + ': al borrar la búsqueda no vuelven todas'
         pg.evaluate("showTab('chat')")
         pg.evaluate("elegirCanal(0)")   # antes quedó abierto un canal vacío
-        dato = pg.locator('#chatBox .msg.in .dato[title*="SNR"]').last
+        pg.evaluate("[...document.querySelectorAll('#chatBox .msg.in .dato[title*=\"SNR\"]')].pop().id = 'datoPrueba'")   # ese, aunque llegue otro mensaje
+        dato = pg.locator('#datoPrueba')
         dato.click()
         assert 'Lo clara que' in pg.inner_text('#chatBox .datoQue'), nombre + ': tocar un dato del mensaje no lo explica'
         assert pg.evaluate("document.querySelector('.datoQue').getBoundingClientRect().bottom <= document.querySelector('#chatBox').getBoundingClientRect().bottom + 1"), nombre + ': la explicación queda tapada'
