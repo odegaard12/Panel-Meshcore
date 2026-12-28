@@ -144,6 +144,15 @@ async def main():
         n = gw.Monitor()
         n.append({'at': 3})
         assert [x['at'] for x in n.read()] == [1, 3], (basura, n.read())
+    # 10. Recuperar medidas de una copia: en su sitio, sin repetir, sin pisar y sin colar otra cosa.
+    T, m.MAX_LINES = 1.7e9, 5
+    m.path.write_text(''.join('{"at":%d,"bat_mv":4000}\n' % (T + k) for k in (3, 5)))
+    de = lambda k, **x: {'at': T + k, 'bat_mv': 3900, **x}
+    malas = ['x', None, {'at': T}, de(9e9), de(1, bat_mv='4'), de(2, bat_mv=True), {'at': float('nan'), 'bat_mv': 1}]
+    assert m.recuperar([de(4, raro='<b>', duty_cycle=None, pubkey='zz'), de(5), *malas]) == 1
+    assert [(x['at'] - T, x['bat_mv']) for x in m.read()] == [(3, 4000), (4, 3900), (5, 4000)] and set(m.read()[1]) == {'at', 'bat_mv', 'duty_cycle'}
+    assert m.recuperar([de(4)]) == 0 and m.recuperar([de(k) for k in (0, 1, 2)]) == 2     # no cabe la más vieja
+    assert [x['at'] - T for x in m.read()] == [1, 2, 3, 4, 5]
     m.path.write_bytes(b'')
     gw.cerrar_linea(m.path)
     assert m.path.read_bytes() == b''

@@ -250,7 +250,7 @@
         for (const m of RX) (por[Math.floor(m.at / 3600) * 3600] ||= []).push(m.snr);
         return { ok: true, desde: RX[0].at, total: RX.length, horas: Object.keys(por).map(Number).sort((x, y) => x - y).map(t => ({ t, n: por[t].length, snr: por[t].sort((x, y) => x - y)[por[t].length >> 1] })) };
       }
-      case '/history': return { ok: true, target: { idx: 2, pubkey: REPKEY }, every_seconds: 900, last_sample_at: HIST[HIST.length - 1].at, last_error: '', samples: HIST.slice(-(+q.get('limit') || 500)) };
+      case '/history': if (metodo === 'POST') return { ok: true, n: 0 }; return { ok: true, target: { idx: 2, pubkey: REPKEY }, every_seconds: 900, last_sample_at: HIST[HIST.length - 1].at, last_error: '', samples: HIST.slice(-(+q.get('limit') || 500)) };
       case '/history/sample': return { ok: true, last_error: '', last_sample_at: HIST[HIST.length - 1].at };
       case '/caja': return { ok: true, temp: '23.4', usb: 'on' };
       case '/elevation': { const o = q.get('lons').split(','); return { elevation: q.get('lats').split(',').map((a, k) => altura(+a, +o[k])) }; }

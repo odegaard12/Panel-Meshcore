@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.60.0'
+PANEL_VERSION = '1.61.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -609,6 +609,18 @@ def parse_status_bytes(data: bytes, offset: int = 0) -> dict:
     }
 
 
+def muestra_limpia(m):
+    """Una medida del repetidor que vuelve de una copia: solo sus campos y solo números; None si no vale."""
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not isinstance(m, dict) or not num(m.get('at')) or not num(m.get('bat_mv')) or not 1.5e9 < m['at'] < time.time() + 600:
+        return None
+    out = {k: m[k] for k in parse_status_bytes(bytes(52)) if num(m.get(k)) or k in m and m[k] is None}
+    out['at'] = m['at']
+    if isinstance(m.get('pubkey'), str) and re.fullmatch(r'[0-9a-f]{12,64}', m['pubkey']):
+        out['pubkey'] = m['pubkey']
+    return out
+
+
 class Monitor:
     """Serie temporal del repetidor: la Pi esta 24/7, el movil no.
 
@@ -647,6 +659,17 @@ class Monitor:
                 fh.write(line + '\n')
             _privado(self.path)
             self._trim()
+
+    def recuperar(self, muestras: list) -> int:
+        """Añade las medidas que falten, en su sitio por fecha. Nunca pisa las que hay ni echa a una más nueva."""
+        hay = self.read(self.MAX_LINES * 2)
+        tengo = {m.get('at') for m in hay}
+        nuevas = {m['at']: m for m in map(muestra_limpia, muestras) if m and m['at'] not in tengo}
+        todas = sorted([*hay, *nuevas.values()], key=lambda m: m.get('at') or 0)[-self.MAX_LINES:]
+        n = sum(m.get('at') in nuevas for m in todas)
+        if n:
+            _escribir(self.path, ''.join(json.dumps(m, separators=(',', ':')) + '\n' for m in todas))
+        return n
 
     def _trim(self):
         with contextlib.suppress(Exception):
@@ -2028,6 +2051,12 @@ async def history(req):
     })
 
 
+async def history_recuperar(req):
+    """Vuelve a poner las medidas de una copia de seguridad."""
+    await guard(req)
+    return web.json_response({'ok': True, 'n': monitor.recuperar(lista(await cuerpo(req), 'samples')[:1000])})
+
+
 async def history_sample_now(req):
     """Fuerza una muestra ya, sin esperar al siguiente ciclo."""
     await guard(req)
@@ -2378,6 +2407,7 @@ app.router.add_get('/api/ble/rxlog/horas', rxlog_horas)
 app.router.add_get('/api/ble/history', history)
 app.router.add_get('/api/ble/caja', caja)
 app.router.add_get('/api/ble/elevation', elevation)
+app.router.add_post('/api/ble/history', history_recuperar)
 app.router.add_post('/api/ble/history/sample', history_sample_now)
 
 

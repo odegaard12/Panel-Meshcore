@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.60.0';
+const PANEL_VERSION='1.61.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -2759,9 +2759,9 @@ function pintarCopia(txt){
 }
 $('#g-copia').onclick=async()=>{
   pintarCopia('Preparando…');
-  const [c,f]=await Promise.all([srv('/chat','GET'),srv('/fichas','GET')]);
-  if(!c||!f) return pintarCopia('No se ha hecho: la Raspberry no contesta.');
-  bajar('copia','json',JSON.stringify({panel:'meshcore',version:PANEL_VERSION,fecha:Date.now(),chat:c.log,fichas:f.fichas}));
+  const [c,f,h]=await Promise.all([srv('/chat','GET'),srv('/fichas','GET'),srv('/history?limit=20000','GET')]);
+  if(!c||!f||!h) return pintarCopia('No se ha hecho: la Raspberry no contesta.');
+  bajar('copia','json',JSON.stringify({panel:'meshcore',version:PANEL_VERSION,fecha:Date.now(),chat:c.log,fichas:f.fichas,historico:h.samples}));
   guardaLocal('meshcore-copia',Date.now()); pintarCopia();
 };
 $('#g-copia-sube').onclick=()=>$('#g-copia-f').click();
@@ -2770,12 +2770,13 @@ $('#g-copia-f').onchange=async e=>{
   let d=null; try{ if(fich.size<3e7) d=JSON.parse(await fich.text()); }catch(x){}
   e.target.value='';   // para poder elegir el mismo otra vez
   if(!d||d.panel!=='meshcore'||!Array.isArray(d.chat)||!d.fichas||typeof d.fichas!=='object') return pintarCopia('Ese fichero no es una copia de este panel.');
+  const medidas=Array.isArray(d.historico)?d.historico:[];   // las copias de antes de la 1.61 no lo traen
   const pks=Object.keys(d.fichas).filter(k=>/^[0-9a-f]{64}$/.test(k)), cuantos=(n,s)=>n+' '+s+(n===1?'':'s');
-  if(!await preguntar('¿Recuperar esta copia?','Es del '+new Date(d.fecha).toLocaleString('es-ES',{dateStyle:'long',timeStyle:'short'})+': '+cuantos(d.chat.length,'mensaje')+' y '+cuantos(pks.length,'ficha')+' de nodos. Se añade lo que falte; lo que ya tienes no se toca.','Recuperar','p')) return;
+  if(!await preguntar('¿Recuperar esta copia?','Es del '+new Date(d.fecha).toLocaleString('es-ES',{dateStyle:'long',timeStyle:'short'})+': '+cuantos(d.chat.length,'mensaje')+', '+cuantos(pks.length,'ficha')+' de nodos y '+cuantos(medidas.length,'medida')+' del repetidor. Se añade lo que falte; lo que ya tienes no se toca.','Recuperar','p')) return;
   pintarCopia('Recuperando…');
   const manda=async(...a)=>await srv(...a)||(await new Promise(r=>setTimeout(r,1500)),await srv(...a));   // muchas seguidas: el servidor puede pedir calma
-  const [c,f]=await Promise.all([srv('/chat','GET'),srv('/fichas','GET')]);
-  let bien=!!(c&&f), n=0, nf=0, sobran=0;
+  const [c,f,h]=await Promise.all([srv('/chat','GET'),srv('/fichas','GET'),srv('/history?limit=20000','GET')]);
+  let bien=!!(c&&f&&h), n=0, nf=0, nm=0, sobran=0;
   if(bien){
     const hay=new Set(c.log.map(claveMsg)), faltan=d.chat.filter(m=>m&&!hay.has(claveMsg(m)));
     for(let i=0;i<faltan.length&&bien;i+=50){
@@ -2788,9 +2789,14 @@ $('#g-copia-f').onchange=async e=>{
       const ya=f.fichas[k]||{}, falta=Object.fromEntries(['apodo','nota','fav','oculto'].filter(x=>d.fichas[k][x]&&!ya[x]).map(x=>[x,d.fichas[k][x]]));
       if(Object.keys(falta).length){ bien=!!await manda('/ficha/'+k,'PUT',falta); nf+=bien; }
     }
-    await sincronizarChat(); await cargarFichas(); gestionDatos();
+    const tengo=new Set(bien?h.samples.map(m=>m.at):[]), otras=medidas.filter(m=>m&&!tengo.has(m.at));
+    for(let i=0;i<otras.length&&bien;i+=400){   // unos 130 KB por petición: el servidor admite 256
+      pintarCopia('Recuperando… '+Math.min(i+400,otras.length)+' de '+cuantos(otras.length,'medida'));
+      const r=await manda('/history','POST',{samples:otras.slice(i,i+400)}); bien=!!r; if(r) nm+=r.n;
+    }
+    await sincronizarChat(); await cargarFichas(); gestionDatos(); if(nm) pintarRakVivo();
   }
-  pintarCopia(bien?(n||nf?'Recuperados '+cuantos(n,'mensaje')+' y '+cuantos(nf,'ficha')+'. '+(sobran>0?cuantos(sobran,'mensaje')+' no '+(sobran===1?'cabe: es':'caben: son')+' más viejos que el historial.':'Lo demás ya estaba.'):sobran>0?'No falta nada que quepa: lo de la copia es más viejo que el historial.':'Ya lo tenías todo: no faltaba nada.'):'Se ha quedado a medias: la Raspberry no contesta. Repítelo y seguirá por donde iba.');
+  pintarCopia(bien?(n||nf||nm?'Recuperado: '+cuantos(n,'mensaje')+', '+cuantos(nf,'ficha')+' y '+cuantos(nm,'medida')+'. '+(sobran>0?cuantos(sobran,'mensaje')+' no '+(sobran===1?'cabe: es':'caben: son')+' más viejos que el historial.':'Lo demás ya estaba.'):sobran>0?'No falta nada que quepa: lo de la copia es más viejo que el historial.':'Ya lo tenías todo: no faltaba nada.'):'Se ha quedado a medias: la Raspberry no contesta. Repítelo y seguirá por donde iba.');
 };
 $('#g-chat-borrar').onclick=()=>abrirBorrado(true);
 $('#g-csv').onclick=()=>$('#btn-export-contacts').click();

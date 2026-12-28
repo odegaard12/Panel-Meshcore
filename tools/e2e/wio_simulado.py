@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-D = tempfile.mkdtemp()
+D = os.environ.get('E2E_DATOS') or tempfile.mkdtemp()
 os.environ['MESHCORE_BLE_TOKEN'] = 't'
 for v in ('HISTORY', 'DEVICES', 'CHAT', 'VECINOS', 'FICHAS', 'RXLOG', 'ACCESOS'):
     os.environ[f'MESHCORE_{v}_FILE'] = os.path.join(D, v.lower() + '.json')

@@ -5,6 +5,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -20,7 +21,10 @@ venv = AQUI.parents[1] / 'bridge' / '.venv' / 'Scripts' / 'python.exe'
 with socket.socket() as s:
     s.bind(('127.0.0.1', 0))
     PG = s.getsockname()[1]
-gwp = subprocess.Popen([str(venv) if venv.exists() else sys.executable, str(AQUI / 'wio_simulado.py'), str(PG)], stdout=subprocess.PIPE, text=True)
+DATOS_GW = Path(tempfile.mkdtemp())
+HISTORICO = DATOS_GW / 'history.json'
+gwp = subprocess.Popen([str(venv) if venv.exists() else sys.executable, str(AQUI / 'wio_simulado.py'), str(PG)], stdout=subprocess.PIPE, text=True,
+                       env={**os.environ, 'E2E_DATOS': str(DATOS_GW)})
 assert 'listo' in gwp.stdout.readline(), 'el gateway simulado no arranca'
 threading.Thread(target=lambda: [None for _ in gwp.stdout], daemon=True).start()
 
@@ -165,7 +169,9 @@ try:
         lee = lambda r, k: json.loads(pide('GET', '/api/ble/' + r)[1])[k]
         pide('POST', '/api/ble/chat', json.dumps({'entries': [{'cls': 'in' if k % 3 else 'out', 'who': 'Canal 0' if k % 3 else None, 'text': 'Eva: viejo %d' % k,
              'kind': 'chan0', 'at': 1760000000000 + k * 60000, 'snr': 3.5, 'hops': 2} for k in range(120)]}).encode())
-        antes, fichas = lee('chat', 'log'), lee('fichas', 'fichas')
+        pide('POST', '/api/ble/history', json.dumps({'samples': [{'at': 1760000000 + k * 900, 'bat_mv': 4000 + k, 'duty_cycle': None} for k in range(900)]}).encode())
+        antes, fichas, medidas = lee('chat', 'log'), lee('fichas', 'fichas'), lee('history?limit=20000', 'samples')
+        assert len(medidas) >= 900
         assert len(antes) > 120 and fichas, (len(antes), fichas)
         pg.evaluate("showTab('gestion'); gestionIr('datos')")
         with pg.expect_download() as d:
@@ -174,16 +180,18 @@ try:
         assert d.value.suggested_filename.startswith('meshcore-copia-')
         expect(pg.locator('#g-copia-t')).to_contain_text('La última desde este navegador')
         pide('POST', '/api/ble/chat/borrar', b'{"todo":true}')
+        HISTORICO.unlink()
         for k in fichas:
             pide('PUT', '/api/ble/ficha/' + k, b'{"apodo":"","nota":"","fav":false,"oculto":false}')
         assert not lee('chat', 'log') and not lee('fichas', 'fichas')
         pg.reload(wait_until='domcontentloaded')   # recargar con contactos guardados: un fallo al arrancar dejaba el panel a medias
         pg.evaluate("window._avisos=0; notifyNewMessage=()=>{ window._avisos++; }; showTab('gestion'); gestionIr('datos')")
-        for vuelta in ('Recuperados', 'Ya lo tenías todo'):
+        for vuelta in ('Recuperado:', 'Ya lo tenías todo'):
             pg.set_input_files('#g-copia-f', copia)
             pg.click('#dlgPSi')
             expect(pg.locator('#g-copia-t')).to_contain_text(vuelta, timeout=T)
             assert lee('chat', 'log') == antes and lee('fichas', 'fichas') == fichas, vuelta
+            assert lee('history?limit=20000', 'samples') == medidas, vuelta
         pg.wait_for_timeout(2500)
         assert pg.evaluate("window._avisos") == 0
         pg.set_input_files('#g-copia-f', {'name': 'x.json', 'mimeType': 'application/json', 'buffer': b'{"a":1}'})
