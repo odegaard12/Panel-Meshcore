@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.62.1';
+const PANEL_VERSION='1.63.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -83,7 +83,7 @@ const fichaDe=pk=>fichas[pk]||{}, nombreVisto=n=>fichaDe(n.pubkey).apodo||n.name
 // ============ Pestañas ============
 let unreadChat=0;
 function showTab(name){
-  if(name==='red'){ showTab('gestion'); gestionIr('ayuda'); return; }   // enlaces viejos: la ayuda vive en Gestión
+  if(name==='red') name='dudas';   // enlaces viejos
   if(name==='mapa'){ name='equipos'; setTimeout(()=>document.querySelector('.devTab[data-dev="mapa"]')?.click(),0); }
   document.querySelectorAll('nav.tabs button').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('on',on); b.setAttribute('aria-current',on?'page':'false'); });
   document.querySelectorAll('.tabview').forEach(v=>v.classList.toggle('on',v.id==='tab-'+name));
@@ -2600,7 +2600,7 @@ document.querySelectorAll('#statsTabs button').forEach(b=>{
 (function(){ let g='resumen'; try{ g=localStorage.getItem('meshcore-stats-sub')||'resumen'; }catch(e){} statsIr(g); })();
 
 // ===== Gestión (1.33): lo que cambia cosas, separado de lo que solo mira =====
-const GEST_SUBS=['repetidor','equipos','acceso','datos','ayuda'];
+const GEST_SUBS=['repetidor','equipos','acceso','datos'];
 const TERMINAL_MAX_H=2;   // la terminal (nginx) solo deja pasar una sesión abierta hace menos de 2 h
 const PREFS_UI=['meshcore-chat-visto','meshcore-chat-leido','meshcore-devtab','meshcore-map-fondo','meshcore-stats-sub','meshcore-gestion-sub'];
 let gSesion=null;
@@ -2635,6 +2635,7 @@ function gestionIr(g,foco){
   });
   try{ localStorage.setItem('meshcore-gestion-sub',g); }catch(e){}
 }
+$('#duda-ubi').onclick=()=>{ showTab('gestion'); gestionIr('equipos',true); };
 function gestionAnima(){ const e=$('#gestionGrid'); e.classList.remove('subIn'); void e.offsetWidth; e.classList.add('subIn'); }
 document.querySelectorAll('#gestionTabs button').forEach(b=>{
   b.onclick=()=>{ gestionIr(b.dataset.sub); gestionAnima(); gestionAlAbrir(); };
@@ -2684,7 +2685,7 @@ function gestionSync(){
     $('#g-w'+i+'-estado').textContent=pausa?'En pausa: lo marcaste como apagado y no se busca.':(txt||'Sin datos todavía.');
     const gb=$('#g-w'+i+'-conectar'); gb.textContent=cb.textContent; gb.disabled=cb.disabled||pausa; gb.classList.toggle('p',/Conectar/.test(cb.textContent));
     // Lo que solo se sabe al conectar no ocupa una fila vacía mientras tanto.
-    ['fw','hash','rev'].forEach(k=>{ const d=$('#g-w'+i+'-'+k); d.closest('.gfilak').hidden=/^Se (lee|hace) al conectar/.test(d.textContent); });
+    ['fw','hash','ubi','rev'].forEach(k=>{ const d=$('#g-w'+i+'-'+k); d.closest('.gfilak').hidden=/^Se (lee|hace|mira) al conectar/.test(d.textContent); });
     if(!online) $('#g-w'+i+'-agenda').closest('.gfilak').hidden=true;
     const pb=$('#btn-w'+i+'-pausa'), fila=pb.closest('.gfilak');
     if(fila){
@@ -3432,14 +3433,14 @@ WIOS.forEach(i=>{
       dt.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); t(); } });
     });
   });
-  // 3. Red y notas: cada apartado plegado (salvo el primero)
-  document.querySelectorAll('.redContent .card').forEach((c,k)=>{
+  // 3. Red y notas: cada apartado plegado
+  document.querySelectorAll('.redContent .card').forEach(c=>{
     const head=c.querySelector(':scope > .cardhead'); if(!head) return;
     const cuerpo=document.createElement('div'); cuerpo.className='redCuerpo';
     while(head.nextSibling) cuerpo.appendChild(head.nextSibling);
     c.appendChild(cuerpo); head.classList.add('redPliega'); head.tabIndex=0; head.setAttribute('role','button');
     const abrir=on=>{ cuerpo.hidden=!on; head.classList.toggle('abierto',on); };
-    abrir(k===0);
+    abrir(false);
     head.addEventListener('click',()=>abrir(cuerpo.hidden));
     head.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); abrir(cuerpo.hidden); } });
   });

@@ -554,7 +554,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 /* Aviso flotante: con left:50% solo disponía de media pantalla y en el móvil salía un óvalo sobre «Enviar» */
 #mapHint{position:fixed;width:max-content;max-width:min(440px,calc(100vw - 24px));border-radius:0}
 @media (max-width:760px){#mapHint{top:calc(62px + env(safe-area-inset-top));bottom:auto!important}
-  body:is([data-tab=nodos],[data-tab=stats],[data-tab=gestion]) #mapHint{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))!important}   /* arriba tapaba el título */
+  body:is([data-tab=nodos],[data-tab=stats],[data-tab=gestion],[data-tab=dudas]) #mapHint{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))!important}   /* arriba tapaba el título */
 }
 #contenido:focus{outline:none}
 /* cinco pestañas en pantallas de 360 px: relleno más estrecho para que quepan todas */
@@ -563,8 +563,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 #tab-gestion[data-sub="repetidor"] [data-g]:not([data-g~="repetidor"]),
 #tab-gestion[data-sub="equipos"] [data-g]:not([data-g~="equipos"]),
 #tab-gestion[data-sub="acceso"] [data-g]:not([data-g~="acceso"]),
-#tab-gestion[data-sub="datos"] [data-g]:not([data-g~="datos"]),
-#tab-gestion[data-sub="ayuda"] [data-g]:not([data-g~="ayuda"]){display:none}
+#tab-gestion[data-sub="datos"] [data-g]:not([data-g~="datos"]){display:none}
 #g-terminal-card[hidden]{display:none!important}
 .gcampo{display:flex;flex-direction:column;gap:6px;min-width:0}
 .gcampo label{font-size:12px;font-weight:600;color:var(--dim)}
@@ -598,7 +597,7 @@ body:has(#tab-equipos.on),body:has(#tab-chat.on){overflow:hidden;height:100dvh;o
 .gform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim)}
 .gform input,.gform select{width:100%}
 .gacc{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
-.erp-ok{color:var(--ok)}.erp-mal{color:var(--err);font-weight:600}
+.erp-ok{color:var(--ok)}.erp-mal,.gfilak .d.erp-mal{color:var(--err);font-weight:600}
 .gfilak .t{font-weight:600;font-size:14px}.gfilak .d{color:var(--dim);font-size:12.5px;margin-top:2px;max-width:60ch}
 .gbotones{display:flex;gap:8px;flex-wrap:wrap}
 button.peligro{color:#ffb3b3;border-color:rgba(242,107,107,.45)}
@@ -807,7 +806,7 @@ body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4
 @media (max-width:860px){
   header{padding:3px!important}
   #tab-stats.on{padding-top:calc(64px + env(safe-area-inset-top))}
-  #tab-gestion.on{padding-top:calc(34px + env(safe-area-inset-top))}
+  :is(#tab-gestion,#tab-dudas).on{padding-top:calc(34px + env(safe-area-inset-top))}
   #tab-equipos>#map .leaflet-top,#tab-chat>#map .leaflet-top{margin-top:env(safe-area-inset-top)}
   header h1,header nav.top{display:none!important}
   header nav.tabs{overflow-x:auto;scrollbar-width:none}
@@ -1030,7 +1029,7 @@ h2.statsTitle,h3.statName,h3.cardtitle,.gtit h3.n{margin:0}
 .titFicha:focus-visible{outline:2px solid var(--info);border-radius:0}
 .gadmin b{color:var(--fg)}
 .gadmin button{margin-left:10px;height:30px;padding:0 12px;font-size:12.5px}
-#gestionGrid>.redContent{grid-column:1/-1;padding:0;overflow:visible}
+#tab-dudas .redContent{padding:0;overflow:visible}
 #fnT:focus,#enT:focus{outline:none}
 .dlgEnlace{width:min(760px,calc(100vw - 24px));max-width:none}
 #enVer{margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--fg);min-height:4.5em}
@@ -1150,9 +1149,13 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 .sinWio:not(:empty){margin-top:26px;font-size:14px;line-height:1.5}.sinWio p{margin:0 0 12px;color:var(--dim);max-width:42ch}.sinWio button{margin:0 8px 8px 0}
 @media (max-width:860px){.statsActions :is(button,select),#tab-gestion :is(button,.gboton):not(#gestionTabs button),#tab-gestion :is(input,select):not([type=checkbox],[type=radio],[type=range]){min-height:44px!important}}
 .statsNote,.okbox,.warnbox{background:var(--raise);border:0;padding:16px 20px;font-size:14px;color:var(--fg)}
-.wiki{max-width:72ch;font-size:15px;line-height:1.55}.wiki p{margin:0 0 14px}.wiki h4{margin:34px 0 12px;font-size:18px;font-weight:680;letter-spacing:-.02em}
-.wiki dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:0}.wiki dt{font-weight:650}.wiki dd{margin:0;color:var(--dim)}
-@media (max-width:560px){.wiki dl{grid-template-columns:1fr;gap:2px}.wiki dd+dt{margin-top:10px}}
+.dudas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:44px 5vw;align-items:start}.dudas h3{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:-.025em}
+.dudas a{color:var(--ok)}.dudas ol{margin:0 0 12px;padding-left:22px}.dudas li{margin:0 0 6px;padding-left:4px}.dudas .r button{min-height:44px;padding:0 16px}.dudas details{max-width:76ch}.dudas summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 0;font-size:16px;font-weight:600;line-height:1.35;color:var(--fg);cursor:pointer;list-style:none}
+.dudas summary::-webkit-details-marker{display:none}.dudas summary::before{content:'›';flex:none;width:12px;color:var(--ok);font-size:22px;line-height:1;transition:transform .15s}.dudas details[open]>summary::before{transform:rotate(90deg)}
+.dudas .r{padding:0 0 18px 24px;font-size:15px;line-height:1.6;color:var(--fg)}.dudas .r p{margin:0 0 12px}.dudas .r>:last-child{margin-bottom:0}
+.dudas dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:0 0 12px}.dudas :is(dt,dd){margin:0;font-size:15px!important}.dudas dt{font-weight:650}
+@media (max-width:560px){.dudas dl{grid-template-columns:1fr;gap:2px}.dudas dd+dt{margin-top:10px}.dudas .r{padding-left:0}}
+#tab-dudas .redContent{margin-top:44px}
 #disp-form{margin-top:26px}
 @media (max-width:760px){.enAnt input{height:44px}}
 /* Plegables del Panel: todos iguales */
@@ -1198,6 +1201,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
     <button data-tab="nodos">Nodos</button>
     <button data-tab="stats">Analítica</button>
     <button data-tab="gestion">Gestión</button>
+    <button data-tab="dudas">Dudas</button>
   </nav>
   <div class="spacer"></div>
   <nav class="top" aria-label="Enlaces">
@@ -1760,7 +1764,6 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       <button type="button" role="tab" data-sub="equipos" aria-selected="false" tabindex="-1">Equipos</button>
       <button type="button" role="tab" data-sub="acceso" aria-selected="false" tabindex="-1">Acceso</button>
       <button type="button" role="tab" data-sub="datos" aria-selected="false" tabindex="-1">Datos</button>
-      <button type="button" role="tab" data-sub="ayuda" aria-selected="false" tabindex="-1">Ayuda</button>
     </div>
 
     <div class="statsGrid" id="gestionGrid">
@@ -1839,10 +1842,11 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w1-estado">Sin datos todavía.</div></div><button class="p" id="g-w1-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w1-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w1-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w1-hash">Se lee al conectar.</div></div></div>
+        <div class="gfilak"><div><div class="t">Tu ubicación</div><div class="d" id="g-w1-ubi">Se mira al conectar.</div></div><button id="g-w1-ubi-b" hidden>Dejar de compartir</button></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w1-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w1-agenda"></div></div><button id="g-w1-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w1-pausa" hidden>Dejar de buscarlo</button></div>
-        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Te lleva al mapa para marcarlo.</div></div><button id="btn-w1-place">Colocar en mapa</button></div>
+        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Solo se apunta en este panel: no sale por radio.</div></div><button id="btn-w1-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w1-aj"><summary class="t" id="g-w1-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj1-modelo"></div>
           <div class="gform">
@@ -1868,10 +1872,11 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w2-estado">Sin datos todavía.</div></div><button class="p" id="g-w2-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w2-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w2-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w2-hash">Se lee al conectar.</div></div></div>
+        <div class="gfilak"><div><div class="t">Tu ubicación</div><div class="d" id="g-w2-ubi">Se mira al conectar.</div></div><button id="g-w2-ubi-b" hidden>Dejar de compartir</button></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w2-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w2-agenda"></div></div><button id="g-w2-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w2-pausa" hidden>Dejar de buscarlo</button></div>
-        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Te lleva al mapa para marcarlo.</div></div><button id="btn-w2-place">Colocar en mapa</button></div>
+        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Solo se apunta en este panel: no sale por radio.</div></div><button id="btn-w2-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w2-aj"><summary class="t" id="g-w2-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj2-modelo"></div>
           <div class="gform">
@@ -1896,10 +1901,11 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w3-estado">Sin datos todavía.</div></div><button class="p" id="g-w3-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w3-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w3-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w3-hash">Se lee al conectar.</div></div></div>
+        <div class="gfilak"><div><div class="t">Tu ubicación</div><div class="d" id="g-w3-ubi">Se mira al conectar.</div></div><button id="g-w3-ubi-b" hidden>Dejar de compartir</button></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w3-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w3-agenda"></div></div><button id="g-w3-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w3-pausa" hidden>Dejar de buscarlo</button></div>
-        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Te lleva al mapa para marcarlo.</div></div><button id="btn-w3-place">Colocar en mapa</button></div>
+        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Solo se apunta en este panel: no sale por radio.</div></div><button id="btn-w3-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w3-aj"><summary class="t" id="g-w3-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj3-modelo"></div>
           <div class="gform">
@@ -1924,10 +1930,11 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="gfilak gconex"><div><div class="t">Conexión</div><div class="d" id="g-w4-estado">Sin datos todavía.</div></div><button class="p" id="g-w4-conectar">Conectar</button></div>
         <div class="gfilak"><div><div class="t">Firmware</div><div class="d" id="g-w4-fw">Se lee al conectar.</div></div><span class="gchip warn" id="g-w4-fwchip" hidden>Actualizar</span></div>
         <div class="gfilak"><div><div class="t">Ruta de los paquetes</div><div class="d" id="g-w4-hash">Se lee al conectar.</div></div></div>
+        <div class="gfilak"><div><div class="t">Tu ubicación</div><div class="d" id="g-w4-ubi">Se mira al conectar.</div></div><button id="g-w4-ubi-b" hidden>Dejar de compartir</button></div>
         <div class="gfilak"><div><div class="t">Revisión</div><div class="d" id="g-w4-rev">Se hace al conectar.</div></div></div>
         <div class="gfilak" hidden><div><div class="t">Agenda</div><div class="d" id="g-w4-agenda"></div></div><button id="g-w4-agenda-b">Renovar sola</button></div>
         <div class="gfilak" hidden><div><div class="t">Lo he apagado</div><div class="d">El PC deja de buscarlo hasta que lo marques de nuevo.</div></div><button id="btn-w4-pausa" hidden>Dejar de buscarlo</button></div>
-        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Te lleva al mapa para marcarlo.</div></div><button id="btn-w4-place">Colocar en mapa</button></div>
+        <div class="gfilak"><div><div class="t">Posición en el mapa</div><div class="d">Dónde está este WIO. Solo se apunta en este panel: no sale por radio.</div></div><button id="btn-w4-place">Colocar en mapa</button></div>
         <div class="gfilak"><div style="flex:1 1 100%"><details id="g-w4-aj"><summary class="t" id="g-w4-aj-t">Ajustes del dispositivo</summary>
           <div class="d" id="aj4-modelo"></div>
           <div class="gform">
@@ -2031,39 +2038,180 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <div class="gfilak"><div><div class="t">Volver a cargar el panel</div><div class="d">Si algo no se actualiza.</div></div><button id="g-recargar">Recargar</button></div>
       </div>
 
-      <!-- ===== Ayuda ===== -->
-      <div class="redContent" data-g="ayuda" data-ancho="2">
-    <div class="grid">
+    </div>
+  </section>
 
-    <div class="card rescard" id="red-wiki" style="grid-column:1/-1">
-      <div class="cardhead">
-        <div><h3 class="cardtitle">Cómo funciona MeshCore</h3><div class="cardsub">qué es, cómo viaja un mensaje y qué significan los números</div></div>
-      </div>
-      <div class="wiki">
-        <p>MeshCore es una red de radio: los equipos se escriben entre sí sin internet ni operador. Este panel es la ventana desde la que ves y usas la tuya.</p>
-        <h4>Las piezas</h4>
-        <dl>
-          <dt>WIO</dt><dd>Tu equipo para leer y escribir. Habla por Bluetooth con un puente (la Raspberry o un PC), que lo trae aquí. No reenvía los mensajes de otros.</dd>
-          <dt>Repetidor</dt><dd>Un equipo fijo que reenvía lo que oye para que llegue más lejos. Es el que da alcance a la red.</dd>
-          <dt>Sala</dt><dd>Un chat que vive en un equipo fijo y guarda los mensajes.</dd>
-          <dt>Sensor</dt><dd>Envía medidas o solo escucha. No reenvía.</dd>
-        </dl>
-        <h4>Cómo viaja un mensaje</h4>
-        <p>Tu WIO lo emite por radio. Si el destino está cerca, llega directo; si no, lo reenvían uno o varios repetidores. Cada reenvío es un salto, y con menos saltos el enlace es más fiable: el mapa lo enseña con colores.</p>
-        <p>Un canal, como Public, lo lee todo el que lo tiene. Un privado va a una sola persona. Cuando un equipo se anuncia, los demás lo apuntan en su agenda, y por eso sale en el mapa y en Nodos.</p>
-        <h4>Los números</h4>
-        <dl>
-          <dt>SNR</dt><dd>Cuánto destaca la señal sobre el ruido. Más alto, mejor. Por debajo de 0 dB aún se entiende, pero justo.</dd>
-          <dt>RSSI</dt><dd>La fuerza con la que llega, en dBm. Cuanto más cerca de 0, más fuerte.</dd>
-          <dt>Duty cycle</dt><dd>La parte del tiempo que un equipo está emitiendo. En esta banda (869,4–869,65 MHz) la ley permite el 10 %, y el panel lo vigila.</dd>
-          <dt>Ruido de fondo</dt><dd>Lo que oye el repetidor cuando nadie habla. Un pico que no se va suele ser una interferencia.</dd>
-        </dl>
-        <h4>Cambiar un repetidor</h4>
-        <p>Hace falta su contraseña de administrador. Las órdenes, como <code>get freq</code>, van por radio a través de un WIO conectado: no hay que acercarse a él.</p>
-        <p>La otra red de este tipo es Meshtastic, y las dos no se entienden entre sí. <a href="https://mesh.gal/tecnoloxias/" target="_blank" rel="noopener">Comparativa en mesh.gal</a></p>
+  <section class="tabview" id="tab-dudas">
+    <div class="statsHead">
+      <div>
+        <h2 class="statsTitle">Dudas</h2>
+        <div class="statsSub">Cómo funciona MeshCore, cómo se escribe, qué cuentan las webs de la red y qué se sabe de ti. Pulsa una pregunta.</div>
       </div>
     </div>
+    <div class="dudas">
 
+      <section><h3>Lo básico</h3>
+      <details open><summary>¿Qué es MeshCore?</summary><div class="r">
+        <p>Una red de radio para escribirse sin internet, sin tarjeta SIM y sin operador. Cada equipo habla con los que tiene cerca, y los repetidores llevan el mensaje más lejos.</p>
+        <p>Este panel es solo la ventana desde la que ves y usas tu parte. La red sigue funcionando aunque el panel esté apagado.</p>
+      </div></details>
+      <details><summary>¿Qué es cada aparato?</summary><div class="r">
+        <dl>
+          <dt>WIO</dt><dd>Tu equipo para leer y escribir. Habla por Bluetooth con un puente (la Raspberry o un PC), que lo trae al panel. No reenvía los mensajes de otros.</dd>
+          <dt>Repetidor</dt><dd>Un equipo fijo, casi siempre en alto, que reenvía lo que oye. Es el que da alcance a la red.</dd>
+          <dt>Sala</dt><dd>Un chat que vive en un equipo fijo y guarda los mensajes para quien entre después. En las webs sale como «Room».</dd>
+          <dt>Sensor</dt><dd>Envía medidas o solo escucha.</dd>
+          <dt>Observador</dt><dd>Un equipo que escucha la radio y publica en internet lo que oye. De ellos salen los datos de las webs.</dd>
+        </dl>
+      </div></details>
+      <details><summary>¿Cómo viaja un mensaje?</summary><div class="r">
+        <p>Como un recado que pasa de boca en boca. Ejemplo: Ana está en un valle y Bruno a 60 km.</p>
+        <ol>
+          <li>Ana escribe «hola» y su equipo lo emite por radio.</li>
+          <li>Bruno está lejos y no lo oye, pero sí lo oye un repetidor en lo alto de un monte.</li>
+          <li>Ese repetidor lo vuelve a emitir y lo oye otro monte más allá, que hace lo mismo.</li>
+          <li>Al equipo de Bruno le llega desde el segundo monte. Ha dado 2 saltos.</li>
+        </ol>
+        <p>Suele tardar unos segundos, y sin internet. Con menos saltos, es más fácil que llegue.</p>
+      </div></details>
+      <details><summary>¿Por qué unos mensajes llegan y otros se pierden?</summary><div class="r">
+        <p>Si dos equipos emiten a la vez en la misma frecuencia, se pisan. También cuentan los montes, dónde está la antena y si el otro tiene el equipo encendido.</p>
+        <p>La altura suele mandar más que la potencia: un equipo en una ventana alta llega más lejos que uno potente dentro de un cajón.</p>
+      </div></details>
+      <details><summary>¿Qué es un anuncio o «advert»?</summary><div class="r">
+        <p>El saludo con el que un equipo dice «estoy aquí»: lleva su nombre, su clave pública, qué tipo de equipo es y, solo si lo tiene activado, su posición. Quien lo oye lo apunta en su agenda.</p>
+        <p>Los repetidores se anuncian solos cada cierto tiempo. Un equipo personal, como un WIO, solo cuando tú lo pides.</p>
+      </div></details>
+      <details><summary>¿Qué significan SNR, RSSI y los demás números?</summary><div class="r">
+        <dl>
+          <dt>SNR</dt><dd>Cuánto destaca la señal sobre el ruido. Más alto, mejor. Por encima de 5 es muy buena; por debajo de 0 aún se entiende, pero va justa.</dd>
+          <dt>RSSI</dt><dd>La fuerza con la que llega, en dBm. Cuanto más cerca de 0, más fuerte: −70 es mejor que −110.</dd>
+          <dt>Duty cycle</dt><dd>La parte del tiempo que un equipo está emitiendo. En esta banda (869,4–869,65 MHz) la ley permite el 10 %, y el panel lo vigila.</dd>
+          <dt>Ruido de fondo</dt><dd>Lo que oye el repetidor cuando nadie habla. Si sube y no baja, suele ser una interferencia.</dd>
+        </dl>
+      </div></details>
+
+      </section><section><h3>Escribir y hablar</h3>
+      <details><summary>¿Con qué escribe la gente?</summary><div class="r">
+        <p>Lo más normal es un aparato de radio pequeño unido por Bluetooth al móvil. Se escribe en la app de MeshCore, como en cualquier chat, y el aparato lo manda por radio. El móvil no necesita cobertura.</p>
+        <p>Hay aparatos con pantalla y teclado propios, que no necesitan móvil. Y hay quien usa un panel como este, que hace el papel de la app.</p>
+      </div></details>
+      <details><summary>¿Cómo escribo yo desde aquí?</summary><div class="r">
+        <ol>
+          <li>Abre Chat. Hace falta tener un WIO conectado.</li>
+          <li>Elige a quién: un canal, como Public, o una persona en «Escribir a…».</li>
+          <li>Escribe y pulsa Enviar. Sale por la radio de tu WIO.</li>
+        </ol>
+        <p>Para probar, escribe algo como «Hola, prueba desde…» y tu comarca, sin dar la dirección. Quien te oiga puede contestarte cómo le llegas.</p>
+      </div></details>
+      <details><summary>¿Canal, privado o sala?</summary><div class="r">
+        <dl>
+          <dt>Canal</dt><dd>Un grupo abierto a quien tenga su clave. Public viene puesto en los equipos: es la plaza del pueblo.</dd>
+          <dt>Privado</dt><dd>A una sola persona y cifrado. Antes tu equipo tiene que tenerla en la agenda; entra sola al oír su anuncio.</dd>
+          <dt>Sala</dt><dd>Un tablón. Los mensajes se quedan guardados allí y los lees al entrar, aunque no estuvieras cuando se escribieron.</dd>
+        </dl>
+      </div></details>
+      <details><summary>¿Qué son los datos de debajo de cada mensaje?</summary><div class="r">
+        <dl>
+          <dt>2 saltos</dt><dd>Pasó por dos repetidores antes de llegarte. «Directo» es que te llegó sin ayuda.</dd>
+          <dt>8,5 dB</dt><dd>Lo clara que llegó la señal (SNR). En verde, bien; en rojo, muy justa.</dd>
+          <dt>Una zona</dt><dd>De dónde viene, más o menos: la del primer repetidor que lo recogió.</dd>
+          <dt>✓ entregado</dt><dd>Solo en los privados que envías tú: el equipo del otro lo ha recibido. No quiere decir que lo haya leído.</dd>
+        </dl>
+      </div></details>
+      <details><summary>¿Por qué escriben «test» o «@[nombre]»?</summary><div class="r">
+        <p>«Test» o «prueba» es para saber si se les oye. Se suele contestar con los saltos y la señal, por ejemplo «te oigo a 2 saltos, 8 dB».</p>
+        <p>«@[nombre]» quiere decir que contestan a esa persona. Se pone solo al responder a un mensaje.</p>
+      </div></details>
+      <details><summary>¿Hay límite? ¿Puedo mandar fotos?</summary><div class="r">
+        <p>Unas 160 letras por mensaje, algo menos en los canales porque tu nombre también ocupa. Los emojis y las tildes gastan más. Fotos, audios y vídeos no: esta radio es muy lenta.</p>
+        <p>Mejor un mensaje claro que cinco cortos, porque cada uno ocupa la radio de todos.</p>
+      </div></details>
+      </section><section><h3>Las webs y mapas de la red</h3>
+      <details><summary>¿De dónde sacan los datos?</summary><div class="r">
+        <p>De los observadores: gente que deja un equipo escuchando la radio y conectado a internet.</p>
+        <ol>
+          <li>Alguien escribe, o un repetidor se anuncia, por radio.</li>
+          <li>El observador lo oye, como lo oiría cualquiera.</li>
+          <li>Manda una copia por internet al servidor de la web.</li>
+          <li>La web junta lo de todos los observadores y dibuja el mapa y las tablas, casi al momento.</li>
+        </ol>
+        <p>La web solo mira. No lleva los mensajes de nadie: si se cae, la red de radio sigue igual.</p>
+        <p>Por eso ninguna web lo ve todo: solo lo que ha pasado cerca de algún observador. Este panel, en cambio, enseña lo que oyen <b>tus</b> equipos. Es normal que no coincidan.</p>
+      </div></details>
+      <details><summary>¿Qué hay en cada parte de esas webs?</summary><div class="r">
+        <dl>
+          <dt>Mapa</dt><dd>Los equipos que dicen dónde están.</dd>
+          <dt>Tráfico</dt><dd>Lo que va pasando por radio, en directo: anuncios, mensajes y respuestas.</dd>
+          <dt>Nodos</dt><dd>La lista de equipos oídos. Pulsa uno para ver su ficha.</dd>
+          <dt>Conversaciones</dt><dd>Los mensajes de los canales cuya clave tiene la web, como Public. Lo que dice un privado no sale.</dd>
+          <dt>Gráficos de la malla</dt><dd>Quién se conecta con quién.</dd>
+          <dt>Nodos con mayor tráfico</dt><dd>Los que más se oyen.</dd>
+          <dt>Estadísticas</dt><dd>Cuántos equipos y mensajes hay, y cómo cambia con los días.</dd>
+        </dl>
+      </div></details>
+      <details><summary>¿Cómo se lee la ficha de un nodo?</summary><div class="r">
+        <p>Muchas de esas webs usan el programa Meshview. En la página «Radio» de un nodo verás una tabla de vecinos, que son los equipos con los que se oye directamente:</p>
+        <dl>
+          <dt>Lo oye</dt><dd>Cuántas veces ese vecino ha oído al nodo que estás mirando.</dd>
+          <dt>Oídos por él</dt><dd>Al revés: cuántas veces el nodo ha oído a ese vecino.</dd>
+          <dt>SNR 11,9 (13,5)</dt><dd>La calidad media y, entre paréntesis, la mejor.</dd>
+          <dt>Adverts</dt><dd>Cuántos anuncios se le han oído.</dd>
+        </dl>
+        <p>Ejemplo: si pone 2 y 21578, el nodo oye muchísimo a ese vecino, pero al nodo casi no se le oye. En un observador es lo normal, porque escucha y apenas habla.</p>
+      </div></details>
+      <details><summary>¿Y la tabla «Quién lo oye»?</summary><div class="r">
+        <p>Dice a qué observadores llegan los anuncios de ese nodo. «7 / 10 (70 %)» es que oyeron 7 de los últimos 10. En los saltos, «2 · 2,7» es el mínimo y la media.</p>
+      </div></details>
+      <details><summary>¿Por qué salen nombres raros como «5c», o varios juntos?</summary><div class="r">
+        <p>Para ahorrar tiempo de radio, un mensaje no lleva el nombre de cada repetidor por el que pasa, solo el principio de su clave: «5c», por ejemplo. Si dos nodos empiezan igual, la web no sabe cuál fue y los pone todos.</p>
+        <p>«Un nodo del que aún no se ha oído nada» es uno que ha reenviado algo, pero cuyo anuncio no ha oído nadie todavía.</p>
+      </div></details>
+      <details><summary>¿Qué quieren decir las líneas del mapa?</summary><div class="r">
+        <p>Cada línea une dos equipos que se han oído. El color es la calidad de la señal (SNR). «En ambos sentidos» es que se oyen los dos; «en un solo sentido», que uno oye al otro pero no al revés. Suele pasar cuando uno está más alto o emite con más potencia.</p>
+      </div></details>
+      <details><summary>¿Tengo que apuntarme para salir en ellas?</summary><div class="r">
+        <p>No. Si un observador oye tu anuncio, tu equipo puede salir con su nombre, sin que hagas nada. En el mapa solo sale si además comparte su posición.</p>
+        <p>Para usar la red no te hacen falta esas webs. Sirven para curiosear y para ver si tu repetidor llega lejos.</p>
+      </div></details>
+
+      </section><section><h3>Tu ubicación y tu privacidad</h3>
+      <details><summary>¿Se puede saber dónde estoy?</summary><div class="r">
+        <p>Un WIO solo dice dónde está si tiene activado compartir la posición. El panel lo mira cada vez que se conecta: lo tienes en Gestión → Equipos, en «Tu ubicación». Si la comparte, te avisa y ahí mismo lo cortas.</p>
+        <p><button type="button" id="duda-ubi">Ver mi ubicación</button></p>
+        <p>Aun sin compartirla, se puede adivinar la <b>zona</b>: los mensajes llevan apuntados los repetidores por los que pasan, y el primero suele ser uno que te queda cerca. Eso es parte de cómo funciona la red y no se puede quitar.</p>
+      </div></details>
+      <details><summary>¿Y mi repetidor?</summary><div class="r">
+        <p>Un repetidor sí suele anunciar su posición, porque ayuda a los demás a entender la red, y sale en los mapas públicos. Si está en tu casa, ponle un punto aproximado, como el centro del pueblo. Se cambia en la app oficial de MeshCore, en los ajustes del repetidor; desde este panel no.</p>
+        <p>Lo que ya se haya publicado puede tardar en desaparecer de las webs, y no depende de ti.</p>
+      </div></details>
+      <details><summary>¿Quién puede leer lo que escribo?</summary><div class="r">
+        <p><b>En Public, cualquiera</b>, también en internet: su clave la conoce todo el mundo. No pongas ahí tu dirección, tu teléfono ni cuándo no estás en casa.</p>
+        <p>Un canal con clave propia lo leen los que tienen la clave. Un privado, solo la otra persona: los repetidores y las webs ven que pasa un mensaje cifrado, pero no lo que dice.</p>
+      </div></details>
+      <details><summary>¿Qué más se ve de mí?</summary><div class="r">
+        <p>El nombre que le pusiste al WIO y a qué horas se le oye. Si no quieres que te reconozcan, usa un apodo: se cambia en Gestión → Equipos → Ajustes del dispositivo.</p>
+      </div></details>
+
+      </section><section><h3>Cuando algo no va</h3>
+      <details><summary>He escrito y no contesta nadie. ¿Ha llegado?</summary><div class="r">
+        <p>En un privado, el panel te dice si el otro equipo lo ha recibido. En un canal no hay acuse: como mucho se oye a un repetidor reenviándolo, y eso ya es buena señal. Que nadie conteste no quiere decir que no haya llegado.</p>
+      </div></details>
+      <details><summary>¿Por qué no oigo a gente de otras zonas?</summary><div class="r">
+        <p>Por la distancia y porque no todos usan los mismos ajustes de radio. Dos equipos con distinta frecuencia, ancho o SF no se oyen aunque estén al lado. Usa los que haya acordado tu comunidad.</p>
+        <p>Meshtastic es otra red parecida, y las dos no se entienden entre sí. <a href="https://mesh.gal/tecnoloxias/" target="_blank" rel="noopener">Comparativa en mesh.gal</a></p>
+      </div></details>
+      <details><summary>¿Pierdo mensajes si apago el PC o el puente?</summary><div class="r">
+        <p>Mientras el WIO siga encendido, los guarda él y los entrega al volver a conectar. Tiene un límite: si se llena, se pierden los que no quepan. Con el WIO apagado no recibe nada.</p>
+      </div></details>
+      <details><summary>¿Cómo cambio algo en un repetidor?</summary><div class="r">
+        <p>Hace falta su contraseña de administrador. Las órdenes, como <code>get freq</code>, van por radio a través de un WIO conectado, así que no hay que acercarse a él. Se hace en Gestión → Repetidor.</p>
+      </div></details>
+      </section>
+    </div>
+
+    <div class="redContent">
+    <div class="grid">
     <div id="red-notas" style="grid-column:1/-1;display:contents"></div>
 
     <!-- 5 · NORMAS -->
@@ -2104,10 +2252,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
       </ul>
       <div class="lead">El mapa oficial de meshcore.io está desactualizado según la comunidad; usa estos.</div>
     </div>
-
-  </div>
-      </div>
-
+    </div>
     </div>
   </section>
 </div>

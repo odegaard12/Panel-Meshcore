@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.62.1'
+PANEL_VERSION = '1.63.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -2012,6 +2012,23 @@ async def wio_modelo(req):
     return web.json_response({'ok': True, **info})
 
 
+async def callar_ubicacion(idx: int) -> dict:
+    """El WIO deja de decir dónde está: ni en sus anuncios, ni a quien le pide telemetría, ni guardado dentro.
+    Los demás ajustes que van en la misma orden (SET_OTHER_PARAMS, 38) se devuelven tal como estaban."""
+    try:
+        s = await g.command(idx, APP_START)
+        if len(s) < 48 or s[0] != 5:
+            raise RuntimeError('el WIO no ha dicho cómo está configurado')
+        for frame in (bytes([0x26, s[47], s[46] & 0x33, 0, s[44]]), bytes([0x0E]) + bytes(8)):
+            if (await g.command(idx, frame))[:1] != b'\x00':
+                raise RuntimeError('el WIO ha rechazado el cambio')
+        s = await g.command(idx, APP_START)
+    except Exception as exc:
+        raise fallo(exc)
+    # Con GPS, la posición guardada puede volver; lo que cuenta es que no salga.
+    return {'ok': len(s) > 47 and s[0] == 5 and s[45] == 0 and not s[46] & 0x0C}
+
+
 async def wio_ajuste(req):
     """Cambia nombre, coordenadas, potencia o radio de un WIO. Exige confirmed=true.
     Un valor de radio equivocado lo deja fuera de la red: por eso solo valores validados."""
@@ -2020,6 +2037,8 @@ async def wio_ajuste(req):
     body = await cuerpo(req)
     if body.get('confirmed') is not True:
         raise web.HTTPConflict(text='confirma el cambio (confirmed=true)')
+    if body.get('ubicacion') is False:
+        return web.json_response(await callar_ubicacion(idx))
     try:
         tramas = validar_ajuste(body)
     except ValueError as exc:

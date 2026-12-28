@@ -26,7 +26,7 @@ PANTALLAS = [
     ('Analítica', "showTab('stats')", '#tab-stats .statsTitle'),
     ('Gestión', "showTab('gestion')", '#tab-gestion .statsTitle'),
     ('Nodos', "showTab('nodos')", '#tab-nodos .statsTitle'),
-    ('Ayuda', "showTab('red')", '#red-wiki .cardtitle'),
+    ('Dudas', "showTab('red')", '#tab-dudas .statsTitle'),
 ]
 malos = []
 

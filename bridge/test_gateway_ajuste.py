@@ -68,6 +68,24 @@ async def main():
         st, j = await post('/api/ble/wio/1/hora')
         assert st == 200 and j['ajustada'] is True and abs(j['desvio_s'] + 300) <= 2
         assert enviados[1][0] == 0x06 and abs(int.from_bytes(enviados[1][1:5], 'little') - time.time()) <= 2
+        # dejar de compartir la ubicación: se apaga en anuncios y telemetría, se borra la guardada y lo demás no cambia
+        wio, antes = bytearray(58), gw.g.command
+        wio[0], wio[36], wio[44], wio[45], wio[46], wio[47] = 5, 9, 1, 2, 0b100101, 1
+
+        async def con_ubicacion(idx, frame, timeout=8, stream_until=None):
+            enviados.append(frame)
+            if frame[0] == 0x01:
+                return bytes(wio)
+            if frame[0] == 0x26:
+                wio[47], wio[46], wio[45], wio[44] = frame[1:5]
+            if frame[0] == 0x0E:
+                wio[36:44] = frame[1:9]
+            return b'\x00'
+        gw.g.command = con_ubicacion
+        assert (await c.post('/api/ble/wio/1/ajuste', headers=H, json={'ubicacion': False})).status == 409
+        st, j = await post('/api/ble/wio/1/ajuste', json={'ubicacion': False, 'confirmed': True})
+        assert st == 200 and j['ok'] and bytes(wio[36:48]) == bytes(8) + bytes([1, 0, 0b100001, 1]), (st, j, wio)
+        gw.g.command = antes
         # el nodo rechaza retroceder: se avisa, no se rompe
         reloj['responde'] = b'\x01'
         st, j = await post('/api/ble/wio/1/hora')

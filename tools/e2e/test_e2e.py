@@ -45,11 +45,11 @@ srv, puerto = crear_servidor(0)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = 'http://127.0.0.1:%d/' % puerto
 
-TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'nodos': 'tab-nodos'}
+TABS = {'equipos': 'tab-equipos', 'chat': 'tab-chat', 'stats': 'tab-stats', 'gestion': 'tab-gestion', 'nodos': 'tab-nodos', 'dudas': 'tab-dudas'}
 ANALITICA = {'resumen': {'snrChart', 'mapaCalorChart'}, 'senal': {'snrChart', 'rssiChart', 'snrHoraChart', 'porDonde'},
              'trafico': {'actChart', 'hopsChart', 'traficoChart'}, 'repetidor': {'aireChart', 'ruidoChart', 'repHistChart'}}
 GESTION = {'repetidor': {'g-t-sesion', 'g-t-consola', 'g-t-legal'}, 'equipos': {'g-t-disp', 'g-t-w1', 'g-t-w2', 'g-t-relay'},
-           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-copia', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}, 'ayuda': set()}
+           'acceso': {'g-t-ses', 'g-t-acc', 'g-t-quien'}, 'datos': {'g-t-chat', 'g-t-copia', 'g-t-mapa', 'g-t-priv', 'g-t-panel'}}
 SALTAR = {'g-logout', 'g-recargar'}   # navegan fuera o recargan
 
 JS_BOTONES = """(t) => [...document.querySelectorAll('#tab-' + t + ' button')].filter(b =>
@@ -135,8 +135,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(500)
         vis = set(pg.evaluate("[...document.querySelectorAll('#tab-gestion .statcard')].filter(c => c.getClientRects().length).map(c => c.getAttribute('aria-labelledby'))"))
         ok(vis == esperado, 'Gestión/%s muestra %s' % (sub, sorted(vis)))
-    ok(pg.is_visible('#red-wiki'), 'Gestión/ayuda enseña cómo funciona la red')
-    pg.focus('#gestionTabs button[data-sub="ayuda"]')
+    pg.focus('#gestionTabs button[data-sub="datos"]')
     pg.keyboard.press('ArrowRight')
     pg.wait_for_timeout(300)
     ok(pg.evaluate("document.getElementById('tab-gestion').dataset.sub") == 'repetidor', 'Gestión: el teclado da la vuelta a las secciones')

@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.63.0] - 2026-12-28
+
+### Añadido
+
+- Pestaña «Dudas»: cómo funciona MeshCore, cómo se escribe, cómo se leen las webs y mapas de la red, qué se sabe de ti y
+  qué hacer cuando algo no va. Sustituye a Gestión → Ayuda.
+- Gestión → Equipos dice si cada WIO comparte tu ubicación, en sus anuncios o por telemetría. Si lo hace, el panel avisa y
+  se corta con un botón.
+
+### Corregido
+
+- La revisión del WIO daba por aviso no tener la posición puesta, cuando es lo más privado.
+
 ## [1.62.1] - 2026-12-28
 
 ### Cambiado

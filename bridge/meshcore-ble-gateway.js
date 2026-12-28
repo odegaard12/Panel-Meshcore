@@ -123,7 +123,7 @@
   function dv(a){return new DataView(a.buffer,a.byteOffset,a.byteLength);}
   function parseSelfInfo(b){
     const d=dv(b);
-    return {adv_type:b[1],tx_power:b[2],max_tx_power:b[3],public_key:Array.from(b.slice(4,36)).map(x=>x.toString(16).padStart(2,'0')).join(''),lat:d.getInt32(36,true)/1e6,lon:d.getInt32(40,true)/1e6,freq:d.getUint32(48,true)/1000,bw:d.getUint32(52,true)/1000,sf:b[56],cr:b[57],name:new TextDecoder().decode(b.slice(58)).replace(/\0+$/,'')};
+    return {adv_type:b[1],tx_power:b[2],max_tx_power:b[3],public_key:Array.from(b.slice(4,36)).map(x=>x.toString(16).padStart(2,'0')).join(''),lat:d.getInt32(36,true)/1e6,lon:d.getInt32(40,true)/1e6,loc_anuncio:b[45],loc_telemetria:b[46]>>2&3,freq:d.getUint32(48,true)/1000,bw:d.getUint32(52,true)/1000,sf:b[56],cr:b[57],name:new TextDecoder().decode(b.slice(58)).replace(/\0+$/,'')};
   }
   // Cuándo se oyó: vale la hora que apuntó el WIO (los 4 últimos bytes). La del anuncio la pone el reloj del otro nodo,
   // y muchos no lo tienen en hora (1970, mayo de 2024). Si ninguna es creíble, 0: no se sabe.
@@ -677,7 +677,6 @@
   // Avisos de configuracion que se deducen de lo que el WIO cuenta (SELF_INFO + DEVICE_INFO).
   window.wioRevision=function(info,m){
     const o=[], v=m&&m.version, vn=verNum(v);
-    if(info&&info.lat===0&&info.lon===0) o.push('No tiene posición puesta: no saldrá en los mapas de la red (ponla solo si quieres que se vea).');
     if(vn!=null&&vn>=1017000&&vn<1017002) o.push('Firmware 1.17.0: si se usa de repetidor, revisa radio.fem.rxgain (no se guardaba bien).');
     if(m&&m.path_hash_mode===0&&vn!=null&&vn>=1019000) o.push('Usa hash de 1 byte; con firmware 1.19 puedes pasar a 2 bytes si toda tu zona es 1.14 o superior.');
     if(info&&info.tx_power>info.max_tx_power) o.push('La potencia ('+info.tx_power+' dBm) supera el máximo del equipo ('+info.max_tx_power+' dBm).');
@@ -703,17 +702,37 @@
       else{ b.disabled=false; aviso(window.wioApodo(idx)+': no se pudo cambiar la agenda ('+e.message+').'); }
     }
   }
+  // ¿Dice el WIO dónde está? Sale por dos sitios: sus anuncios y la telemetría que otros le piden.
+  window.wioUbicacion=function(info){
+    const v=[]; if(info.loc_anuncio) v.push('en sus anuncios, que ve cualquiera'); if(info.loc_telemetria) v.push(info.loc_telemetria===1?'a los contactos con permiso':'a quien se la pida');
+    if(v.length) return {mal:true,texto:'La comparte '+v.join(' y ')+'.'};
+    return info.lat||info.lon?{guardada:true,texto:'No la comparte. Tiene una guardada dentro, pero no la envía.'}:{texto:'No la comparte: ni en sus anuncios ni a quien la pida.'};
+  };
+  function pintarUbicacion(idx,info){
+    const d=document.getElementById('g-w'+idx+'-ubi'), b=document.getElementById('g-w'+idx+'-ubi-b'); if(!d) return;
+    const u=window.wioUbicacion(info); d.textContent=u.texto; d.classList.toggle('erp-mal',!!u.mal);
+    b.hidden=!u.mal&&!u.guardada; b.textContent=u.mal?'Dejar de compartir':'Borrarla'; b.disabled=false;
+    b.onclick=async()=>{
+      b.disabled=true;
+      try{
+        const r=await api('/wio/'+idx+'/ajuste',{method:'POST',body:JSON.stringify({ubicacion:false,confirmed:true})});
+        const n=nodes[idx]; n.info=await n.appStart(); pintarUbicacion(idx,n.info);
+        if(r.ok) aviso(window.wioApodo(idx)+' ya no comparte tu ubicación.',1);
+      }catch(e){ b.disabled=false; aviso(window.wioApodo(idx)+': no se pudo cambiar ('+e.message+').'); }
+    };
+    if(u.mal) aviso(window.wioApodo(idx)+' comparte tu ubicación. Se corta en Gestión → Equipos.');
+  }
   window.wioRevisar=async function(idx){
     const n=nodes[idx];
     if(!n||!n.info||!n.info.name||revisados[idx]) return;
-    revisados[idx]=true;
+    revisados[idx]=true; pintarUbicacion(idx,n.info);
     try{
       const h=await api(n.base+'/hora',{method:'POST',body:'{}'});
       const min=Math.round(Math.abs(h.desvio_s)/60);
       if(h.ajustada) aviso('WIO'+idx+': reloj corregido (iba '+(min?min+' min ':Math.abs(h.desvio_s)+' s ')+(h.desvio_s<0?'atrasado':'adelantado')+').',1);
       else if(h.motivo) aviso('WIO'+idx+': el reloj va desviado '+min+' min y '+h.motivo+'.');
     }catch(e){}
-    try{ const mo=await modelo(idx); (window.maxContactos=window.maxContactos||{})[idx]=mo.max_contactos; const r=window.pintarFirmware(idx,mo); const rv=window.wioRevision(n.info,mo); pintarAgenda(idx); if(typeof renderAllNeighbors==='function') renderAllNeighbors(); const el=document.getElementById('g-w'+idx+'-rev'); if(el) el.textContent=rv.length?rv.join(' '):'Sin avisos: posición, potencia y firmware correctos.'; if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
+    try{ const mo=await modelo(idx); (window.maxContactos=window.maxContactos||{})[idx]=mo.max_contactos; const r=window.pintarFirmware(idx,mo); const rv=window.wioRevision(n.info,mo); pintarAgenda(idx); if(typeof renderAllNeighbors==='function') renderAllNeighbors(); const el=document.getElementById('g-w'+idx+'-rev'); if(el) el.textContent=rv.length?rv.join(' '):'Sin avisos: potencia y firmware correctos.'; if(r.vieja) aviso(window.wioApodo(idx)+' lleva el firmware '+mo.version+' y hay uno más nuevo ('+FW_ULTIMO.version+', '+FW_ULTIMO.fecha+'). Se actualiza desde el flasher oficial o por OTA.'); }catch(e){}
     const a=antena(idx), erp=window.wioErp(n.info.tx_power,a.dbi,a.perdidas), lim=window.limiteErp(n.info.freq);
     if(erp>lim) aviso(window.wioApodo(idx)+' emite '+erp+' dBm ERP y el límite en '+n.info.freq+' MHz es '+lim+' dBm. Baja la potencia en Ajustes del dispositivo.');
     const dif=window.wioDiferencias(n.info,esperado(idx));
