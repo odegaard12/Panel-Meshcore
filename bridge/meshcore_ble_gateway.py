@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.61.0'
+PANEL_VERSION = '1.61.1'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -280,7 +280,8 @@ async def cuerpo(req) -> dict:
         raise web.HTTPUnsupportedMediaType(text='el cuerpo tiene que ser application/json')
     try:
         body = await req.json()
-    except (ValueError, UnicodeDecodeError):
+        json.dumps(body, allow_nan=False)   # un infinito guardado sale como «Infinity» y ningún navegador vuelve a leer ese fichero
+    except (ValueError, UnicodeDecodeError, RecursionError):
         raise web.HTTPBadRequest(text='el cuerpo no es JSON valido')
     if not isinstance(body, dict):
         raise web.HTTPBadRequest(text='el cuerpo tiene que ser un objeto JSON')

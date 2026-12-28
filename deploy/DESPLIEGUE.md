@@ -110,6 +110,30 @@ sudo systemctl restart meshcore-ble-gateway
 nginx, solo si el `CHANGELOG` dice que cambia: `bash deploy/apply-nginx.sh`. Se queda con las IP que ya
 tenías puestas; para cambiarlas, `MESHCORE_RELAY_IP=<IP>` o `MESHCORE_PROXY_IP=<IP>` delante (vacío, la quita).
 
+## Copia y recuperación
+
+Todo lo que no se puede volver a leer de los nodos está en `~/.meshcore-*` (chat, histórico, fichas, agenda, llaves) y
+en `config.js`. Son unos pocos MB. Mételos en tu copia diaria, **cifrados**: llevan mensajes de otras personas y el
+token del gateway.
+
+```bash
+cd ~ && cp meshcore-panel/www/config.js .panel-meshcore-config.js
+tar cz .meshcore-* .panel-meshcore-config.js | age -R clave.pub > meshcore.tgz.age      # age, o el cifrado que uses
+```
+
+En una Raspberry nueva: instala el panel como la primera vez y, antes de usarlo, pon encima los ficheros de la copia.
+
+```bash
+sudo systemctl stop meshcore-ble-gateway
+age -d -i clave.txt meshcore.tgz.age | tar xz -C ~
+cp ~/.panel-meshcore-config.js ~/meshcore-panel/www/config.js
+bash deploy/apply-nginx.sh                      # el token recuperado es otro: nginx tiene que llevar el mismo
+sudo systemctl start meshcore-ble-gateway
+```
+
+El usuario y la contraseña de entrada no van en esa copia: se ponen otra vez al instalar. Los puentes siguen
+valiendo si el token es el de antes, pero comprueban el certificado: dales la huella del nuevo.
+
 ## Diagnóstico
 
 ```bash

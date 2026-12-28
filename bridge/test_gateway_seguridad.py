@@ -102,6 +102,10 @@ async def main():
                         json={'pubkey': 'aa' * 32, 'req_type': 6, 'data': 'bb' * 1000}) == 200
         assert len(enviados[-1]) == 1 + 32 + 1 + 128
 
+        # 7b. Un número infinito se guardaba y dejaba el chat ilegible en todos los navegadores.
+        for malo in ('"at":1e999', '"at":1760000000000,"snr":1e999', '"at":1760000000000,"snr":NaN'):
+            assert (await c.post('/api/ble/chat', data='{"entries":[{"cls":"in",%s}]}' % malo, headers={**H, 'Content-Type': 'application/json'})).status == 400, malo
+
         # 8. Version en /healthz.
         r = await c.get('/healthz')
         assert (await r.json())['version'] == gw.PANEL_VERSION

@@ -3,6 +3,17 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.61.1] - 2026-12-28
+
+### Añadido
+
+- Guía para guardar los datos del panel y volver a montarlo en otra Raspberry (`deploy/DESPLIEGUE.md`).
+
+### Corregido
+
+- Un número imposible (infinito) en una petición, por ejemplo al recuperar una copia estropeada, se guardaba y dejaba
+  el chat sin abrir en todos los navegadores. Ahora se rechaza.
+
 ## [1.61.0] - 2026-12-28
 
 ### Añadido
