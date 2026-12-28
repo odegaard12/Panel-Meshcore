@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.62.0';
+const PANEL_VERSION='1.62.1';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -233,6 +233,8 @@ leyenda.onAdd=()=>{
 leyenda.addTo(map);
 // Una capa por tipo de aparato: el selector de la tarjeta del mapa solo
 // muestra/oculta cada capa entera, no toca los marcadores uno a uno.
+// Con teclado el mapa es una parada, no una por nodo: los vecinos están en la pestaña Nodos.
+map.on('layeradd',e=>{ if(e.layer._path) e.layer._path.setAttribute('tabindex','-1'); });
 const layerRak=L.layerGroup().addTo(map);
 const layerWio=L.layerGroup().addTo(map);
 const layerInfra=L.layerGroup().addTo(map);
@@ -553,7 +555,7 @@ function plotNeighbors(nodos,maxKm){
       fila('Distancia','<b>'+c.dist.toFixed(2).replace('.',',')+' km</b>')+fila('Saltos',hopsTxt)+
       fila('Última vez visto',c.visto?humanAgo(c.visto*1000):'desconocido')+'</table>'+
       (c.pubkey?'<div class="popBt">'+(c.advType!==2&&c.name?'<button type="button" class="escribirle" data-pk="'+esc(c.pubkey)+'" data-nombre="'+esc(c.name)+'">Escribirle</button>':'')+'<button type="button" class="verFicha" data-pk="'+esc(c.pubkey)+'">Ficha</button></div>':'');
-    const mk=L.marker(pos,{icon:neighborIcon(c),title:nombreVisto(c)||tipo,rango:ficha.fav?1:(c.advType===2?2:6)+(dias==null||dias>7?8:0)+(c.hops??4),opacity:ficha.fav?1:dias>7?.45:fuera?.55:1}).addTo(layerNeighbors).bindPopup(popup);
+    const mk=L.marker(pos,{keyboard:false,icon:neighborIcon(c),title:nombreVisto(c)||tipo,rango:ficha.fav?1:(c.advType===2?2:6)+(dias==null||dias>7?8:0)+(c.hops??4),opacity:ficha.fav?1:dias>7?.45:fuera?.55:1}).addTo(layerNeighbors).bindPopup(popup);
     mk.on('click',e=>{ if(measuring||placingIdx){ mk.closePopup(); map.fire('click',{latlng:mk.getLatLng(),originalEvent:e.originalEvent}); } });
     if(c.pubkey) marcadorVecino.set(c.pubkey,mk);
   }
@@ -1761,6 +1763,7 @@ function pintarCabecera(todos){
 function rehacerChat(){
   mirarRepes(loadChatLog());
   const q=plano(chatBusca), fuente=q&&historial||loadChatLog(); situa=situador(fuente);
+  if(!$('#tab-chat').classList.contains('on')) return pintarContactos(), refreshChatUI();   // sin verlo no se monta: showTab lo rehace al abrirlo
   const casa=e=>plano(e.text).includes(q)||plano(e.who||'').includes(q);
   const box=$('#chatBox'), k=convActual(), todos=fuente.filter(e=>convDe(e)===k), l=leidos();
   const nuevos=q?[]:todos.filter(e=>e.cls==='in'&&seVe(e)&&llegada(e)>leidoHasta(l,k));

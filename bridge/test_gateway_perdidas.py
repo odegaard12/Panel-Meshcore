@@ -49,6 +49,21 @@ async def main():
     assert len(otro.ratos) == 1 and otro.oyo == 20120
     gw.SORDO_FILE.unlink()
 
+    # 0b. Un reloj atrasado cinco días: si a ese WIO se le vació la cola ayer, el mensaje no puede ser de antes. Lo atrasado de
+    # verdad conserva su hora, y del otro WIO, que estuvo apagado, no se sabe nada.
+    dia = 86400
+    ayer = {'vacio': AHORA - dia}
+    lee = lambda t, seg: [gw.leer_mensaje(trama(t, seg))]
+    gw.chat.recibir(1, 'CASA', lee('reloj atrasado', -5 * dia), **ayer)
+    gw.chat.recibir(1, 'CASA', lee('de esta noche', -dia // 2), **ayer)
+    gw.chat.recibir(2, 'MOVIL', lee('estuvo apagado', -5 * dia))
+    edad = {e['text']: round((AHORA - e['at'] / 1000) / dia, 1) for e in json.loads(CHAT.read_text(encoding='utf-8'))}
+    assert edad == {'reloj atrasado': 0, 'de esta noche': .5, 'estuvo apagado': 5}, edad
+    cu.vacio['1'] = AHORA
+    cu.guardar_oye()
+    assert gw.Cuidador().vacio == {'1': AHORA}
+    gw.SORDO_FILE.unlink(), CHAT.unlink(), CHAT.with_name(CHAT.name + '.bak').unlink(missing_ok=True)
+
     # 1. Historial roto: se tira de la copia del día, el roto se aparta y no se pierde lo guardado.
     mete('primero del todo')
     mete('segundo del todo', 5)

@@ -75,6 +75,10 @@ with sync_playwright() as p:
                 break
         assert not pisan, f'{nombre}: nombres del mapa encima de otra cosa: {pisan}'
         foto('panel')
+        # Con teclado, el mapa no obliga a pasar por cada vecino ni por cada línea.
+        paradas = pg.evaluate("[...document.querySelectorAll('#map .leaflet-marker-icon,#map path')].filter(e => e.tabIndex >= 0).length")
+        assert paradas < 6, f'{nombre}: {paradas} paradas de teclado dentro del mapa'
+        assert not pg.evaluate("document.querySelectorAll('#chatBox .msg').length"), 'monta el chat sin haberlo abierto'
         pg.evaluate("showTab('chat')")
         pg.wait_for_timeout(400)
         if nombre == 'pc':

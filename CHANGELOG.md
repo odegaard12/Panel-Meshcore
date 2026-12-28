@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [1.62.1] - 2026-12-28
+
+### Cambiado
+
+- Con el teclado, el mapa ya no obliga a pasar por cada vecino: se llega antes al chat.
+- El chat no se monta hasta que se abre, así que el panel hace menos trabajo al arrancar.
+
+### Corregido
+
+- El mensaje de un nodo con el reloj atrasado unos días salía con esa fecha, enterrado entre los viejos. Si al WIO se le
+  vació la cola después, sale con la hora de llegada.
+- La hora y los datos de los mensajes enviados se leían mal sobre el verde.
+
 ## [1.62.0] - 2026-12-28
 
 ### Corregido

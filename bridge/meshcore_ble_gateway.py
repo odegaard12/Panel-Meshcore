@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.62.0'
+PANEL_VERSION = '1.62.1'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1052,7 +1052,7 @@ async def wio_pausa(req):
 CHAT_FILE = Path(os.getenv('MESHCORE_CHAT_FILE', str(Path.home() / '.meshcore-chat.json')))
 CANALES_FILE = CHAT_FILE.with_suffix('.canales')
 CADUCA_FILE = CHAT_FILE.with_suffix('.caduca')
-SORDO_FILE = CHAT_FILE.with_suffix('.sordo')     # ratos sin poder hablar con ningún WIO: {oyo, ratos: [[desde, hasta]]}
+SORDO_FILE = CHAT_FILE.with_suffix('.sordo')     # ratos sin poder hablar con ningún WIO: {oyo, ratos: [[desde, hasta]], vacio: {wio: hora}}
 AVISAR_FILE = CHAT_FILE.with_suffix('.avisar')   # avisar por ntfy de privados y menciones; apagado de fábrica
 CADUCA_DIAS = (0, 30, 90, 180, 365)   # días que se guardan los mensajes; 0 = siempre (lo normal)
 FICHAS_FILE = Path(os.getenv('MESHCORE_FICHAS_FILE', str(Path.home() / '.meshcore-fichas.json')))
@@ -1187,9 +1187,10 @@ class Chat:
             return {'seq': self.seq, 'resync': True, 'mensajes': []}
         return {'seq': self.seq, 'resync': False, 'mensajes': [m for m in self.cola if m['seq'] > desde]}
 
-    def recibir(self, idx: int, nodo: str, mensajes: list, al_dia: bool = False) -> int:
+    def recibir(self, idx: int, nodo: str, mensajes: list, al_dia: bool = False, vacio: float = 0) -> int:
         """Guarda lo que ha dado el WIO. Lo que oyen dos WIO a la vez se apunta una sola vez.
-        al_dia: el WIO no tenía nada atrasado, así que lo que da es de ahora aunque su remitente diga otra hora."""
+        al_dia: el WIO no tenía nada atrasado, así que lo que da es de ahora aunque su remitente diga otra hora.
+        vacio: cuándo se le vació la cola por última vez; lo que da ahora no puede ser de antes."""
         log = _leer_json(CHAT_FILE, [])
         nombres = None
         avisos_, nuevos = [], 0
@@ -1199,7 +1200,8 @@ class Chat:
                 continue
             ahora = time.time()
             # Un nodo con el reloj mal pondría su mensaje en 2024 o en el futuro.
-            ts = m['ts'] if ahora - (600 if al_dia else 30 * 86400) < m['ts'] < ahora + 600 else int(ahora)
+            desde = ahora - 600 if al_dia else max(ahora - 30 * 86400, vacio - 600)
+            ts = m['ts'] if desde < m['ts'] < ahora + 600 else int(ahora)
             clave = f"{'CHAN' if 'canal' in m else 'PRIV'}|{m['ts']}|{m['texto']}"
             if 'canal' in m:
                 kind, who = f"chan{m['canal']}", f"Canal {m['canal']}"
@@ -1356,6 +1358,7 @@ class Cuidador:
         self.prisa: set[int] = set()           # agendas cuya copia se sabe vieja
         s = _leer_json(SORDO_FILE, {})
         self.oyo, self.ratos, self._oyo_guardado = s.get('oyo', 0), s.get('ratos', []), s.get('oyo', 0)
+        self.vacio = s.get('vacio', {})        # por WIO: última vez que se le vació la cola
 
     def oye(self, ahora: float):
         """Un WIO acaba de contestar. Si llevaba rato sin hacerlo ninguno (PC dormido, puente o WIO apagado), se apunta:
@@ -1369,7 +1372,7 @@ class Cuidador:
 
     def guardar_oye(self):
         with contextlib.suppress(OSError):   # con la tarjeta llena, primero los mensajes
-            _escribir_json(SORDO_FILE, {'oyo': int(self.oyo), 'ratos': self.ratos})
+            _escribir_json(SORDO_FILE, {'oyo': int(self.oyo), 'ratos': self.ratos, 'vacio': self.vacio})
             self._oyo_guardado = self.oyo
 
     def releer(self, idx: int):
@@ -1388,7 +1391,7 @@ class Cuidador:
         lote = self.pendientes.get(idx)
         if lote:
             chat.recibir(idx, str(g.status[idx].get('name') or f'WIO{idx}').removeprefix('MeshCore-'), lote,
-                         al_dia=idx in self.repaso)
+                         al_dia=idx in self.repaso, vacio=self.vacio.get(str(idx), 0))
             self.pendientes[idx] = []
 
     async def atender(self, idx: int):
@@ -1416,6 +1419,7 @@ class Cuidador:
                 g.messages_waiting[idx] = False
                 await self.recoger(idx)
                 self.repaso[idx] = ahora
+                self.vacio[str(idx)] = int(ahora)
                 self.oye(ahora)
         except Exception as exc:
             self.espera[idx] = ahora + 20
