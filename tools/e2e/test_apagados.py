@@ -70,10 +70,12 @@ with sync_playwright() as p:
                 break
             pg.wait_for_timeout(250)
         exige('ningún puente Bluetooth' in pg.inner_text('#devpanel-w1'), '%d: no dice que falta el puente' % ancho)
-        exige('No se puede enviar: no hay ningún puente' in pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent"), '%d: el chat no dice que falta el puente' % ancho)
+        exige('No se puede enviar' in pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent"), '%d: el chat no dice que falta el puente' % ancho)
         pg.wait_for_timeout(1500)   # el resumen cambia a la vez que la ficha, no a los 10 s
         t = pg.text_content('#status-relay')
         exige('PC se fue hace 2 h' in t, '%d: no dice desde cuándo falta el puente: %r' % (ancho, t))
+        t = pg.evaluate("updateListening(),document.querySelector('#chatNote').textContent")
+        exige('el puente (PC) se desconectó hace 2 h' in t, '%d: el chat no dice quién falta ni desde cuándo: %r' % (ancho, t))
         exige('tiene otra IP' in pg.inner_text('#devpanel-w1'), '%d: no dice qué mirar si falta el puente' % ancho)
         pg.evaluate("showTab('gestion'); gestionIr('equipos')")
         pg.wait_for_timeout(1800)

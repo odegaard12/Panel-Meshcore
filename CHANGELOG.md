@@ -3,6 +3,17 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones
 según [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+## [1.63.2] - 2026-12-30
+
+### Arreglado
+
+- En el móvil cuesta menos acertar con el dedo en los datos de un mensaje y en los enlaces a «Dudas»: la zona que responde es mayor.
+- Sin puente Bluetooth, el chat dice cuál falta y desde cuándo, y en el móvil el aviso ya no se corta a la mitad.
+- Mapa: los nombres se recolocan siempre tras un cambio. Con el equipo muy cargado podían quedarse unos encima de otros.
+- Lectores de pantalla: la ayuda de los datos del repetidor se abre como el resto de desplegables, los apartados plegados dicen si están abiertos y en el móvil la página vuelve a tener título. La revisión automática mira ahora también «Dudas» y el tamaño de teléfono.
+
 ## [1.63.1] - 2026-12-29
 
 ### Añadido

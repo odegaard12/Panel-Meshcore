@@ -180,10 +180,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .rakBox[open] summary{margin-bottom:10px}
 .rakAyuda{margin:0 0 10px}
 .rakAyuda summary{font-weight:600;color:var(--dim)}
-.rakAyuda dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0;font-size:12px;line-height:1.5}
-.rakAyuda dt{font-weight:700;color:var(--fg)}
-.rakAyuda dd{margin:0;color:var(--dim)}
-@media (max-width:700px){.rakAyuda dl{grid-template-columns:1fr}.rakAyuda dd{margin-bottom:6px}}
 /* --- Red y notas: mismo patron a pagina completa que Mapa/Chat --- */
 .redContent{flex:1;min-width:0;padding:20px 24px;overflow-y:auto}
 .layer-toggle{text-align:left}
@@ -334,7 +330,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:30px!important;back
 .rakBox{border-radius:var(--r2);padding:12px 16px}
 .rakBox summary{font-weight:600;font-size:13px}
 .rakBox summary::before{content:'';width:6px;height:6px;border-right:1.5px solid var(--dim);border-bottom:1.5px solid var(--dim);transform:rotate(-45deg);margin:0 4px 0 2px}
-.rakBox[open] summary::before{transform:rotate(45deg)}
+.rakBox[open]>summary::before,.ayudaCorta details[open]>summary::before{transform:rotate(45deg)}
 .rakBox:hover{border-color:var(--brd2)}
 
 /* Equipos */
@@ -768,19 +764,16 @@ body.pastilla-choca #tab-equipos>#map .leaflet-top.leaflet-left{top:68px}
 @media (prefers-reduced-motion:reduce){.flujoBtn{display:none}}
 .hoja-min>*:not(.sheetAsa):not(.chatHead){display:none!important}
 @media (max-width:860px){
-  .sheetAsa{display:block;height:22px;flex-shrink:0;cursor:grab;touch-action:none;position:relative}
-  .sheetAsa::before{content:'';position:absolute;left:50%;top:8px;width:44px;height:5px;border-radius:3px;background:#3a4452;transform:translateX(-50%)}
+  .sheetAsa{display:block;height:26px;flex-shrink:0;cursor:grab;touch-action:none;position:relative}
+  .sheetAsa::before{content:'';position:absolute;left:50%;top:10px;width:44px;height:5px;border-radius:3px;background:#3a4452;transform:translateX(-50%)}
   #tab-equipos .devWrap{transition:height .25s ease,max-height .25s ease}
 }
-.ayudaCorta{display:block!important}
-.ayudaCorta dt{cursor:pointer;display:block;padding:8px 0}
-.ayudaCorta dt .ayudaRes{display:block;font-weight:400;color:var(--dim);font-size:13px;margin-top:2px}
-.ayudaCorta dt::before{content:'›';display:inline-block;width:14px;color:var(--dim2);transition:transform .2s}
-.ayudaCorta dt.abierto::before{transform:rotate(90deg)}
-.ayudaCorta .ayudaRes[hidden]{display:none}
-.ayudaCorta dt .ayudaRes{padding-left:14px}
-.ayudaCorta dd{padding-left:14px}
-.ayudaCorta dd{margin:0 0 8px;font-size:13px}
+.ayudaCorta summary{display:block!important;cursor:pointer;padding:8px 0!important;list-style:none}
+.ayudaCorta summary::-webkit-details-marker{display:none}
+.ayudaCorta summary::before{display:inline-block;vertical-align:2px}
+.ayudaRes{display:block;font-weight:400;color:var(--dim);font-size:13px;margin-top:2px;padding-left:14px}
+.ayudaCorta details[open] .ayudaRes{display:none}
+.ayudaCorta p{margin:0 0 8px;padding-left:14px;font-size:13px;line-height:1.5}
 .redPliega{cursor:pointer}
 .redPliega::after{content:'›';margin-left:auto;color:var(--dim2);font-size:22px;line-height:1;transition:transform .2s}
 .redPliega.abierto::after{transform:rotate(90deg)}
@@ -808,7 +801,8 @@ body.sin-w4 .devTab[data-dev="w4"],body.sin-w4 #devpanel-w4,body.sin-w4 .fila-w4
   #tab-stats.on{padding-top:calc(64px + env(safe-area-inset-top))}
   :is(#tab-gestion,#tab-dudas).on{padding-top:calc(34px + env(safe-area-inset-top))}
   #tab-equipos>#map .leaflet-top,#tab-chat>#map .leaflet-top{margin-top:env(safe-area-inset-top)}
-  header h1,header nav.top{display:none!important}
+  header nav.top{display:none!important}
+  header h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}   /* no cabe, pero quien usa lector de pantalla lo necesita */
   header nav.tabs{overflow-x:auto;scrollbar-width:none}
   #tab-equipos.on,#tab-chat.on{height:100dvh!important}
   #tab-equipos .devWrap,#tab-chat .chatcard{top:auto!important}
@@ -847,7 +841,7 @@ nav.tabs button .badge2{margin-left:6px}
 @media (max-width:860px){
   #tab-chat.on{height:calc(100dvh - 96px)}
   #tab-chat #chatBox{min-height:0!important}   /* con la hoja baja, la lista de mensajes se encoge en vez de tapar el cuadro de escribir */
-  #tab-chat .chatcard:not(.chat-full) .chatnote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;line-height:1.3}
+  #tab-chat .chatcard:not(.chat-full) .chatnote:not(.mal){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;line-height:1.3}
   #tab-chat .chatcard{left:0;right:0;bottom:0;width:auto!important;height:56%!important;background:var(--panel,#11161a)!important;border-radius:0!important}
   #tab-chat .chatcard.chat-full{top:0!important;right:0;bottom:0;width:100vw!important;height:100dvh!important;max-height:none!important;border-radius:0!important;padding-top:calc(66px + env(safe-area-inset-top))!important}
   nav.tabs{border-radius:0!important;margin:4px 0 8px!important;width:auto!important}
@@ -1150,7 +1144,9 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 @media (max-width:860px){.statsActions :is(button,select),#tab-gestion :is(button,.gboton):not(#gestionTabs button),#tab-gestion :is(input,select):not([type=checkbox],[type=radio],[type=range]){min-height:44px!important}}
 .statsNote,.okbox,.warnbox{background:var(--raise);border:0;padding:16px 20px;font-size:14px;color:var(--fg)}
 .dudas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:44px 5vw;align-items:start}.dudas h3{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:-.025em}
-.datoQue{margin-top:6px;font-size:13px;line-height:1.4;color:var(--fg)}.msg.in .dato[title]{cursor:help}
+.datoQue{margin-top:6px;font-size:13px;line-height:1.4;color:var(--fg)}.msg.in .dato[title]{cursor:help;position:relative}
+.msg.in .dato[title]::after{content:"";position:absolute;inset:-7px -4px}   /* se ve igual, pero el dedo acierta */
+.statsHead a.linklike{display:inline-block;padding:6px 0}
 .dudas a{color:var(--ok)}.dudas [hidden]{display:none}#dudasN{align-self:center;font-size:14px;color:var(--dim)}#tab-dudas .nodosBusca{margin-bottom:32px}.dudas ol{margin:0 0 12px;padding-left:22px}.dudas li{margin:0 0 6px;padding-left:4px}.dudas .r button{min-height:44px;padding:0 16px}.dudas details{max-width:76ch}.dudas summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 0;font-size:16px;font-weight:600;line-height:1.35;color:var(--fg);cursor:pointer;list-style:none}
 .dudas summary::-webkit-details-marker{display:none}.dudas summary::before{content:'›';flex:none;width:12px;color:var(--ok);font-size:22px;line-height:1;transition:transform .15s}.dudas details[open]>summary::before{transform:rotate(90deg)}
 .dudas .r{padding:0 0 18px 24px;font-size:15px;line-height:1.6;color:var(--fg)}.dudas .r p{margin:0 0 12px}.dudas .r>:last-child{margin-bottom:0}

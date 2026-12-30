@@ -207,6 +207,8 @@ with sync_playwright() as p:
         pg.evaluate("elegirCanal(0)")   # antes quedó abierto un canal vacío
         pg.evaluate("[...document.querySelectorAll('#chatBox .msg.in .dato[title*=\"SNR\"]')].pop().id = 'datoPrueba'")   # ese, aunque llegue otro mensaje
         dato = pg.locator('#datoPrueba')
+        alto = pg.evaluate("(() => { const e = document.querySelector('#datoPrueba'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(), x = r.left + r.width / 2; return [r.top - 5, r.bottom + 5].every(y => document.elementFromPoint(x, y) === e); })()")
+        assert alto, nombre + ': el dato del mensaje es difícil de acertar con el dedo'
         dato.click()
         assert 'Lo clara que' in pg.inner_text('#chatBox .datoQue'), nombre + ': tocar un dato del mensaje no lo explica'
         assert pg.evaluate("document.querySelector('.datoQue').getBoundingClientRect().bottom <= document.querySelector('#chatBox').getBoundingClientRect().bottom + 1"), nombre + ': la explicación queda tapada'

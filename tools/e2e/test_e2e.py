@@ -304,13 +304,15 @@ with sync_playwright() as p:
         ESTADOS = [('login', 'login.html', ''), ('panel-repetidor', '', "showTab('equipos')"),
                    ('panel-wio1', '', "showTab('equipos'); document.querySelector('.devTab[data-dev=w1]').click()"),
                    ('panel-mapa', '', "showTab('equipos'); document.querySelector('.devTab[data-dev=mapa]').click()"),
-                   ('chat', '', "showTab('chat')"), ('nodos', '', "showTab('nodos')")]
+                   ('chat', '', "showTab('chat')"), ('nodos', '', "showTab('nodos')"), ('dudas', '', "showTab('dudas')")]
         ESTADOS += [('analitica-' + s, '', "showTab('stats'); statsIr('%s'); statsRedibuja()" % s) for s in ANALITICA]
         ESTADOS += [('gestion-' + s, '', "showTab('gestion'); gestionIr('%s')" % s) for s in GESTION]
         malos = []
-        for nombre, pagina, accion in ESTADOS:
+        # También en el teléfono: allí el título de la página estuvo escondido para los lectores de pantalla.
+        MOVIL = ('login', 'panel-repetidor', 'panel-wio1', 'chat', 'nodos', 'dudas', 'analitica-resumen', 'gestion-datos')
+        for nombre, pagina, accion, ancho in [(*e, 1440) for e in ESTADOS] + [(*e, 390) for e in ESTADOS if e[0] in MOVIL]:
             # La CSP se salta solo aquí: axe se inyecta como script inline; el resto de pruebas van con la CSP real.
-            ctx = b.new_context(viewport={'width': 1440, 'height': 900}, bypass_csp=True)
+            ctx = b.new_context(viewport={'width': ancho, 'height': 900}, is_mobile=ancho < 500, bypass_csp=True)
             pg = ctx.new_page()
             pg.add_init_script(DATOS)
             pg.goto(URL + pagina)
@@ -318,13 +320,14 @@ with sync_playwright() as p:
             if accion:
                 pg.evaluate(accion)
                 pg.wait_for_timeout(1800)
+            pg.evaluate("document.querySelectorAll('.tabview.on details').forEach(d => d.open = true)")
             pg.add_script_tag(path=str(AXE))
             res = pg.evaluate("""async () => (await axe.run(document, {resultTypes: ['violations'],
               runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']}}))
               .violations.map(v => v.id + ' (' + v.nodes.length + '): ' + v.nodes[0].target.join(' '))""")
-            malos += ['%s -> %s' % (nombre, x) for x in res]
+            malos += ['%s a %d px -> %s' % (nombre, ancho, x) for x in res]
             ctx.close()
-        ok(not malos, 'accesibilidad (axe-core) en %d pantallas %s' % (len(ESTADOS), malos[:4]))
+        ok(not malos, 'accesibilidad (axe-core) en %d pantallas %s' % (len(ESTADOS) + len(MOVIL), malos[:4]))
     else:
         print('SALTADO accesibilidad: falta axe-core (npm install --prefix tools/e2e axe-core)')
 

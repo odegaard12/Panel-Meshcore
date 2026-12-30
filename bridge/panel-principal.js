@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.63.1';
+const PANEL_VERSION='1.63.2';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -437,7 +437,7 @@ function rotular(){
     e.classList.toggle('on',cabe); if(cabe) cajas.push(c);
   }
 }
-let rotulaT; const rotularLuego=()=>{ clearTimeout(rotulaT); rotulaT=setTimeout(rotular,60); };
+let rotulaT=0; const rotularLuego=()=>{ rotulaT=rotulaT||setTimeout(()=>{ rotulaT=0; rotular(); },60); };   // sin reiniciar la espera: con cambios seguidos no se colocaban nunca
 map.on('moveend zoomend resize layeradd layerremove',rotularLuego);
 // Lo que tapan las columnas: el mapa se encuadra y se centra en lo que queda a la vista.
 const TUMBADO=matchMedia('(min-width:600px) and (max-width:860px) and (max-height:500px)');
@@ -3207,7 +3207,7 @@ function refreshChatUI(){
   inp.disabled=!n||!!mudo;
   $('#chatSend').disabled=inp.disabled||enviando;
   $('#chatSend').textContent=enviando?'Enviando…':'Enviar';
-  inp.placeholder=window.panelSinRed?'Solo lectura: sin conexión con la Raspberry':mudo?(!convPk&&repes.has(convSel)?'Elige cuál en «+ Privado»':convSel+' ya no está en la agenda'):!n?(!hayRelay?'Solo lectura: no hay puente Bluetooth':hayWio?'Solo lectura: el WIO conectado no tiene '+(convSel?'este contacto':'este canal'):'Solo lectura: ningún WIO contesta'):convSel?'Privado a '+convSel+'…':'Escribe en '+nombreConv(convActual())+'…';
+  inp.placeholder=window.panelSinRed?'Solo lectura: sin conexión con la Raspberry':mudo?(!convPk&&repes.has(convSel)?'Elige cuál en «+ Privado»':convSel+' ya no está en la agenda'):!n?(!hayRelay?'Solo lectura: falta el puente':hayWio?'Solo lectura: el WIO conectado no tiene '+(convSel?'este contacto':'este canal'):'Solo lectura: ningún WIO contesta'):convSel?'Privado a '+convSel+'…':'Escribe en '+nombreConv(convActual())+'…';
   const punto=$('#dot-chat');
   punto.classList.toggle('on',!!n);
   punto.setAttribute('role','img');
@@ -3434,18 +3434,16 @@ WIOS.forEach(i=>{
     });
   }
   // 2. «¿Qué significa cada dato?»: una línea por dato con su resumen; el detalle al pulsar
-  document.querySelectorAll('#devpanel-rak dl').forEach(dl=>{
-    dl.classList.add('ayudaCorta');
+  document.querySelectorAll('#devpanel-rak .rakAyuda dl').forEach(dl=>{
+    const caja=document.createElement('div'); caja.className='ayudaCorta';
     dl.querySelectorAll('dt').forEach(dt=>{
-      const dd=dt.nextElementSibling; if(!dd||dd.tagName!=='DD') return;
+      const dd=dt.nextElementSibling, d=document.createElement('details'), s=document.createElement('summary'), p=document.createElement('p');
       const txt=dd.textContent.trim(), corte=txt.search(/[.;](\s|$)/);
       const res=document.createElement('span'); res.className='ayudaRes';
       res.textContent=corte>0&&corte<110?txt.slice(0,corte+1):txt.slice(0,100)+'…';
-      dt.appendChild(res); dd.hidden=true; dt.tabIndex=0; dt.setAttribute('role','button');
-      const t=()=>{ dd.hidden=!dd.hidden; dt.classList.toggle('abierto',!dd.hidden); res.hidden=!dd.hidden; };
-      dt.addEventListener('click',t);
-      dt.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); t(); } });
+      s.append(dt.textContent,res); p.textContent=txt; d.append(s,p); caja.append(d);
     });
+    dl.replaceWith(caja);
   });
   // 3. Red y notas: cada apartado plegado
   document.querySelectorAll('.redContent .card').forEach(c=>{
@@ -3453,7 +3451,7 @@ WIOS.forEach(i=>{
     const cuerpo=document.createElement('div'); cuerpo.className='redCuerpo';
     while(head.nextSibling) cuerpo.appendChild(head.nextSibling);
     c.appendChild(cuerpo); head.classList.add('redPliega'); head.tabIndex=0; head.setAttribute('role','button');
-    const abrir=on=>{ cuerpo.hidden=!on; head.classList.toggle('abierto',on); };
+    const abrir=on=>{ cuerpo.hidden=!on; head.classList.toggle('abierto',on); head.setAttribute('aria-expanded',on); };
     abrir(false);
     head.addEventListener('click',()=>abrir(cuerpo.hidden));
     head.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); abrir(cuerpo.hidden); } });
@@ -3606,7 +3604,7 @@ $('#chatInput').onkeydown=e=>{ if(e.key==='Enter') $('#chatSend').click(); };
 // Barra de estado del enlace: antes solo se veia entrando en cada tarjeta.
 // Ademas avisa si el puente se cae del todo (no solo si falla un comando
 // suelto) y recuerda exportar la clave si nunca se hizo o hace >30 dias.
-let statusBarLastRelay=null, hayRelay=true;
+let statusBarLastRelay=null, hayRelay=true, puenteIdo=null;
 const BATERIA_BAJA=35;  // % (LiPo 1S: por debajo de ~3,6 V queda poco)
 let rakResumen='', rakResumenColor='', rakVivo=false;
 async function updateStatusBar(){
@@ -3619,7 +3617,7 @@ async function updateStatusBar(){
       relayEl.title='Puentes Bluetooth en línea y qué WIO lleva cada uno';
       relayEl.style.color='var(--acc)';
     }else{
-      const u=s.ultimo_puente;
+      const u=puenteIdo=s.ultimo_puente;
       relayEl.textContent=!u?'Ninguno: ni la Raspberry ni el PC están buscando los WIO':u.nombre?'Ninguno: '+u.nombre+' se fue '+humanAgo(u.hasta*1000):'Ninguno desde que arrancó la Raspberry, '+humanAgo(u.hasta*1000);
       relayEl.style.color='var(--err)';
       if(statusBarLastRelay===true) chatAdd('sys',null,'No queda ningún puente Bluetooth: hasta que vuelva no entra ni sale nada.','',false);
@@ -3847,7 +3845,7 @@ function updateListening(){
     note.textContent = window.panelSinRed
       ? 'La Raspberry no contesta: mira que esté encendida y en la red. A tus WIO no les pasa nada.'
       : !hayRelay
-      ? 'No se puede enviar: '+SIN_PUENTE+'. Lo que oigan los WIO mientras tanto se lee cuando vuelva.'
+      ? 'No se puede enviar: '+(puenteIdo&&puenteIdo.nombre?'el puente ('+puenteIdo.nombre+') se desconectó '+humanAgo(puenteIdo.hasta*1000)+'. ¿Está dormido o apagado?':SIN_PUENTE+'.')+' Lo que oigan los WIO mientras tanto se lee cuando vuelva.'
       : mudo
       ? 'WIO'+mudo+' está enlazado pero no contesta. Apágalo y enciéndelo; si tienes la app MeshCore del móvil conectada a él, ciérrala.'
       : 'Ningún WIO contesta ahora mismo. Se sigue buscando solo; si está encendido y no vuelve en unos minutos, apágalo y enciéndelo.';
