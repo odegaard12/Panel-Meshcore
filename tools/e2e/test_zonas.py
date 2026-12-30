@@ -52,7 +52,12 @@ with sync_playwright() as p:
     pg.click('#mapaZonas [data-z=""]'); pg.wait_for_timeout(300)
     todos=pg.evaluate("[layerNeighbors.getLayers().filter(l=>l.getLatLng).length, zonaSel, +document.querySelector('#mapaZonas .on span').textContent]")
     print('botones:',botones.split(),'España',esp,'todos',todos)
-    ok=not tapa and not mal and gal==3 and esp>gal and todos[0]>esp and todos[1]=='' and todos[2]==todos[0] and tot>gal and por_defecto and respeta_toda
+    pisa=[]
+    for w in (861,1024,1300,1920,2560):   # la barra de zonas, entre el zoom y el cuadro de estado
+        pg.set_viewport_size({'width':w,'height':900}); pg.wait_for_timeout(400)
+        if pg.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),z=r('#mapaZonas'),a=r('.leaflet-control-zoom'),e=r('#statusBar');return z.left<a.right+4||z.right>e.left-4||z.width<200})()"): pisa.append(w)
+    print('la barra de zonas pisa el zoom o el estado en ->',pisa)
+    ok=not pisa and not tapa and not mal and gal==3 and esp>gal and todos[0]>esp and todos[1]=='' and todos[2]==todos[0] and tot>gal and por_defecto and respeta_toda
     print('RESULTADO:', 'TODO BIEN' if ok else '1 FALLO')
     b.close()
 sys.exit(0 if ok else 1)

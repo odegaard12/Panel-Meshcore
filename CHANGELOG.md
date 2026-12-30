@@ -5,6 +5,16 @@ según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.63.3] - 2026-12-30
+
+### Arreglado
+
+- Mapa en el ordenador: los botones de zona (Galicia, España, Portugal, Todos) ya no quedan debajo del zoom en pantallas grandes ni encima del estado de los WIO en ventanas estrechas.
+
+### Añadido
+
+- En «Dudas»: qué quiere decir «16h» en un mensaje (saltos, no horas) y cómo se cuentan.
+
 ## [1.63.2] - 2026-12-30
 
 ### Arreglado
