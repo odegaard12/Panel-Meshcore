@@ -141,6 +141,17 @@ with sync_playwright() as p:
         espera("!document.querySelector('#chatBox mark')&&!historial.some(e=>e.kind==='chan2')")
         pg.press('#chatBuscarT', 'Escape')
         assert pg.evaluate("document.querySelector('#chatBuscar').hidden&&!document.querySelector('#chatBox mark')&&historial===null")
+        # Por dónde llegó un mensaje: un repetidor por línea, tantos como saltos, y los km solo entre dos seguros.
+        pg.evaluate("elegirCanal(0)")
+        espera("[...document.querySelectorAll('.msg.in')].some(d=>+d.dataset.hops>1&&d.querySelector('.ruta'))")
+        pg.evaluate("[...document.querySelectorAll('.msg.in')].filter(d=>+d.dataset.hops>1&&d.querySelector('.ruta')&&!d.dataset.tarde).pop().querySelector('.ruta').click()")
+        espera("document.querySelector('#dlgRuta[open] .rutaSaltos .rutaFin')")
+        ru = pg.evaluate("(d => ({n: d.querySelectorAll('.rutaSaltos')[0].querySelectorAll('li:not(.rutaZ):not(.rutaFin)').length, dice: parseInt(d.querySelector('.rutaCuerpo b').textContent), cerrar: d.querySelector('.dlgBt button').getBoundingClientRect().bottom <= innerHeight}))(document.getElementById('dlgRuta'))")
+        assert ru['n'] == ru['dice'] > 1 and ru['cerrar'], ru
+        km = pg.evaluate('''() => { const r = nodosUnidos(WIOS).filter(c => c.advType === 2 && c.dist != null && nombresDeHash(c.pubkey.slice(0, 4)).length === 1), a = r[0], b = r.find(c => distKm([a.lat, a.lon], [c.lat, c.lon]) > 1);
+          const x = c => c.pubkey.slice(0, 4), v = (hs, path) => listaSaltos({hs, path}, 'WIO2').km; return [v(2, x(a) + x(b)) - distKm([a.lat, a.lon], [b.lat, b.lon]), v(2, x(a)), v(1, x(a) + x(b)), v(2, '')] }''')
+        assert abs(km[0]) < 1e-6 and km[1:] == [0, 0, 0], km
+        pg.click('#dlgRuta button')
         # Los nodos que se oyen por primera vez esta semana, aparte.
         pg.evaluate("showTab('nodos')")
         pg.click('#nodosTabs [data-ver=nuevos]')

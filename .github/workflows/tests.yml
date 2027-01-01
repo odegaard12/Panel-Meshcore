@@ -48,6 +48,7 @@ jobs:
       - run: python tools/e2e/test_e2e.py
       - run: python tools/e2e/test_iphone.py
       - run: python tools/e2e/test_zonas.py
+      - run: python tools/e2e/test_letras.py
       - run: python tools/e2e/test_chat_raro.py
       - run: python tools/e2e/test_apagados.py
       - run: python tools/e2e/test_wio_vivo.py

@@ -5,6 +5,23 @@ según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.65.0] - 2027-01-01
+
+### Arreglado
+
+- «Por dónde llegó»: un privado que vino por ruta fija decía «directo» aunque hubiera dado saltos. Ahora dice que en esos paquetes no queda escrito el camino.
+- Nodos: la marca «nuevo» se ve siempre. En los nombres largos se cortaba con el nombre.
+- Chat en el móvil: el subtítulo («4 personas · 10 mensajes») ya no se corta, pasa a dos líneas.
+- Nodos: tus equipos dicen solo «Conectado», «Sin conectar» o «Tu repetidor». Lo demás ya lo dice el botón «Ajustes».
+
+### Cambiado
+
+- «Por dónde llegó» pasa a ser una lista: un repetidor por línea, agrupados por zona, con los kilómetros de cada salto y el total. Los otros caminos del mismo mensaje salen plegados.
+
+### Añadido
+
+- `tools/e2e/test_letras.py`, enganchado a la CI: nada se corta en el móvil con tres letras de distinto ancho.
+
 ## [1.64.0] - 2027-01-01
 
 ### Arreglado

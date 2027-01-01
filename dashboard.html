@@ -700,7 +700,10 @@ dialog[open]::backdrop{animation:fundido .18s ease both}
 .dlgBorrar{background:var(--raise);color:var(--fg,#e6ebf1);border:0;border-radius:0;padding:22px 24px;max-width:min(92vw,380px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .dlgBorrar::backdrop{background:rgba(5,8,12,.65)}
 .dlgBorrar h3{font-size:17px;margin:0 0 8px}.dlgBorrar p{font-size:14px;color:var(--dim,#9aa6b3);margin:0 0 18px}
-.dlgRuta{max-width:min(94vw,520px)}.dlgRuta .dim{color:var(--dim,#9aa6b3);font-size:13px;margin:0 0 10px}.rutaT{font-weight:700;font-size:13px;margin:12px 0 4px!important;color:var(--fg,#e6ebf1)!important}.rutaCam{font-size:15px!important;line-height:1.6;color:var(--fg,#e6ebf1)!important}.rutaLista{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.7}.rutaLista li{margin:0}
+.dlgRuta{max-width:min(94vw,520px)}.dlgRuta .dim{color:var(--dim,#9aa6b3);font-size:13px;margin:0 0 10px}.rutaT{font-weight:700;font-size:13px;margin:12px 0 4px!important;color:var(--fg,#e6ebf1)!important}.dlgRuta .dlgBt{position:sticky;bottom:-22px;margin-bottom:-22px;padding:10px 0 22px;background:var(--raise)}
+.rutaSaltos{list-style:none;counter-reset:s;margin:0 0 14px;padding:0;font-size:14px;line-height:1.35}.rutaSaltos li{display:flex;gap:10px;padding:4px 0;counter-increment:s;color:var(--fg,#e6ebf1)}.rutaSaltos li::before{content:counter(s);flex:0 0 20px;text-align:right;color:var(--dim,#9aa6b3);font-variant-numeric:tabular-nums}
+.rutaSaltos span{flex:1;min-width:0;overflow-wrap:anywhere}.rutaSaltos small{flex:none;font-size:13px;color:var(--dim,#9aa6b3);font-variant-numeric:tabular-nums}.rutaSaltos .rutaZ,.rutaSaltos .rutaFin{counter-increment:none;font-weight:700;padding-left:30px}.rutaSaltos .rutaZ{padding-top:10px;color:#cbd8d1}.rutaSaltos .rutaZ::before,.rutaSaltos .rutaFin::before{content:none}
+.rutaOtra summary{cursor:pointer;font-size:14px;padding:10px 0;color:var(--fg,#e6ebf1)}
 .dlgBt{display:flex;gap:10px;justify-content:flex-end}
 .dlgBt .peligro{background:#f26b6b;color:#1d0505;border-color:transparent;font-weight:600}
 .msg.sys.daysep#chatNuevos span{background:rgba(63,214,122,.16);color:#3fd67a}
@@ -884,6 +887,7 @@ footer{color:var(--dim2)}
 #tab-chat .chatHeadTxt{min-width:0}
 #chatTitulo{margin:0;font-size:17px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chatSub{margin:0;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:430px){#chatSub{white-space:normal;line-height:1.3}}
 #tab-chat .chatTools{flex-wrap:nowrap;width:auto;gap:2px}
 #tab-chat .chatTools button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 9px;border-color:transparent}
 #tab-chat .chatTools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -973,6 +977,7 @@ h2.statsTitle,h3.statName,h3.cardtitle,.gtit h3.n{margin:0}
 .nIco{font-size:17px;text-align:center}
 .nNom{min-width:0}
 .nNom b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nNom .nMarca{display:flex;gap:6px}.nMarca span{overflow:hidden;text-overflow:ellipsis}.nMarca i{flex:none}.nMarca .nlMine{margin-left:0}
 .nNom i{font-style:normal}
 .nNom small{display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 .nNom .nMov{display:none}

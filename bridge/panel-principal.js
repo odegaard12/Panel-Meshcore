@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.64.0';
+const PANEL_VERSION='1.65.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -777,13 +777,13 @@ function pintarNodos(){
     (modo==='name'?giro*nombreVisto(a).localeCompare(nombreVisto(b),'es'):(valor(a)==null)-(valor(b)==null)||giro*((valor(a)??0)-(valor(b)??0))));
   const propios=nodosVer!=='todos'||q||filtrado?'':'<li class="nSec">Tus equipos</li>'+[0,...WIOS.filter(i=>!document.body.classList.contains('sin-w'+i))].map(i=>
     '<li><button type="button" class="nodo propio" data-eq="'+i+'"><span class="nIco" aria-hidden="true">'+icono(i?'wio':'repetidor')+'</span><span class="nNom"><b>'+esc(i?String(CFG.wios[i].nombre).replace(/^MeshCore-/,''):REP_NOMBRE)+'</b><small>'+
-    (i?(wioEnlazado(i)?'Conectado':'Sin conectar')+' · nombre, radio y ajustes':'Tu repetidor · entrar para cambiarlo')+'</small></span><span class="nIr">Ajustes</span></button></li>').join('');
+    (i?(wioEnlazado(i)?'Conectado':'Sin conectar'):'Tu repetidor')+'</small></span><span class="nIr">Ajustes</span></button></li>').join('');
   const cab='<li class="nCab'+(nodosReves?' alReves':'')+'"><span></span>'+COLS_NODOS.map(([k,t])=>k?'<button type="button" data-orden="'+k+'" aria-pressed="'+(k===modo)+'"'+(k===modo?' title="Púlsalo otra vez para darle la vuelta"':'')+'>'+t+'</button>':'<span>'+t+'</span>').join('')+'</li>';
   const fila=n=>{
     const f=fichaDe(n.pubkey), [ico,tipo]=tipoNodo(n.advType), v=n.visto?humanAgo(n.visto*1000):'—';
     const sub=[f.apodo?n.name:'',f.nota?f.nota.split('\n')[0]:''].filter(Boolean).join(' · ');
     return '<li><button type="button" class="nodo'+(edadDias(n.visto)>7?' viejo':'')+'" data-pk="'+esc(n.pubkey||'')+'"'+(n.pubkey?'':' disabled')+'><span class="nIco" role="img" aria-label="'+tipo+'">'+icono(ico)+'</span>'+
-      '<span class="nNom"><b>'+esc(nombreVisto(n))+(f.fav?' <i class="nFav" role="img" aria-label="Favorito">★</i>':'')+(esMio(n.name)?' <i class="nlMine">tuyo</i>':nodoNuevo(n.pubkey)?' <i class="nlMine" title="Oído por primera vez '+humanAgo(nodoNuevo(n.pubkey)*1000)+'">nuevo</i>':'')+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+
+      '<span class="nNom"><b class="nMarca"><span>'+esc(nombreVisto(n))+'</span>'+(f.fav?' <i class="nFav" role="img" aria-label="Favorito">★</i>':'')+(esMio(n.name)?' <i class="nlMine">tuyo</i>':nodoNuevo(n.pubkey)?' <i class="nlMine" title="Oído por primera vez '+humanAgo(nodoNuevo(n.pubkey)*1000)+'">nuevo</i>':'')+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+
       '<small class="nMov">'+saltosTxt(n.hops)+' · '+v+'</small></span>'+
       '<span class="nKm">'+kmTxt(n.dist)+'</span><span class="nPc'+(n.hops===0?' dir':'')+'">'+saltosTxt(n.hops)+'</span><span class="nPc">'+v+'</span><span class="nPc">'+[...n.via].map(i=>'WIO'+i).join(' y ')+'</span></button></li>';
   };
@@ -3091,6 +3091,21 @@ function textoCamino(m){
   if(!hs.length) return '<b>directo</b> (sin repetidores)';
   return hs.map(h=>{ const nom=nombresDeHash(h); return '<b>'+esc(nom.length===1?nom[0]:nom.length?nom.slice(0,3).join(' o '):'¿'+h+'?')+'</b>'+(nom.length?'':(z=>z?' <span class="dim">('+zonaNombre(z)+')</span>':'')(zonaHash(h))); }).join(' → ');
 }
+// El camino de un mensaje, un repetidor por línea y agrupado por zona. Los km van en línea recta y solo entre dos
+// repetidores seguros; con claves de 1 byte coinciden demasiados y un salto de más de 200 km es casi siempre otro nodo.
+function listaSaltos(m,final){
+  const tam=(m.hs||1)*2, red=nodosUnidos(WIOS).filter(c=>c.pubkey&&c.name), n=(m.path||'').length/tam;
+  let zona='', ultimo=null, seguido=false, km=0, h='';
+  for(let i=0;i<n;i++){
+    const x=m.path.slice(i*tam,(i+1)*tam), cs=red.filter(c=>c.pubkey.startsWith(x)), nom=[...new Set(cs.map(c=>c.name))], z=zonaHash(x);
+    const p=m.hs>1&&cs.length===1&&cs[0].dist!=null&&cs[0].dist<=DIST_MAX_MAPA?[cs[0].lat,cs[0].lon]:null;
+    let salto=p&&ultimo?distKm(ultimo,p):null; if(salto>200) salto=null;
+    if(z&&z!==zona){ h+='<li class="rutaZ">'+esc(zonaNombre(z))+'</li>'; zona=z; }
+    h+='<li><span>'+esc(nom.length?nom.slice(0,3).join(' o '):'¿'+x+'?')+'</span>'+(salto!=null&&seguido?'<small>'+(salto<.05?'al lado':kmTxt(salto))+'</small>':'')+'</li>';
+    km+=salto||0; seguido=!!p; if(p) ultimo=p;
+  }
+  return {km, html:'<ol class="rutaSaltos">'+(h||'<li class="rutaZ">Directo, sin repetidores</li>')+(final?'<li class="rutaFin">'+esc(final)+'</li>':'')+'</ol>'};
+}
 async function rutaMensaje(d){
   let dlg=document.getElementById('dlgRuta');
   if(!dlg){
@@ -3113,18 +3128,18 @@ async function rutaMensaje(d){
   else if(!r) h+='<p>La Raspberry no contesta: ahora no se puede mirar por dónde llegó. Prueba dentro de un momento.</p>';
   else if(!cand.length&&d.dataset.camino){
     const c=d.dataset.camino.split(' ');
-    h+='<p class="rutaT">Primeros repetidores que lo recogieron</p><p class="rutaCam">Origen → '+textoCamino({hs:c[0].length/2,path:c.join('')})+(hops>c.length?' → <span class="dim">y '+(hops-c.length)+' más</span>':'')+'</p><p class="dim">El resto del camino ya no está en el registro de radio.</p>';
+    h+='<p class="rutaT">Primeros repetidores que lo recogieron</p>'+listaSaltos({hs:c[0].length/2,path:c.join('')},hops>c.length?'y '+(hops-c.length)+' más':'').html+'<p class="dim">El resto del camino ya no está en el registro de radio.</p>';
   }else if(!cand.length){
     h+='<p>No se sabe por qué repetidores pasó: su paquete no está en el registro de radio, que guarda solo los últimos días.</p>';
   }else{
     const ancla=cand[0];
     const copias=ms.filter(m=>m.ph===ancla.ph&&m.pt===ancla.pt&&Math.abs(m.at-ancla.at)<=240).sort((a,b)=>a.at-b.at);
-    h+='<p class="rutaT">Ruta del paquete que oyó tu nodo</p><p class="rutaCam">Origen → '+textoCamino(ancla)+' → <b>'+esc(window.wioApodo?window.wioApodo(ancla.idx):'WIO'+ancla.idx)+'</b></p>';
-    h+='<p class="dim">Tipo: '+esc(TIPO_PAQ[ancla.pt]||ancla.pt)+' · '+(ancla.rt===1||ancla.rt===0?'por inundación':'ruta fija')+' · RSSI '+ancla.rssi+' dBm</p>';
-    if(copias.length>1){
-      h+='<p class="rutaT">Se oyó '+copias.length+' veces, por rutas distintas</p><ul class="rutaLista">'+copias.map(m=>'<li>'+new Date(m.at*1000).toLocaleTimeString('es-ES', {hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+textoCamino(m)+' <span class="dim">· SNR '+m.snr+' dB</span></li>').join('')+'</ul>';
-    }
-    h+='<p class="dim">Cada salto es un hash de '+(ancla.hs||1)+(ancla.hs>1?' bytes':' byte')+': si dos repetidores lo comparten salen los dos nombres (o ¿hash?). Los nombres salen de los vecinos escaneados.</p>';
+    const wio=i=>window.wioApodo?window.wioApodo(i):'WIO'+i, fija=m=>m.rt===2||m.rt===3, l=listaSaltos(ancla,wio(ancla.idx)), otras=copias.filter(m=>m!==ancla&&!fija(m));
+    // Por ruta fija cada repetidor se borra del paquete al pasarlo: el camino llega vacío aunque haya dado saltos.
+    if(fija(ancla)) h+='<p>Vino por una ruta fija. En esos paquetes no queda escrito por qué repetidores pasó.</p>';
+    else h+=(l.km>=1?'<p>Al menos <b>'+Math.round(l.km).toLocaleString('es-ES')+' km</b> de repetidor en repetidor.</p>':'')+l.html;
+    if(otras.length) h+='<p class="rutaT">También llegó por '+(otras.length===1?'otro camino':'otros '+otras.length+' caminos')+'</p>'+otras.map(m=>'<details class="rutaOtra"><summary>'+new Date(m.at*1000).toLocaleTimeString('es-ES')+' · '+textoSaltos(saltosDe(m))+' · SNR '+String(m.snr).replace('.',',')+' dB</summary>'+listaSaltos(m,wio(m.idx)).html+'</details>').join('');
+    h+='<p class="dim">'+esc((TIPO_PAQ[ancla.pt]||'paquete '+ancla.pt).replace(/^./,x=>x.toUpperCase()))+' · RSSI '+ancla.rssi+' dBm'+(fija(ancla)||!saltosDe(ancla)?'':'. El paquete solo lleva una abreviatura de cada repetidor: si la comparten dos salen los dos nombres, y si no es de ninguno conocido sale como ¿8caf?.')+'</p>';
   }
   cuerpo.innerHTML=h;
 }
