@@ -190,6 +190,9 @@ async def main():
     casos = [dict(msj), {**msj, 'snr': 4}, {**msj, 'hops': 3}, {**msj, 'rxat': 1100000}, {**msj, 'cls': 'out'}, {**msj, 'hops': 0}]
     assert gw.poner_caminos(casos, [{'at': 1000.0}, paq]) == 1 and casos[0]['camino'] == 'aaaa bbbb cccc'
     assert not any('camino' in c for c in casos[1:])
+    # El paquete que suena después de recoger el mensaje no es el suyo. Lo que el WIO guardó sin conexión no tiene ruta, y la que se le puso se quita.
+    tarde = [{**msj, 'rxat': 990000}, {**msj, 'at': 1010000 - 601000}, {**msj, 'at': 1010000 - 601000, 'camino': 'ffff'}, {**msj, 'at': 1010000 - 599000}]
+    assert gw.poner_caminos(tarde, [paq]) == 2 and [c.get('camino') for c in tarde] == [None, None, None, 'aaaa bbbb cccc']
     limpio = gw._msg_limpio({**casos[0], 'at': 1, 'text': 'x'})
     assert limpio['camino'] == 'aaaa bbbb cccc' and 'camino' not in gw._msg_limpio({**msj, 'at': 1, 'text': 'x'})
     # Con quién va pegado un repetidor desconocido: cada mensaje cuenta una vez, y los hash de un byte no valen.

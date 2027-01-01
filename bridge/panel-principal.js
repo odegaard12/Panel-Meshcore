@@ -23,7 +23,7 @@ const activo=i=>i<=2||!!DEVS[i];
 const COL_WIO={1:'#3fd67a',2:'#4aa3ff',3:'#f2b23a',4:'#c78bff'};
 const REPEATER_POS=[CFG.repetidor.lat, CFG.repetidor.lon];
 const REP_NOMBRE=CFG.repetidor.nombre;
-const PANEL_VERSION='1.63.3';
+const PANEL_VERSION='1.64.0';
 $('#panelVersion').textContent='v'+PANEL_VERSION;
 // Sin config.js propio el panel funciona, pero con nombres de ejemplo que no
 // cuadran con ninguna radio: avisarlo para que no parezca un fallo.
@@ -1676,17 +1676,24 @@ function separarDia(at){
   box.insertAdjacentHTML('beforeend','<div class="msg sys daysep"><span>'+esc(etiquetaDia(at))+'</span></div>');
 }
 // Ratos sin poder hablar con ningún WIO. Si siguió encendido guarda los mensajes (hasta 256) y los da al volver:
-// solo se dicen los ratos de los que no llegó nada, que es cuando no se sabe si nadie habló o si estaba apagado.
-const ratosMudos=(ratos,log)=>ratos.filter(([a,b])=>!log.some(e=>e.cls==='in'&&e.at>=a*1000&&e.at<=b*1000));
-function textoSordo([a,b]){
+// solo se dicen los ratos de los que no llegó nada, que es cuando no se sabe si nadie habló o si estaba apagado,
+// y aquellos en que se le llenó la memoria: entonces tira los más antiguos.
+const CABEN_WIO=256, seLleno=r=>(r[2]||0)>=CABEN_WIO;
+const ratosMudos=(ratos,log)=>ratos.filter(r=>seLleno(r)||!log.some(e=>e.cls==='in'&&e.at>=r[0]*1000&&e.at<=r[1]*1000));
+function textoSordo(r){
+  const [a,b]=r;
   const hora=t=>new Date(t*1000).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}), dia=t=>new Date(t*1000).toLocaleDateString('es-ES',{day:'numeric',month:'long'});
-  return (dia(a)===dia(b)?'De '+hora(a)+' a '+hora(b):'Desde las '+hora(a)+' del '+dia(a)+' hasta las '+hora(b)+' del '+dia(b))+' no llegó nada: el WIO estaba sin conexión, quizá apagado.';
+  const cuando=dia(a)===dia(b)?'De '+hora(a)+' a '+hora(b):'Desde las '+hora(a)+' del '+dia(a)+' hasta las '+hora(b)+' del '+dia(b);
+  return cuando+(seLleno(r)?' el WIO estuvo sin conexión y se le llenó la memoria ('+CABEN_WIO+' mensajes): pueden faltar los primeros de ese rato.':' no llegó nada: el WIO estaba sin conexión, quizá apagado.');
 }
+// Segundos sin hablar con ningún WIO entre dos horas.
+const segSordo=(ratos,ini,fin)=>ratos.reduce((s,r)=>s+Math.max(0,Math.min(r[1],fin)-Math.max(r[0],ini)),0);
 // Cuánto se ha estado sin hablar con el WIO en una semana: dice si el PC que hace de puente se duerme.
 function resumenSordo(ratos,ahora){
-  const desde=ahora-7*86400, l=ratos.filter(r=>r[1]>desde), m=Math.round(l.reduce((s,r)=>s+r[1]-Math.max(r[0],desde),0)/60);
+  const desde=ahora-7*86400, l=ratos.filter(r=>r[1]>desde), m=Math.round(segSordo(ratos,desde,ahora)/60), mas=Math.max(0,...l.map(r=>r[2]||0));
   if(!l.length) return 'Ningún rato de más de 20 minutos apuntado.';
-  return (m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''))+' en '+l.length+(l.length===1?' rato':' ratos')+'. Si el WIO sigue encendido guarda los mensajes y los entrega al volver; las medidas de radio y del repetidor de esos ratos se pierden.';
+  return (m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''))+' en '+l.length+(l.length===1?' rato':' ratos')+'. Si el WIO sigue encendido guarda los mensajes y los entrega al volver; las medidas de radio y del repetidor de esos ratos se pierden.'+
+    (mas?' Lo más que ha guardado de una vez: '+mas+(mas===1?' mensaje':' mensajes')+'; le caben '+CABEN_WIO+'.':'');
 }
 function ratoSordo(r){ $('#chatBox').insertAdjacentHTML('beforeend','<div class="msg sys sordo" title="Encendido y sin conexión, el WIO guarda los mensajes y los entrega después">'+textoSordo(r)+'</div>'); }
 // Añade una burbuja (o un aviso) al final de la conversación abierta.
@@ -1697,7 +1704,7 @@ function burbuja(e,nuevo){
   const [quien,cuerpo]=autorYTexto(e), prev=box.lastElementChild;
   d.className='msg '+e.cls+(e.kind==='priv'?' priv':'')+(nuevo?' nuevo':'');
   d.dataset.kind=e.kind; d.dataset.quien=quien||''; if(at) d.dataset.at=at;
-  if(e.rxat){ d.dataset.rxat=e.rxat; if(e.hops!=null) d.dataset.hops=e.hops; if(e.snr!=null) d.dataset.snr=e.snr; if(e.camino) d.dataset.camino=e.camino; }
+  if(e.rxat){ d.dataset.rxat=e.rxat; if(e.rxat-at>600000) d.dataset.tarde=1; if(e.hops!=null) d.dataset.hops=e.hops; if(e.snr!=null) d.dataset.snr=e.snr; if(e.camino) d.dataset.camino=e.camino; }
   // Mensajes seguidos del mismo remitente (menos de 5 min): sin repetir el nombre.
   if(prev&&prev.classList.contains(e.cls)&&prev.dataset.quien===d.dataset.quien&&at&&at-prev.dataset.at<300000) d.classList.add('cont');
   if(quien) d.style.setProperty('--autor',colorDe(quien));
@@ -1929,6 +1936,15 @@ function svgVacio(el,w,h,texto){
   el.innerHTML='<text x="'+(w/2)+'" y="'+(h/2)+'" font-size="12.5" fill="'+G_DIM+'" text-anchor="middle">'+texto+'</text>';
 }
 // buckets: [{label,n,actual?}] · opts: {color (str o fn(b,i)), unidad, eje, alto}
+// Tramos en los que no había ningún WIO conectado: rayados, para que no parezcan silencio en la red.
+const RAYAS=id=>'<defs><pattern id="'+id+'" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="'+G_DIM+'" stroke-opacity=".45" stroke-width="1.4"/></pattern></defs>';
+// El rato que dura ahora mismo aún no está apuntado: va desde lo último que se oyó.
+function ratosSinOir(ultimo){
+  const l=[...(leeLocal('meshcore-sordo')||[])], hay=WIOS.some(i=>$('#devpanel-w'+i).classList.contains('online'));
+  return hay||!ultimo?l:[...l,[Math.max(ultimo,...l.map(r=>r[1])),Date.now()/1000]];
+}
+const sinOirEn=(mudos,ini,fin)=>fin>ini&&segSordo(mudos,ini,fin)>=(fin-ini)/2;
+const posSaltos=h=>h<1?0:h<=20?Math.ceil(h/5):h<=30?5:6;
 function statBars(sel,buckets,opts){
   opts=opts||{};
   const el=$(sel); if(!el||oculto(el)) return;
@@ -1940,7 +1956,7 @@ function statBars(sel,buckets,opts){
   const max=Math.max(1,...buckets.map(b=>b.n));
   const paso=Math.max(1,pasoBonito(max,4)), tope=Math.ceil(max/paso)*paso;
   const Y=v=>T+(H-T-B)*(1-v/tope);
-  let s='';
+  let s=RAYAS(el.id+'Rayas');
   for(let v=0;v<=tope;v+=paso){
     s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+G_GRID+'"'+(v?' stroke-dasharray="3,4"':'')+'/>'+
        '<text x="'+(L-7)+'" y="'+(Y(v)+3.5).toFixed(1)+'" font-size="12" fill="'+G_DIM+'" text-anchor="end">'+v+'</text>';
@@ -1954,8 +1970,8 @@ function statBars(sel,buckets,opts){
     const x=L+i*(bw+gap), y=Y(b.n), h=H-B-y;
     const col=typeof opts.color==='function'?opts.color(b,i):opts.color;
     const pct=Math.round(100*b.n/total);
-    s+='<g class="gbar" style="--d:'+(i*28)+'ms"><title>'+esc(b.label+(opts.unidad?' '+opts.unidad:''))+': '+b.n+' ('+pct+' %)</title>';
-    s+='<rect x="'+x.toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+(H-T-B)+'" fill="transparent"/>';
+    s+='<g class="gbar" style="--d:'+(i*28)+'ms"><title>'+esc(b.label+(opts.unidad?' '+opts.unidad:''))+': '+(b.mudo&&!b.n?'sin escuchar, no había ningún WIO conectado':b.n+' ('+pct+' %)')+'</title>';
+    s+='<rect x="'+x.toFixed(1)+'" y="'+T+'" width="'+bw.toFixed(1)+'" height="'+(H-T-B)+'" fill="'+(b.mudo?'url(#'+el.id+'Rayas)':'transparent')+'"/>';
     s+= b.n ? '<rect x="'+x.toFixed(1)+'" y="'+Math.min(y,H-B-2).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(h,2).toFixed(1)+'" fill="'+col+'"'+
               (b.actual?' stroke="#f0f3f1" stroke-opacity=".55" stroke-width="1.2"':'')+'/>'
             : '<rect x="'+x.toFixed(1)+'" y="'+(H-B-2)+'" width="'+bw.toFixed(1)+'" height="2" fill="'+col+'" opacity=".25"/>';
@@ -2029,6 +2045,7 @@ async function renderStats(forzar,silencioso){
     else if(statsCache) ({muestras,total,hist,horasRx}=statsCache);   // mejor lo último que se leyó que ceros
   }
   const ahoraS=Date.now()/1000;
+  const mudos=ratosSinOir(muestras.length?muestras[muestras.length-1].at:0);
   const todas=muestras;   // sin recortar: hace falta para comparar con el periodo anterior
   if(horas>0) muestras=muestras.filter(m=>m.at>=ahoraS-horas*3600);
   const snr=muestras.map(m=>m.snr).filter(v=>v!=null);
@@ -2046,10 +2063,10 @@ async function renderStats(forzar,silencioso){
   let porHora='—', ritmoSub='paquetes por hora';
   if(muestras.length>1){
     const desde=horas>0?Math.max(muestras[0].at,ahoraS-horas*3600):muestras[0].at;
-    const span=(ahoraS-desde)/3600;
+    const span=(ahoraS-desde-segSordo(mudos,desde,ahoraS))/3600;   // sin contar lo que no se escuchó
     if(span>=0.25){
       porHora=Math.round(muestras.length/span)+'/h';
-      if(horas>0 && span<horas*0.9) ritmoSub='en las '+(span<1?Math.round(span*60)+' min':span.toFixed(1).replace('.',',')+' h')+' con datos';
+      if(horas>0 && span<horas*0.9) ritmoSub='en '+(span<1?'los '+Math.round(span*60)+' min':'las '+span.toFixed(1).replace('.',',')+' h')+' que se escuchó';
     }
   }
   // Periodo anterior (mismo largo, justo antes): solo si el registro llega hasta entonces.
@@ -2075,9 +2092,10 @@ async function renderStats(forzar,silencioso){
   const cubre=hist.length && hist[0].at<=ahoraS-2*hv*3600+1800;
   const ruidoAhora=medRuido(enVentana(hv,-1)), ruidoAntes=cubre?medRuido(enVentana(2*hv,hv)):null;
   const dupAhora=pctDup(hv,-1), dupAntes=cubre?pctDup(2*hv,hv):null;
+  const sinOir=Math.round(segSordo(mudos,ahoraS-horas*3600,ahoraS)/3600);
   const batU=[...hist].reverse().find(x=>x.bat_mv), dutyU=[...hist].reverse().find(x=>x.duty_cycle!=null);
   $('#statsKpis').innerHTML=
-    kpi('Paquetes oídos',muestras.length.toLocaleString('es-ES'),horas>0?('en '+horas+' h · '+total.toLocaleString('es-ES')+' guardados'):(total.toLocaleString('es-ES')+' guardados'),null,
+    kpi('Paquetes oídos',muestras.length.toLocaleString('es-ES'),horas>0?('en '+horas+' h · '+(sinOir?sinOir+' h sin escuchar':total.toLocaleString('es-ES')+' guardados')):(total.toLocaleString('es-ES')+' guardados'),null,
         prev?deltaKpi(100*(muestras.length-prev.n)/prev.n,' %',null,1,0):'')+
     kpi('Ritmo',porHora,ritmoSub)+
     kpi('SNR mediana',medSnr==null?'—':medSnr.toFixed(1).replace('.',',')+' dB',
@@ -2146,28 +2164,17 @@ async function renderStats(forzar,silencioso){
       if(m.at>=actB[i]._ini){ actB[i].n++; break; }
     }
   }
+  for(const b of actB) b.mudo=sinOirEn(mudos,b._ini,Math.min(b._ini+paso/1000,ahoraS));
   const top=actB.map(b=>b.n).sort((a,b)=>b-a)[2]||1;
   statBars('#actChart',actB,{vacio,color:b=>b.n>=top&&b.n>0?'#f2b23a':'#4a5760',unidad:'',eje:min10?'tramos de 10 minutos · en ámbar, los 3 con más tráfico':'hora del día · en ámbar, las 3 horas con más tráfico',rotulo:40});
 
-  // Saltos de vecinos. "flood" va aparte: suele ser la mayoria y aplastaba el resto.
-  const hopsB=[{label:'directo',n:0},{label:'1 salto',n:0},{label:'2',n:0},{label:'3',n:0},
-               {label:'4',n:0},{label:'5+',n:0}];
-  let flood=0, conocidos=0;
-  for(const idx of WIOS){
-    const data=loadNeighbors(idx);
-    for(const c of ((data&&data.contacts)||[])){
-      conocidos++;
-      const h=c.hops;
-      if(h==null) flood++;
-      else if(h>=5) hopsB[5].n++;
-      else hopsB[h].n++;
-    }
-  }
-  statBars('#hopsChart',hopsB,{color:(b,i)=>i===0?'#3fd67a':'#cbd8d1',unidad:'',eje:'saltos hasta el nodo'});
-  const extra=$('#hopsExtra');
-  if(extra) extra.innerHTML=conocidos
-    ? '<b>'+(conocidos-flood)+'</b> con ruta conocida · <b>'+flood+'</b> sin ruta fija (flood) · '+conocidos+' contactos'
-    : 'Escanea vecinos en el Mapa para ver esto.';
+  // Por cuántos repetidores pasó lo que se oye. En los de ruta fija (rt 2 y 3) el camino es lo que falta, no lo andado.
+  const hopsB=['directo','1–5','6–10','11–15','16–20','21–30','31+'].map(label=>({label,n:0}));
+  const saltos=muestras.filter(m=>m.path!=null&&m.rt<=1).map(saltosDe);
+  for(const h of saltos) hopsB[posSaltos(h)].n++;
+  statBars('#hopsChart',hopsB,{vacio,color:(b,i)=>i===0?'#3fd67a':'#cbd8d1',unidad:'',eje:'repetidores por los que pasó'});
+  $('#hopsExtra').innerHTML=saltos.length?'Lo normal: <b>'+textoSaltos(Math.round(mediana(saltos)))+'</b> · lo más lejos: <b>'+textoSaltos(Math.max(...saltos))+'</b>':'';
+
   // Gráficas nuevas: cada una por separado, para que un fallo no tumbe el resto.
   for(const f of [()=>pintarPorDonde(muestras),()=>pintarSnrHora(muestras,vacio),()=>pintarMapaCalor(horasRx),()=>pintarTrafico(hist),
                   ()=>pintarAire(hist),()=>pintarRuido(hist)]){
@@ -2303,10 +2310,10 @@ function pintarMapaCalor(datos){
   const mapa=new Map(); let max=0;
   for(const h of ((datos&&datos.horas)||[])){ mapa.set(h.t,h); if(h.n>max) max=h.n; }
   if(!max){ svgVacio(el,W,H,'Aún no hay paquetes guardados'); return; }
-  const desde=datos.desde||0, ahoraS=Date.now()/1000;
+  const desde=datos.desde||0, ahoraS=Date.now()/1000, mudos=ratosSinOir(Math.max(...mapa.keys())+3600);
   const L=34,R=4,T=4,B=22, ch=(H-T-B)/7-3, cw=(W-L-R)/24;
   const hoy=new Date(); hoy.setHours(0,0,0,0);
-  let s='';
+  let s=RAYAS('calorRayas');
   for(let r=0;r<7;r++){
     const dia=new Date(hoy); dia.setDate(hoy.getDate()-(6-r));
     const y=T+r*(ch+3), nom=DIAS_ES[dia.getDay()];
@@ -2321,8 +2328,9 @@ function pintarMapaCalor(datos){
       const cuando=nom+' '+dia.getDate()+'/'+(dia.getMonth()+1)+' · '+hh2(h)+' h';
       if(ini>ahoraS) s+='<rect '+base+' fill="none" stroke="'+G_GRID+'"/>';
       else if(e) s+='<rect '+base+' class="cel" style="animation-delay:'+(h*16+r*30)+'ms" fill="#3fd67a" fill-opacity="'+(0.14+0.8*Math.sqrt(e.n/max)).toFixed(2)+'"><title>'+cuando+' · '+e.n+(e.n===1?' paquete':' paquetes')+(e.snr!=null?' · SNR mediana '+e.snr.toFixed(1).replace('.',',')+' dB':'')+'</title></rect>';
-      else if(ini+3600<=desde) s+='<rect '+base+' fill="none" stroke="'+G_DIM+'" stroke-opacity=".5" stroke-dasharray="3 3"><title>'+cuando+' · sin datos guardados</title></rect>';
-      else s+='<rect '+base+' fill="#3fd67a" fill-opacity=".05"><title>'+cuando+' · ningún paquete (o nadie escuchando: puente o WIO apagado)</title></rect>';
+      else if(ini+3600<=desde||sinOirEn(mudos,ini,Math.min(fin,ahoraS)))
+        s+='<rect '+base+' fill="url(#calorRayas)"><title>'+cuando+(ini+3600<=desde?' · sin datos guardados':' · sin escuchar: no había ningún WIO conectado')+'</title></rect>';
+      else s+='<rect '+base+' fill="#3fd67a" fill-opacity=".05"><title>'+cuando+' · ningún paquete</title></rect>';
     }
   }
   for(let h=0;h<24;h+=3) s+='<text x="'+(L+h*cw+(cw-2)/2).toFixed(1)+'" y="'+(H-6)+'" font-size="12" fill="'+G_TXT+'" text-anchor="middle">'+hh2(h)+'h</text>';
@@ -2330,7 +2338,7 @@ function pintarMapaCalor(datos){
   const pie=$('#mapaCalorPie');
   if(pie){
     const dd=new Date(desde*1000);
-    pie.textContent='Toca una casilla (o pasa el ratón) para ver el detalle. Las rayadas son ratos sin datos'+
+    pie.textContent='Toca una casilla (o pasa el ratón) para ver el detalle. En las rayadas no se estaba escuchando'+
       (desde>ahoraS-7*86400?' (el registro empieza el '+dd.getDate()+'/'+(dd.getMonth()+1)+').':'.');
   }
 }
@@ -3096,17 +3104,18 @@ async function rutaMensaje(d){
   const hops=d.dataset.hops===undefined?null:+d.dataset.hops, snr=d.dataset.snr===undefined?null:+d.dataset.snr;
   cuerpo.innerHTML='<p class="dim">Buscando en el registro de la Raspberry…</p>';
   if(!dlg.open) dlg.showModal();
-  const r=await srv('/rxlog?limit=30000&desde='+Math.floor(rx-300)+'&hasta='+Math.ceil(rx+300),'GET');
+  const r=d.dataset.tarde?{}:await srv('/rxlog?limit=30000&desde='+Math.floor(rx-300)+'&hasta='+Math.ceil(rx+300),'GET');
   const ms=((r&&r.samples)||[]).filter(m=>m.ph!==undefined);
-  const cand=ms.filter(m=>Math.abs(m.at-rx)<=45&&(m.pt===5||m.pt===2)&&(snr==null||m.snr===snr)&&(hops==null||saltosDe(m)===hops))
+  const cand=ms.filter(m=>m.at-rx>=-45&&m.at-rx<=2&&(m.pt===5||m.pt===2)&&(snr==null||m.snr===snr)&&(hops==null||saltosDe(m)===hops))
                .sort((a,b)=>Math.abs(a.at-rx)-Math.abs(b.at-rx));
   let h='<p class="dim">'+(hops==null?'Saltos: sin dato':'Saltos: <b>'+(hops||'directo')+'</b>')+(snr==null?'':' · SNR <b>'+String(snr).replace('.',',')+' dB</b>')+'</p>';
-  if(!r) h+='<p>La Raspberry no contesta: ahora no se puede mirar por dónde llegó. Prueba dentro de un momento.</p>';
+  if(d.dataset.tarde) h+='<p>El WIO guardó este mensaje mientras no tenía conexión y lo entregó a las '+new Date(rx*1000).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'. De esos solo se sabe cuántos saltos dieron, no por qué repetidores.</p>';
+  else if(!r) h+='<p>La Raspberry no contesta: ahora no se puede mirar por dónde llegó. Prueba dentro de un momento.</p>';
   else if(!cand.length&&d.dataset.camino){
     const c=d.dataset.camino.split(' ');
     h+='<p class="rutaT">Primeros repetidores que lo recogieron</p><p class="rutaCam">Origen → '+textoCamino({hs:c[0].length/2,path:c.join('')})+(hops>c.length?' → <span class="dim">y '+(hops-c.length)+' más</span>':'')+'</p><p class="dim">El resto del camino ya no está en el registro de radio.</p>';
   }else if(!cand.length){
-    h+='<p>No tengo el detalle de los repetidores de este mensaje: el registro de paquetes guarda la ruta solo desde la 1.40.1 y de lo que oyó el repetidor.</p>';
+    h+='<p>No se sabe por qué repetidores pasó: su paquete no está en el registro de radio, que guarda solo los últimos días.</p>';
   }else{
     const ancla=cand[0];
     const copias=ms.filter(m=>m.ph===ancla.ph&&m.pt===ancla.pt&&Math.abs(m.at-ancla.at)<=240).sort((a,b)=>a.at-b.at);

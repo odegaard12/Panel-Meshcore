@@ -11,8 +11,16 @@ function extrae(nombre) {
 }
 const nombres = ['mediana', 'percentil', 'deltasRepetidor', 'tramos', 'detectarPicos', 'tendenciaBateria', 'bateriaTxt', 'saltosDe', 'resumenAnuncios', 'porDonde'];
 const f = new Function('const BAT_REP={baja:3500,justa:3700};' + nombres.map(extrae).join('\n') + '\nreturn {' + nombres.join(',') + '};')();
+const cortas = ['segSordo', 'sinOirEn', 'posSaltos'];
+const q = new Function(cortas.map(n => src.match(new RegExp('^const ' + n + '=.*$', 'm'))[0]).join('\n') + '\nreturn {' + cortas.join(',') + '};')();
 let fallos = 0;
 const igual = (a, b, msg) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FALLO:', msg, '->', JSON.stringify(a), 'esperado', JSON.stringify(b)); fallos++; } };
+
+// ratos sin escuchar: solo cuenta la parte de dentro, y una hora es «sin escuchar» desde la mitad
+const mudos = [[0, 1000, 5], [5000, 6800]];
+igual([q.segSordo(mudos, 500, 5600), q.segSordo([], 0, 9)], [1100, 0], 'segundos sin escuchar');
+igual([q.sinOirEn(mudos, 3600, 7200), q.sinOirEn(mudos, 5001, 9000), q.sinOirEn(mudos, 9000, 9000)], [true, false, false], 'media hora o más');
+igual([0, 1, 5, 6, 20, 21, 30, 31, 63].map(q.posSaltos), [0, 1, 1, 2, 4, 5, 5, 6, 6], 'barra de cada número de saltos');
 
 // percentiles
 igual(f.percentil([1, 2, 3, 4, 5], .5), 3, 'mediana');

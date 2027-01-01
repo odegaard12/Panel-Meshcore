@@ -7,8 +7,8 @@ const guardado = {}, agenda = [];
 const localStorage = { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } };
 const red = [];
 const f = new Function('localStorage', 'WIOS', 'contactosChat', 'nodosUnidos', 'const REPEATER_POS=[42.6,-8.7], esMio=n=>n==="YO", $=()=>({}), rehacerChat=()=>{};' + trozo('const ZONAS=[', '// Sin elección guardada') + 'const loadChatLog=()=>JSON.parse(localStorage.getItem("log")), leeLocal=k=>JSON.parse(localStorage.getItem(k)), guardaLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));' +
-  trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') + trozo('const ratosMudos=', 'function ratoSordo') +
-  'return {ratosMudos,resumenSordo,situador,verZona:(z,l)=>{ zonaChat=z; situa=situador(l); return l.filter(seVe).map(e=>e.text); },mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda, () => red);
+  trozo('// Una conversación es', 'function etiquetaDia') + trozo('const textoSaltos=', 'function datosHtml') + trozo('function chatATexto', 'function abrirExportar') + trozo('const CABEN_WIO=', 'function ratoSordo') +
+  'return {ratosMudos,textoSordo,resumenSordo,situador,verZona:(z,l)=>{ zonaChat=z; situa=situador(l); return l.filter(seVe).map(e=>e.text); },mirarRepes,nombreConv,destinoDe,convDe,nombreCanal,sinLeer,marcarLeida,chatATexto,chatACsv};')(localStorage, [1, 2], () => agenda, () => red);
 
 
 // Zona de un mensaje: la del primer repetidor conocido; si no, la de otros mensajes suyos. Lo tuyo, los privados y lo que te menciona se ven siempre.
@@ -25,6 +25,10 @@ f.verZona('', zl);
 const hoy = 1e9, dia_ = 86400;
 // Lo que el WIO guardó y entregó después no se anuncia como perdido; lo mío enviado no cuenta como oído.
 assert.deepStrictEqual(f.ratosMudos([[10, 20], [30, 40]], [{ cls: 'in', at: 15000 }, { cls: 'out', at: 35000 }]), [[30, 40]]);
+// Con la memoria del WIO llena (256) sí se dice, aunque llegaran mensajes: los primeros se perdieron.
+assert.deepStrictEqual(f.ratosMudos([[10, 20, 255], [30, 40, 256]], [{ cls: 'in', at: 15000 }, { cls: 'in', at: 35000 }]), [[30, 40, 256]]);
+assert(/se le llenó la memoria/.test(f.textoSordo([30, 40, 256])) && /no llegó nada/.test(f.textoSordo([10, 20, 0])));
+assert(f.resumenSordo([[hoy - 5400, hoy - 1800, 218]], hoy).endsWith('218 mensajes; le caben 256.') && !/guardado de una vez/.test(f.resumenSordo([[hoy - 5400, hoy - 1800]], hoy)));
 assert(f.resumenSordo([], hoy).startsWith('Ningún rato'));
 assert(f.resumenSordo([[hoy - 9 * dia_, hoy - 8 * dia_], [hoy - 8 * dia_, hoy - 7 * dia_ + 3600], [hoy - 5400, hoy - 1800]], hoy).startsWith('2 h en 2 ratos.'));
 assert(f.resumenSordo([[hoy - 1500, hoy]], hoy).startsWith('25 min en 1 rato.'));

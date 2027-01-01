@@ -5,6 +5,24 @@ según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.64.0] - 2027-01-01
+
+### Arreglado
+
+- Chat: un mensaje que el WIO guardó sin conexión y entregó después ya no enseña la ruta ni la zona de otro paquete que sonaba al recogerlo. Las que se guardaron mal se quitan solas, y «Por dónde llegó» explica por qué de esos no se sabe.
+- Analítica: el ritmo ya no reparte los paquetes entre las horas en las que no había ningún WIO conectado (decía 13 por hora cuando eran 228).
+- Analítica: las horas sin escuchar salen rayadas en «Cuándo hay más tráfico» y «Actividad por hora»; antes parecían horas de silencio en la red.
+- Mapa en el móvil: la barra de zonas cabe entera, el botón de capas ya no corta «Todos».
+- Nodos en el ordenador: las pestañas caben en una fila.
+
+### Añadido
+
+- Si al WIO se le llena la memoria estando sin conexión (256 mensajes), el chat avisa de que pueden faltar los primeros de ese rato. En Gestión → Equipos se ve cuántos es lo más que ha guardado.
+
+### Cambiado
+
+- Analítica: «Vecinos por saltos» pasa a ser «Saltos de lo que oyes», contado con los paquetes oídos. Casi ningún nodo tiene ruta fija y la gráfica salía con una sola barra.
+
 ## [1.63.3] - 2026-12-30
 
 ### Arreglado

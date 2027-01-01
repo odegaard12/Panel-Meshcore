@@ -106,7 +106,7 @@ def politica_cli(cmd: str, confirmed: bool):
         return 409, f'CONFIRMAR: {info.cli} - {info.note or info.label}'
     return None
 
-PANEL_VERSION = '1.63.3'
+PANEL_VERSION = '1.64.0'
 PORT = int(os.getenv('MESHCORE_BLE_GATEWAY_PORT', '8780'))
 # Solo la propia Pi por defecto: el relay del PC entra por nginx con wss://. Abrirlo a la
 # LAN (MESHCORE_BIND=0.0.0.0) exige limitarlo con MESHCORE_ALLOWED_IPS.
@@ -1052,7 +1052,7 @@ async def wio_pausa(req):
 CHAT_FILE = Path(os.getenv('MESHCORE_CHAT_FILE', str(Path.home() / '.meshcore-chat.json')))
 CANALES_FILE = CHAT_FILE.with_suffix('.canales')
 CADUCA_FILE = CHAT_FILE.with_suffix('.caduca')
-SORDO_FILE = CHAT_FILE.with_suffix('.sordo')     # ratos sin poder hablar con ningún WIO: {oyo, ratos: [[desde, hasta]], vacio: {wio: hora}}
+SORDO_FILE = CHAT_FILE.with_suffix('.sordo')     # ratos sin poder hablar con ningún WIO: {oyo, ratos: [[desde, hasta, mensajes que tenía guardados]], vacio: {wio: hora}}
 AVISAR_FILE = CHAT_FILE.with_suffix('.avisar')   # avisar por ntfy de privados y menciones; apagado de fábrica
 CADUCA_DIAS = (0, 30, 90, 180, 365)   # días que se guardan los mensajes; 0 = siempre (lo normal)
 FICHAS_FILE = Path(os.getenv('MESHCORE_FICHAS_FILE', str(Path.home() / '.meshcore-fichas.json')))
@@ -1102,16 +1102,24 @@ def _msg_limpio(e):
 
 def poner_caminos(mensajes: list, rx) -> int:
     """Apunta en cada mensaje los tres primeros repetidores por los que pasó: el primero está junto a quien escribe
-    y dice de qué zona viene. Se casa por hora, señal y saltos, y se guarda porque el registro de radio dura días."""
+    y dice de qué zona viene. Se casa por hora, señal y saltos, y se guarda porque el registro de radio dura días.
+
+    El paquete suena antes de recoger el mensaje, nunca después. De lo que el WIO guardó sin conexión no hay paquete:
+    buscarlo daba la ruta de otro que sonaba al recogerlos todos de golpe."""
     por = collections.defaultdict(list)
     for m in rx:
         if m.get('pt') in (2, 5) and m.get('path') and m.get('hs'):
             por[m.get('snr'), len(m['path']) // 2 // m['hs']].append(m)
     n = 0
     for e in mensajes:
-        if e['cls'] != 'in' or e.get('camino') or not e.get('rxat') or not e.get('hops'):
+        if e['cls'] != 'in' or not e.get('rxat') or not e.get('hops'):
             continue
-        cerca = [m for m in por[e.get('snr'), e['hops']] if abs(m['at'] - e['rxat'] / 1000) <= 45]
+        if e['rxat'] - e.get('at', e['rxat']) > 600_000:
+            n += e.pop('camino', None) is not None   # las que se pusieron mal antes de la 1.64
+            continue
+        if e.get('camino'):
+            continue
+        cerca = [m for m in por[e.get('snr'), e['hops']] if -45 <= m['at'] - e['rxat'] / 1000 <= 2]
         if cerca:
             m = min(cerca, key=lambda m: abs(m['at'] - e['rxat'] / 1000))
             t = m['hs'] * 2
@@ -1359,13 +1367,15 @@ class Cuidador:
         s = _leer_json(SORDO_FILE, {})
         self.oyo, self.ratos, self._oyo_guardado = s.get('oyo', 0), s.get('ratos', []), s.get('oyo', 0)
         self.vacio = s.get('vacio', {})        # por WIO: última vez que se le vació la cola
+        self.sacados: dict[int, int] = {}      # por WIO: mensajes sacados desde la última vez que se le vació
 
-    def oye(self, ahora: float):
+    def oye(self, ahora: float, guardaba: int = 0):
         """Un WIO acaba de contestar. Si llevaba rato sin hacerlo ninguno (PC dormido, puente o WIO apagado), se apunta:
-        si el WIO estaba apagado, el chat no puede hacer como si nadie hubiera hablado."""
+        si el WIO estaba apagado, el chat no puede hacer como si nadie hubiera hablado. Con cuántos mensajes guardaba:
+        le caben 256 y, llena la memoria, tira los más antiguos sin decirlo."""
         rato = self.oyo and ahora - self.oyo > self.SORDO_MIN
         if rato:
-            self.ratos = (self.ratos + [[int(self.oyo), int(ahora)]])[-100:]
+            self.ratos = (self.ratos + [[int(self.oyo), int(ahora), guardaba]])[-100:]
         self.oyo = max(self.oyo, ahora)
         if rato or self.oyo - self._oyo_guardado > self.SORDO_CADA:
             self.guardar_oye()
@@ -1420,7 +1430,7 @@ class Cuidador:
                 await self.recoger(idx)
                 self.repaso[idx] = ahora
                 self.vacio[str(idx)] = int(ahora)
-                self.oye(ahora)
+                self.oye(ahora, self.sacados.pop(idx, 0))
         except Exception as exc:
             self.espera[idx] = ahora + 20
             self.repaso.pop(idx, None)
@@ -1467,6 +1477,7 @@ class Cuidador:
                 r = await g.command(idx, bytes([0x0A]))
                 if not r or r[0] in (0x0A, 1):   # no hay más, o error
                     break
+                self.sacados[idx] = self.sacados.get(idx, 0) + 1
                 m = leer_mensaje(r)   # None: un tipo que el panel no usa; el nodo ya lo ha sacado de su cola
                 if m:
                     self.pendientes.setdefault(idx, []).append(m)

@@ -719,6 +719,8 @@ body:has(#sinRed:not([hidden])) .wrap{padding-bottom:72px}
 @media (max-width:1100px){#mapaZonas button{padding:0 7px;font-size:13px}}
 @media (max-width:860px){#mapaZonas{top:calc(82px + env(safe-area-inset-top));left:12px;max-width:calc(100% - 76px)}.chatFiltro{padding:0;gap:2px 10px;flex:none}.zonas button{padding:0 9px;font-size:13px}}
 @media (pointer:coarse){.zonas button{height:40px}}
+@media (max-width:400px){#mapaZonas button{padding:0 4px;font-size:12.5px}}
+@media (max-width:385px){#mapaZonas button{padding:0 5px}#mapaZonas button:not(.on) span{display:none}}
 #tab-chat>#map #mapaZonas{display:none}
 /* Pantalla de carga */
 html.cargando body>*:not(#splash){visibility:hidden!important}
@@ -1136,7 +1138,7 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
 .nCab{display:grid;grid-template-columns:28px minmax(0,1fr) 92px 100px 116px 96px;gap:12px 20px;align-items:center;padding:22px 12px 4px;font-size:13px;color:var(--dim)}
 .nCab button{height:32px;padding:0;border:0;background:none!important;color:inherit;font-size:13px;text-align:left}.nCab button[data-orden=dist]{text-align:right}
 .nCab button:hover{color:var(--fg)}.nCab button[aria-pressed=true]{color:var(--fg)}.nCab button[aria-pressed=true]::after{content:"↓";margin-left:5px;color:var(--ok)}.nCab.alReves button[aria-pressed=true]::after{content:"↑"}
-@media (min-width:761px){#nlSort{display:none}#nodosTabs{flex-wrap:wrap}}
+@media (min-width:761px){#nlSort{display:none}#nodosTabs{flex-wrap:wrap;gap:0 22px}#nodosTabs button{font-size:19px!important}}
 @media (max-width:760px){.nCab{display:block;padding:20px 4px 4px;font-weight:600}.nCab>*{display:none}.nCab::before{content:"Lo que oyen"}}
 /* Un solo punto de estado: el de la pestaña. En el chat ya lo dice el cuadro de escribir */
 .devPanelHead .statusdot,#tab-chat .chatHead .statusdot{display:none}
@@ -1691,19 +1693,19 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
           <div class="statHint">Paquetes oídos por hora y día (últimos 7 días). Más verde = más tráfico.</div></div>
         </div>
         <svg id="mapaCalorChart" class="statSvg"></svg>
-        <div class="statFoot" id="mapaCalorPie">Toca una casilla (o pasa el ratón) para ver el detalle. Las rayadas son ratos sin datos.</div>
+        <div class="statFoot" id="mapaCalorPie">Toca una casilla (o pasa el ratón) para ver el detalle. En las rayadas no se estaba escuchando.</div>
       </div>
 
       <div class="card statcard" data-g="trafico">
         <div class="statHead"><div><h3 class="statName">Actividad por hora</h3>
-          <div class="statHint">Paquetes oídos en cada hora. Sirve para ver las horas punta de la malla.</div></div>
+          <div class="statHint">Paquetes oídos en cada hora, para ver las horas punta de la malla. En las rayadas no se estaba escuchando.</div></div>
         </div>
         <svg id="actChart" class="statSvg"></svg>
       </div>
 
       <div class="card statcard" data-g="trafico">
-        <div class="statHead"><div><h3 class="statName">Vecinos por saltos</h3>
-          <div class="statHint">De los nodos que guardan tus WIO, cuántos saltos hay hasta cada uno.</div></div>
+        <div class="statHead"><div><h3 class="statName">Saltos de lo que oyes</h3>
+          <div class="statHint">Por cuántos repetidores pasó cada paquete antes de llegarte.</div></div>
         </div>
         <div class="statExtra" id="hopsExtra"></div>
         <svg id="hopsChart" class="statSvg"></svg>
@@ -2204,7 +2206,8 @@ button:hover:not(:disabled):not(.p):not(.on),.gboton:hover,.gvinculo:hover{backg
         <p>Meshtastic es otra red parecida, y las dos no se entienden entre sí. <a href="https://mesh.gal/tecnoloxias/" target="_blank" rel="noopener">Comparativa en mesh.gal</a></p>
       </div></details>
       <details><summary>¿Pierdo mensajes si apago el PC o el puente?</summary><div class="r">
-        <p>Mientras el WIO siga encendido, los guarda él y los entrega al volver a conectar. Tiene un límite: si se llena, se pierden los que no quepan. Con el WIO apagado no recibe nada.</p>
+        <p>Mientras el WIO siga encendido, los guarda él y los entrega al volver a conectar. Le caben 256, un número fijado en su firmware: si se llena, va tirando los más antiguos y el chat te avisa. Con el WIO apagado no recibe nada.</p>
+        <p>De los que guardó así se sabe cuántos saltos dieron, pero no por qué repetidores pasaron. Y lo que mide la radio en ese rato no se recupera: en Analítica esas horas salen rayadas.</p>
       </div></details>
       <details><summary>¿Cómo cambio algo en un repetidor?</summary><div class="r">
         <p>Hace falta su contraseña de administrador. Las órdenes, como <code>get freq</code>, van por radio a través de un WIO conectado, así que no hay que acercarse a él. Se hace en Gestión → Repetidor.</p>
