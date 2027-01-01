@@ -56,9 +56,11 @@ with sync_playwright() as p:
     for w in (861,1024,1300,1920,2560):   # la barra de zonas, entre el zoom y el cuadro de estado
         pg.set_viewport_size({'width':w,'height':900}); pg.wait_for_timeout(400)
         if pg.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),z=r('#mapaZonas'),a=r('.leaflet-control-zoom'),e=r('#statusBar');return z.left<a.right+4||z.right>e.left-4||z.width<200})()"): pisa.append(w)
-    for w in (320,360,390):   # en el móvil cabe entera junto al botón de capas, también con cifras de tres números
-        pg.set_viewport_size({'width':w,'height':800}); pg.wait_for_timeout(400)
-        if pg.evaluate("(()=>{const z=document.querySelector('#mapaZonas'); z.querySelectorAll('span').forEach(s=>{s.textContent='416'}); return z.scrollWidth>z.clientWidth||z.getBoundingClientRect().right>document.querySelector('.leaflet-control-layers').getBoundingClientRect().left})()"): pisa.append(w)
+    for letra in ('','Arial,"Liberation Sans"','Verdana,"DejaVu Sans"'):   # cada móvil trae su letra y unas son más anchas
+        if letra: pg.add_style_tag(content='#mapaZonas button{font-family:%s!important}'%letra)
+        for w in (320,360,390,414,430):   # en el móvil cabe entera junto al botón de capas, también con cifras de tres números
+            pg.set_viewport_size({'width':w,'height':800}); pg.wait_for_timeout(250)
+            if pg.evaluate("(()=>{const z=document.querySelector('#mapaZonas'); z.querySelectorAll('span').forEach(s=>{s.textContent='416'}); return z.scrollWidth>z.clientWidth||z.getBoundingClientRect().right>document.querySelector('.leaflet-control-layers').getBoundingClientRect().left})()"): pisa.append((w,letra))
     print('la barra de zonas pisa algo o no cabe en ->',pisa)
     ok=not pisa and not tapa and not mal and gal==3 and esp>gal and todos[0]>esp and todos[1]=='' and todos[2]==todos[0] and tot>gal and por_defecto and respeta_toda
     print('RESULTADO:', 'TODO BIEN' if ok else '1 FALLO')

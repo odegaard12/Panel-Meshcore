@@ -12,7 +12,7 @@ según [SemVer](https://semver.org/lang/es/).
 - Chat: un mensaje que el WIO guardó sin conexión y entregó después ya no enseña la ruta ni la zona de otro paquete que sonaba al recogerlo. Las que se guardaron mal se quitan solas, y «Por dónde llegó» explica por qué de esos no se sabe.
 - Analítica: el ritmo ya no reparte los paquetes entre las horas en las que no había ningún WIO conectado (decía 13 por hora cuando eran 228).
 - Analítica: las horas sin escuchar salen rayadas en «Cuándo hay más tráfico» y «Actividad por hora»; antes parecían horas de silencio en la red.
-- Mapa en el móvil: la barra de zonas cabe entera, el botón de capas ya no corta «Todos».
+- Mapa en el móvil: la barra de zonas cabe entera con cualquier letra y el botón de capas ya no corta «Todos». Hasta 400 px de ancho solo se ve la cifra de la zona elegida.
 - Nodos en el ordenador: las pestañas caben en una fila.
 
 ### Añadido
